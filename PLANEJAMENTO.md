@@ -165,7 +165,7 @@ A coluna de leveza é uma expectativa baseada em como cada opção funciona. Nã
 ### Visão geral
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph NET["Internet"]
         F1["Feeds RSS e Atom"]
         F2["API do Hacker News"]
@@ -489,7 +489,7 @@ O Slint já traz ícone de bandeja (`SystemTrayIcon`) desde a versão 1.17. Most
 ## 12. Etapas
 
 ```mermaid
-flowchart LR
+flowchart TB
     F0["Etapa 1<br/>Protótipo e medição"] --> G{"Slint continua<br/>pelo critério?"}
     G -->|"sim"| F1["Etapa 2<br/>Coleta e banco"]
     G -->|"não"| TA["Trocar Slint<br/>por Tauri"]
