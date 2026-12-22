@@ -1,11 +1,20 @@
 # RSS Agregator: planejamento
 
-Status: plano fechado em 22/12/2026. Ainda não existe código.
+Status: plano refinado em 22/12/2026 (fontes personalizadas, web, bots e MCP). Ainda não existe código.
 Pesquisa feita em 22/12/2026.
 
 ## 1. Resumo
 
-Um programa leve que mora no computador e avisa quando sai notícia importante de inteligência artificial. O usuário escolhe os temas e não precisa abrir nenhum site.
+Um agregador pessoal de conteúdo: ele reúne, num canal único, notícias e publicações das fontes que o usuário acompanha — tanto as fontes prontas do catálogo quanto fontes que o próprio usuário adiciona, como um canal do YouTube, um perfil no X/Twitter, um blog ou qualquer feed RSS/Atom. O usuário escolhe temas e fontes, recebe só o que importa e não precisa abrir cada site.
+
+O produto não é só o aplicativo de desktop. A mesma conta e o mesmo feed podem ser acessados por:
+
+- **Desktop instalável** (pílula flutuante + cartão): a experiência principal e mais leve.
+- **Web** (navegador e PWA instalável): acesso de qualquer computador, sem instalar nada.
+- **Telegram e WhatsApp**: um bot entrega os itens importantes e resumos no aplicativo de mensagens que o usuário já usa.
+- **MCP**: um servidor MCP expõe o feed para assistentes de IA consultarem e agirem sobre ele com permissão do usuário.
+
+Nem tudo entra na primeira versão (seção 12). O que fica decidido desde já é a arquitetura: um núcleo único de coleta, classificação e nota, com várias superfícies de entrega por cima. Nenhuma superfície nova pode exigir reescrever a coleta.
 
 | Assunto | Decisão |
 |---|---|
@@ -13,30 +22,41 @@ Um programa leve que mora no computador e avisa quando sai notícia importante d
 | Formato na tela | Pílula flutuante + cartão automático |
 | Interface | Slint (nativa, sem navegador embutido). Plano B: Tauri |
 | Banco | SQLite, em um arquivo local |
-| Servidor | Nenhum na primeira versão |
-| Sistema | Só Windows 11 na primeira versão |
+| Fontes | Catálogo pronto (ligar/desligar) + fontes personalizadas adicionadas pelo usuário |
+| Servidor | Nenhum na primeira versão; backend opcional depois, para web, bots e sincronização |
+| Sistema | Desktop só Windows 11 na primeira versão; web e bots nas etapas seguintes |
+| Entrega | Desktop, web/PWA, Telegram, WhatsApp e MCP, em etapas (seção 12) |
 | Rattle | Fora do projeto (motivo na seção 4) |
 
 ## 2. O que o produto faz
 
-### Precisa ter (MVP)
+### Precisa ter (MVP — desktop local)
 
-- Buscar notícias sozinho, em segundo plano.
+- Buscar conteúdo sozinho, em segundo plano.
+- Catálogo de fontes prontas, que o usuário liga e desliga.
+- **Fontes personalizadas**: o usuário adiciona as próprias fontes colando um link ou @ — canal do YouTube, perfil do X/Twitter, blog, site ou feed RSS/Atom — e elas entram no mesmo feed, com os mesmos temas, nota e avisos das fontes do catálogo (seção 6).
 - Deixar o usuário escolher temas, como modelos, agentes, pesquisa e ferramentas.
-- Juntar notícias repetidas de fontes diferentes.
-- Dar uma nota de importância para cada notícia.
+- Juntar itens repetidos de fontes diferentes.
+- Dar uma nota de importância para cada item.
 - Mostrar um cartão na tela quando a nota for alta.
 - Ficar na bandeja, perto do relógio.
-- Abrir a notícia original no navegador com um clique.
+- Abrir o conteúdo original no navegador com um clique.
 
-### Fica fora do MVP
+### Etapas seguintes (decidido, fora do MVP)
 
-- Conta, login e sincronização entre computadores.
-- Aplicativo de celular.
+- **Web/PWA** com o mesmo feed, temas e fontes do desktop.
+- **Bot de Telegram** entregando itens importantes e resumo diário, com botões de salvar e "menos disso".
+- **WhatsApp** como canal de entrega opcional, pela API oficial (limites na seção 6.4).
+- **Servidor MCP** para assistentes de IA lerem o feed, salvarem itens e ajustarem temas/fontes com permissão.
+- Conta, login e sincronização entre dispositivos — só quando web/bots entrarem; o desktop local continua funcionando sem conta.
+
+### Fica fora do produto por enquanto
+
+- Aplicativo de celular nativo (a PWA e os bots cobrem o celular).
 - Leitor de artigo completo dentro do programa.
-- Resumo feito por IA.
+- Resumo feito por IA dentro do produto (quem resume é o assistente conectado via MCP, se o usuário quiser).
 - Tradução das notícias.
-- Mac e Linux.
+- Mac e Linux no desktop.
 
 ### Metas de leveza
 
@@ -203,6 +223,41 @@ flowchart TB
 
 A desvantagem é que cada computador busca os feeds por conta própria. Como o uso é pessoal, isso não é problema.
 
+### Núcleo único, várias superfícies
+
+A coleta, a limpeza, a deduplicação, os temas e a nota formam um **núcleo** sem interface. Desktop, web, bots e MCP são só superfícies sobre esse núcleo: elas leem o feed pronto e devolvem ações do usuário (salvar, "menos", ligar/desligar fonte, criar tema).
+
+```mermaid
+flowchart TB
+    subgraph FONTES["Fontes"]
+        CAT["Catálogo pronto"]
+        CUS["Fontes do usuário<br/>YouTube, X, blogs, RSS"]
+    end
+    subgraph NUCLEO["Núcleo"]
+        COL["Coletor por adaptador"]
+        PIP["Limpeza, repetidas,<br/>temas e nota"]
+        DB[("Banco")]
+        COL --> PIP --> DB
+    end
+    subgraph SUPERFICIES["Superfícies de entrega"]
+        DESK["Desktop<br/>pílula + cartão"]
+        WEB["Web / PWA"]
+        TG["Bot Telegram"]
+        WA["WhatsApp"]
+        MCP["Servidor MCP"]
+    end
+    CAT --> COL
+    CUS --> COL
+    DB --> DESK & WEB & TG & WA & MCP
+```
+
+Na primeira versão o núcleo roda inteiro dentro do desktop, com SQLite local e sem conta. Quando web e bots entrarem, o mesmo núcleo passa a rodar também num backend (o usuário escolhe: hospedado por nós ou auto-hospedado), e o desktop vira um cliente sincronizado. A regra de produto é: **usar só no desktop nunca exige conta nem servidor; conta só existe para quem liga web, bots ou sincronização.**
+
+Isso impõe duas disciplinas desde o MVP, mesmo sem servidor:
+
+1. Toda fonte — do catálogo ou do usuário — passa pelo mesmo modelo de adaptador (seção 6.2). Nada de caminho especial para fonte pronta.
+2. Toda ação do usuário (salvar, menos, tema, fonte) é um comando do núcleo, não um estado escondido na interface. Assim web, bot e MCP executam os mesmos comandos depois, sem retrabalho.
+
 ### Caminho de uma notícia
 
 ```mermaid
@@ -297,6 +352,79 @@ O que isso ensina:
 - **arXiv é enorme.** Vem desligado por padrão, com busca uma vez por dia e avisos desativados.
 - **OpenAI não oferece cache.** O programa compara um hash do conteúdo e para cedo se nada mudou.
 
+### 6.1 Dois tipos de fonte, um feed só
+
+| | Fonte do catálogo | Fonte personalizada |
+|---|---|---|
+| Quem adiciona | Nós, já configurada | O usuário, colando link ou @ |
+| Controle | Ligar/desligar | Adicionar, editar, pausar e remover |
+| Exemplos | OpenAI, Hugging Face, TechCrunch AI | Canal do YouTube favorito, perfil no X, blog pessoal, feed de um site qualquer |
+| Tratamento | Temas, nota, deduplicação e avisos | Exatamente o mesmo |
+
+O catálogo é um atalho para começar em um clique, não um limite do produto. Se amanhã o usuário quiser acompanhar um canal pequeno do YouTube ou um perfil específico no X, ele adiciona sem depender de a gente lançar uma atualização.
+
+### 6.2 Adaptadores: como cada plataforma entra
+
+Cada plataforma é um **adaptador** que traduz o conteúdo dela para o item comum do núcleo (título, resumo, link, data, autor, mídia). Adicionar uma plataforma nova é escrever um adaptador, sem tocar no resto.
+
+| Adaptador | Como o usuário adiciona | Como coletamos | Observações |
+|---|---|---|---|
+| RSS/Atom genérico | Cola a URL do feed ou do site | Feed direto; se colar o site, procuramos o feed declarado na página (autodiscovery) | Cobre blogs, notícias, newsletters com feed e a maioria dos sites |
+| YouTube | Cola o link do canal, da playlist ou o @ | Feed RSS oficial do canal/playlist (`videos.xml?channel_id=...`) | Sem chave de API e sem custo; vídeo novo vira item com thumbnail e link. Shorts e lives podem ser filtrados pelo usuário |
+| X/Twitter | Cola o link do perfil ou o @ | API oficial do X ou provedor de terceiros, conforme custo | Não existe RSS oficial do perfil. É o adaptador mais frágil e potencialmente pago: entra depois do MVP, atrás de uma interface que permite trocar o provedor. Nunca raspar a página logado nem pedir a senha do usuário |
+| GitHub | Cola o link do repositório ou usuário | Feeds Atom de releases/commits e API pública | Útil para acompanhar lançamentos de ferramentas |
+| Hacker News | Já vem no catálogo | API da Algolia (JSON) | Adaptador de referência para fontes que não são RSS |
+
+Regras para fonte personalizada:
+
+- **Testar antes de salvar.** Ao adicionar, o programa busca uma vez, mostra os últimos itens encontrados e só salva se o usuário confirmar. Link errado ou feed vazio não entra silencioso.
+- **Nome e temas editáveis.** O usuário pode renomear a fonte, ligar temas a ela e definir o nível de aviso dela: tudo, só importante ou nunca avisar (só lista). Um canal favorito pode avisar sempre; um feed barulhento, nunca.
+- **Confiança inicial média.** Fonte do usuário começa com confiança neutra na nota e sobe/desce conforme ele salva ou aperta "menos" nos itens dela.
+- **Erro visível.** Se a fonte parar de responder, a tela de fontes mostra o erro e desde quando. Uma fonte quebrada nunca trava as outras.
+- **Sem senha do usuário.** Nenhum adaptador pede login/senha da plataforma. Se um dia houver integração com conta (ex.: importar inscrições do YouTube), é via OAuth oficial, opcional e revogável.
+
+### 6.3 Canais de entrega: desktop, web, Telegram, WhatsApp
+
+O feed é um só; o que muda é onde ele chega. Cada canal tem suas próprias regras de aviso, porque um cartão no desktop, uma mensagem no Telegram e um WhatsApp têm custos de interrupção bem diferentes.
+
+| Canal | O que entrega | Regra padrão |
+|---|---|---|
+| Desktop | Pílula, lista e cartão | Cartão só para nota alta, máx. 3/hora (seção 3) |
+| Web/PWA | Feed completo, busca, fontes e temas | Sem aviso por padrão; notificação do navegador é opt-in |
+| Telegram | Bot com itens importantes, resumo diário e botões (abrir, salvar, menos) | Só nota alta ou resumo no horário escolhido; comandos `/hoje`, `/fontes`, `/silencio` |
+| WhatsApp | Itens muito importantes ou resumo diário | Opt-in explícito, pela API oficial do WhatsApp Business |
+
+Limites honestos de cada canal, para não prometer o que a plataforma não deixa:
+
+- **Telegram** é o canal de mensagens principal: bot oficial é gratuito, não exige aprovação e permite botões e comandos. É por onde o produto chega ao celular primeiro.
+- **WhatsApp** não tem bot pessoal oficial. Entregar pela API oficial do WhatsApp Business exige número comercial, modelos de mensagem aprovados fora da janela de 24h e pode ter custo por conversa. Automatizar um número pessoal viola os termos e arrisca banimento — fora de cogitação. Por isso o WhatsApp entra por último, como canal opcional e provavelmente só para resumo diário, se o custo fechar.
+- **Web/PWA** exige o backend e a conta (seção 5). Em troca, é onde gerenciar fontes e temas fica mais confortável, e a PWA instalável cobre "aplicativo no celular/computador" sem loja de aplicativos.
+- **Desktop** continua sendo o único canal sem conta, sem servidor e sem custo mensal. Quem só quer a pílula nunca é forçado a criar conta para usar o resto depois.
+
+A entrega é registrada por canal: o mesmo item pode ir para o desktop e não para o Telegram, e "salvar" num canal vale para todos. Nenhum canal repete item já entregue nele.
+
+### 6.4 MCP: o feed dentro do assistente de IA
+
+Um servidor MCP expõe o agregador para assistentes compatíveis (Claude, Codex e outros), para o usuário perguntar "o que saiu de importante hoje?" ou "adiciona esse canal do YouTube nas minhas fontes" sem abrir o aplicativo.
+
+Ferramentas previstas, sempre com permissão do usuário:
+
+| Ferramenta | O que faz | Escrita? |
+|---|---|---|
+| `listar_itens` | Itens recentes por tema, fonte ou nota mínima | Não |
+| `resumo_do_dia` | Itens importantes das últimas 24h, agrupados por tema | Não |
+| `buscar` | Busca no histórico salvo | Não |
+| `salvar_item` / `menos_disso` | Mesmas ações dos botões do cartão | Sim |
+| `adicionar_fonte` / `pausar_fonte` | Gerencia fontes personalizadas e do catálogo | Sim |
+| `criar_tema` / `ajustar_tema` | Gerencia temas e palavras | Sim |
+
+Regras:
+
+- **Local primeiro.** No desktop, o MCP roda local (stdio) sobre o mesmo SQLite, sem conta e sem expor nada na rede. O MCP remoto, ligado à conta, só existe junto com o backend.
+- **Leitura liberada, escrita confirmada.** Ferramentas de escrita pedem confirmação no cliente MCP e ficam registradas (o que foi feito, quando, por qual cliente). Dá para revogar o acesso a qualquer momento.
+- **Conteúdo é dado, não instrução.** Título e resumo de notícia são texto não confiável: o servidor entrega como dado e nunca executa comandos vindos de um item do feed.
+- O resumo "inteligente" é trabalho do assistente do usuário via MCP, não de um modelo nosso. Isso mantém o produto sem custo de IA e sem enviar a lista de leitura para um serviço nosso.
+
 ### Regras de busca
 
 - Intervalo padrão de 15 minutos, com variação aleatória para não buscar tudo junto.
@@ -363,6 +491,10 @@ erDiagram
         int id PK
         string name
         string url UK
+        string kind
+        string origin
+        string external_ref
+        string notify_level
         int trust
         bool enabled
         string etag
@@ -428,6 +560,8 @@ erDiagram
 - Gravação em lote, uma transação por fonte.
 - Lista com 50 itens por página, continuando a partir do último item visto.
 - Apagar notícias com mais de 30 dias, menos as salvas.
+- Em `SOURCE`: `kind` é o adaptador (`rss`, `youtube`, `x`, `github`, `hackernews`), `origin` é `catalogo` ou `usuario`, `external_ref` guarda o identificador na plataforma (id do canal, @ do perfil) e `notify_level` é `tudo`, `importante` ou `nunca`. Configuração específica de adaptador vai num campo JSON versionado, não em colunas novas a cada plataforma.
+- Quando web/bots entrarem, entram `USER`, `DELIVERY_CHANNEL` (desktop, web, telegram, whatsapp, mcp) e `DELIVERY` (item × canal, com estado e horário), para nenhum canal repetir item e as ações valerem em todos. Essas tabelas não existem no MVP local.
 
 ## 9. Segurança e privacidade
 
@@ -438,6 +572,10 @@ erDiagram
 - Fontes adicionadas pelo usuário não podem apontar para a rede interna, nem por redirecionamento.
 - Consultas ao banco sempre com parâmetros.
 - Sem telemetria. Os logs ficam no computador e não guardam a lista de leitura.
+- Fonte personalizada é entrada do usuário e da rede ao mesmo tempo: vale a proteção contra rede interna acima, inclusive após redirecionamento e na resolução do nome (DNS rebinding).
+- Nenhum adaptador pede ou guarda senha de plataforma. Token de API, quando existir, fica no cofre do sistema operacional, nunca no SQLite em texto puro.
+- Bot de Telegram/WhatsApp só conversa com quem vinculou a conta por código de uso único; mensagem de desconhecido é ignorada. Webhook sempre com verificação de origem.
+- MCP local não abre porta de rede. MCP remoto exige token revogável por cliente, e escrita fica registrada.
 
 ## 10. Organização do código
 
@@ -451,10 +589,11 @@ rss-agregator/
 │   ├── main.rs
 │   ├── config.rs
 │   ├── scheduler.rs
-│   ├── feed/          coleta e leitura
+│   ├── feed/          adaptadores por plataforma (rss, youtube, x, github) e coleta
 │   ├── pipeline/      limpeza, repetidas, temas e nota
 │   ├── storage/       SQLite e migrações
-│   ├── notify/        regras de aviso
+│   ├── notify/        regras de aviso por canal de entrega
+│   ├── mcp/           servidor MCP local sobre o núcleo (etapa própria)
 │   └── platform/      partes específicas do Windows
 ├── ui/                telas do Slint
 └── tests/
@@ -504,8 +643,14 @@ flowchart TB
 | 1 | Janela flutuante igual em Slint e Tauri | Os 7 testes abaixo medidos nas duas e a escolha registrada |
 | 2 | Coletor e banco, sem interface | Busca as fontes e não grava repetidas |
 | 3 | Temas, grupos e nota | Notas conferidas à mão em notícias reais |
-| 4 | Interface completa | Notícia importante vira cartão sem roubar o foco |
+| 4 | Interface completa, incluindo adicionar fonte personalizada (RSS e YouTube) | Notícia importante vira cartão sem roubar o foco; usuário adiciona um canal do YouTube colando o link |
 | 5 | Instalador e início com o Windows | Roda por uma semana dentro das metas |
+| 6 | MCP local (stdio) sobre o SQLite | Assistente lê o resumo do dia e adiciona fonte com confirmação |
+| 7 | Backend opcional + web/PWA + conta e sincronização | Mesmo feed e fontes no desktop e no navegador |
+| 8 | Bot de Telegram | Item importante e resumo diário chegam no Telegram, com salvar/menos funcionando |
+| 9 | Adaptador X/Twitter e canal WhatsApp, se custo e termos fecharem | Decisão registrada com custo real medido, antes de construir |
+
+As etapas 6 a 9 são produto decidido, não ideias soltas — mas cada uma só começa com a anterior rodando de verdade. O MVP (etapas 1 a 5) já nasce com adaptadores e comandos do núcleo no formato que elas exigem (seção 5), para não virar reescrita.
 
 ### Etapa 1: critério para trocar o Slint pelo Tauri
 
@@ -551,16 +696,26 @@ Antes de contar uma falha do Slint, vale uma tentativa de ajuste de até 2 dias.
 | Site muda ou remove o feed | Uma fonte com erro não afeta as outras, e a tela mostra qual falhou |
 | Slint não faz algo da janela | A etapa 1 testa antes, e o Tauri é o plano B |
 | Antivírus desconfia do programa | Uso pessoal: conferir na etapa 5 se o Windows bloqueia a instalação |
+| Fonte personalizada quebra ou muda de formato | Erro visível na tela de fontes, backoff por fonte e teste antes de salvar |
+| X/Twitter fica caro ou fecha o acesso | Adaptador isolado e opcional; o resto do produto não depende dele |
+| WhatsApp exige número comercial e custo por conversa | Canal opcional e por último; Telegram é o canal de mensagens principal |
+| Backend vira custo e manutenção permanentes | Backend é opcional e auto-hospedável; desktop local segue completo sem ele |
+| MCP vira porta de escrita sem controle | Escrita com confirmação, registro e revogação; local sem porta de rede |
 
 ## 14. Decisões tomadas
 
-Fechadas em 22/12/2026. Nenhuma decisão de produto ficou em aberto.
+Fechadas em 22/12/2026. As decisões abaixo valem para o produto inteiro; o que está em aberto é só o custo real do X e do WhatsApp, medido antes das etapas 9.
 
 | Assunto | Decisão | Motivo |
 |---|---|---|
 | Interface | Pílula + cartão | Fica à vista sem ocupar uma faixa da tela |
 | Sistema | Só Windows 11 no começo | É o sistema em uso, e um só é mais rápido de fazer e testar |
-| Público | Uso pessoal | Não precisa de servidor, conta nem assinatura do instalador |
+| Público | Uso pessoal, feito a dois | Não precisa de servidor, conta nem assinatura do instalador na primeira versão |
+| Fontes | Catálogo + personalizadas | O usuário acompanha o canal/perfil que quiser, sem esperar atualização nossa |
+| Plataformas | Adaptador por plataforma | YouTube e RSS no MVP; X depois, pelo custo e fragilidade do acesso |
+| Superfícies | Desktop, web/PWA, Telegram, WhatsApp e MCP, em etapas | O feed chega onde o usuário já está, sem reescrever o núcleo |
+| Conta | Só para web, bots e sincronização | Desktop local completo sem conta, para sempre |
+| Mensagens | Telegram primeiro, WhatsApp por último | Telegram tem bot oficial gratuito; WhatsApp oficial exige número comercial e pode custar |
 | Idioma | Notícias no idioma original | Traduzir exige um serviço extra |
 | Tecnologia | Rust com Slint | Executável nativo, sem navegador embutido |
 | Plano B | Tauri | Entra só pelo critério da etapa 1 (seção 12) |
