@@ -1,20 +1,21 @@
 # RSS Agregator: planejamento
 
-Status: proposta para avaliação. Ainda não existe código.
+Status: plano fechado em 22/12/2026. Ainda não existe código.
 Pesquisa feita em 22/12/2026.
 
 ## 1. Resumo
 
 Um programa leve que mora no computador e avisa quando sai notícia importante de inteligência artificial. O usuário escolhe os temas e não precisa abrir nenhum site.
 
-| Decisão | Proposta |
+| Assunto | Decisão |
 |---|---|
 | Linguagem | Rust |
-| Interface | Slint (nativa, sem navegador embutido) |
+| Formato na tela | Pílula flutuante + cartão automático |
+| Interface | Slint (nativa, sem navegador embutido). Plano B: Tauri |
 | Banco | SQLite, em um arquivo local |
 | Servidor | Nenhum na primeira versão |
-| Sistema | Windows 11 primeiro |
-| Rattle | Não usar agora, reavaliar depois (seção 4) |
+| Sistema | Só Windows 11 na primeira versão |
+| Rattle | Fora do projeto (motivo na seção 4) |
 
 ## 2. O que o produto faz
 
@@ -34,22 +35,26 @@ Um programa leve que mora no computador e avisa quando sai notícia importante d
 - Aplicativo de celular.
 - Leitor de artigo completo dentro do programa.
 - Resumo feito por IA.
+- Tradução das notícias.
+- Mac e Linux.
 
 ### Metas de leveza
 
-São metas para medir no protótipo, não resultados já obtidos.
+**Todos os números abaixo são metas. Nada foi medido ainda.** A etapa 1 mede e decide se o Slint fica (seção 12).
 
 | Medida | Meta |
 |---|---|
-| Memória parado, com a barra visível | até 60 MB |
-| CPU parado | perto de 0% |
+| Memória parado, com a pílula visível | até 60 MB |
+| CPU parado | até 0,5% em média |
 | Abrir o programa | menos de 1 segundo |
 | Tamanho do instalador | até 20 MB |
 | Quadros por segundo com nada mudando | 0 (só redesenha quando algo muda) |
 
-## 3. Brainstorm da interface
+## 3. Interface
 
-### Ideia A: barra fina sempre visível
+**Decidido: pílula + cartão (ideias C + B).** As três ideias avaliadas ficam aqui como registro.
+
+### Ideia A: barra fina sempre visível (descartada)
 
 Uma faixa no topo ou no rodapé, com uma notícia por vez.
 
@@ -60,9 +65,9 @@ Uma faixa no topo ou no rodapé, com uma notícia por vez.
 ```
 
 - Bom: está sempre lá, basta bater o olho.
-- Ruim: ocupa espaço e pode distrair.
+- Ruim: ocupa espaço e pode distrair. Por isso foi descartada.
 
-### Ideia B: cartão que aparece sozinho
+### Ideia B: cartão que aparece sozinho (escolhida)
 
 Nada na tela até chegar algo importante. O cartão surge no canto e some depois.
 
@@ -80,7 +85,7 @@ Nada na tela até chegar algo importante. O cartão surge no canto e some depois
 - Bom: não atrapalha.
 - Ruim: se a nota de importância errar, o usuário perde a notícia ou se irrita.
 
-### Ideia C: pílula flutuante que cresce
+### Ideia C: pílula flutuante que cresce (escolhida)
 
 Uma bolinha pequena que o usuário arrasta. Ao clicar, vira uma lista.
 
@@ -100,9 +105,9 @@ Uma bolinha pequena que o usuário arrasta. Ao clicar, vira uma lista.
 - Bom: visível, pequena e com histórico.
 - Ruim: tem mais estados para desenhar e testar.
 
-### Recomendação: B + C
+### Como as duas funcionam juntas
 
-A pílula fica sempre visível. O cartão aparece só para o que é importante. A barra da ideia A pode virar uma opção no futuro.
+A pílula fica sempre visível. O cartão aparece só para o que é importante. O resto fica na lista que abre ao clicar na pílula.
 
 ### Regras para não irritar
 
@@ -113,7 +118,7 @@ A pílula fica sempre visível. O cartão aparece só para o que é importante. 
 - O botão "Menos" reduz o peso daquele tema.
 - Na primeira execução, as notícias antigas entram na lista sem gerar avisos.
 
-## 4. Qual linguagem usar
+## 4. Linguagem: Rust com Slint
 
 ### Rust
 
@@ -138,26 +143,22 @@ Problemas para este projeto, segundo o README oficial:
 
 Além disso, o README não apresenta nenhuma biblioteca de interface gráfica. Teríamos que construir ou conectar tudo na mão.
 
-**Conclusão:** não serve para este aplicativo hoje. A vantagem dele é provar que o código está certo, e a nossa dificuldade maior é janela, rede e integração com o Windows.
-
-**Onde poderia entrar:** um experimento separado, em WSL, provando a função que calcula a nota. Ela é pequena e não acessa rede nem tela. Esse experimento não entraria no aplicativo.
-
-**Quando reavaliar:** se surgir suporte a Windows, pacotes e manutenção ativa.
+**Decisão:** fica fora do projeto. Não serve para este aplicativo hoje. A vantagem dele é provar que o código está certo, e a nossa dificuldade maior é janela, rede e integração com o Windows.
 
 ### Comparação geral
 
 | Opção | Leveza esperada | Facilidade de fazer a interface | Veredito |
 |---|---|---|---|
-| **Rust + Slint** | Alta | Média | **Recomendada** |
+| **Rust + Slint** | Alta | Média | **Escolhida** |
 | Rust + Tauri | Média, usa o WebView2 no Windows | Alta, usa HTML e CSS | Plano B |
-| Rust + egui | Alta | Média, visual mais técnico | Boa para protótipo |
-| C# + WPF | Média | Alta | Válida se for só Windows |
+| Rust + egui | Alta | Média, visual mais técnico | Descartada pelo visual |
+| C# + WPF | Média | Alta | Descartada, Rust foi escolhido |
 | Electron | Baixa, leva um Chromium junto | Alta | Descartada pelo peso |
-| Rattle | Não se aplica | Sem suporte | Descartada por enquanto |
+| Rattle | Não se aplica | Sem suporte | Descartada |
 
-A coluna de leveza é uma expectativa baseada em como cada opção funciona. Não achamos um teste confiável comparando todas no Windows. Por isso a fase 0 mede Slint e Tauri lado a lado.
+A coluna de leveza é uma expectativa baseada em como cada opção funciona. Não achamos um teste confiável comparando todas no Windows. Por isso a etapa 1 mede Slint e Tauri lado a lado.
 
-**Licença do Slint:** existe uma opção gratuita para aplicativos de desktop, inclusive fechados. Ela exige mostrar que o programa usa Slint. Conferir os termos antes de distribuir.
+**Licença do Slint:** existe uma opção gratuita para aplicativos de desktop, inclusive fechados. Ela exige mostrar que o programa usa Slint. O aviso vai na tela de configurações.
 
 ## 5. System design
 
@@ -200,7 +201,7 @@ flowchart LR
 - As preferências do usuário não saem do computador.
 - O programa continua mostrando o histórico sem internet.
 
-A desvantagem é que cada computador busca os feeds por conta própria. Para uso pessoal, tudo bem. Com muitos usuários, um servidor central que busca uma vez e distribui para todos passa a fazer sentido.
+A desvantagem é que cada computador busca os feeds por conta própria. Como o uso é pessoal, isso não é problema.
 
 ### Caminho de uma notícia
 
@@ -273,11 +274,11 @@ stateDiagram-v2
 
 ## 6. Fontes de notícias
 
-Testadas em 22/12/2026 com uma requisição simples.
+Todos os endereços abaixo responderam nos testes de 22/12/2026.
 
 | Fonte | Endereço | Resultado |
 |---|---|---|
-| OpenAI | `https://openai.com/news/rss.xml` | Funciona. Cerca de 900 KB por busca e sem cabeçalho de cache |
+| OpenAI | `https://openai.com/news/rss.xml` | Funciona. Cerca de 155 KB com compressão e 900 KB sem. Não tem cabeçalho de cache |
 | Google DeepMind | `https://deepmind.google/blog/rss.xml` | Funciona |
 | Google AI | `https://blog.google/technology/ai/rss/` | Funciona, sem cabeçalho de cache |
 | Hugging Face | `https://huggingface.co/blog/feed.xml` | Funciona |
@@ -287,12 +288,12 @@ Testadas em 22/12/2026 com uma requisição simples.
 | Simon Willison | `https://simonwillison.net/atom/everything/` | Funciona |
 | Versões do Claude Code | `https://github.com/anthropics/claude-code/releases.atom` | Funciona |
 | Hacker News | `https://hn.algolia.com/api/v1/search_by_date` | Funciona, é JSON |
-| Hacker News via hnrss | `https://hnrss.org/newest` | Não respondeu em 20 segundos, duas vezes |
-| Anthropic | `https://www.anthropic.com/rss.xml` | Não existe (404) |
+| Anthropic | `https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml` | Funciona, com notícia de 21/12/2026. Feito pela comunidade, não é oficial |
 
 O que isso ensina:
 
-- **Anthropic não tem feed no endereço testado.** Opções: ler a página de notícias ou usar um feed feito pela comunidade. As duas podem quebrar, então ficam para depois do MVP.
+- **Anthropic vem de terceiros.** O feed é do projeto [Olshansk/rss-feeds](https://github.com/Olshansk/rss-feeds) e pode parar sem aviso. O programa só aceita dele links para `anthropic.com`.
+- **Hacker News usa a API da Algolia.** É JSON, então precisa de um leitor próprio.
 - **arXiv é enorme.** Vem desligado por padrão, com busca uma vez por dia e avisos desativados.
 - **OpenAI não oferece cache.** O programa compara um hash do conteúdo e para cedo se nada mudou.
 
@@ -320,7 +321,7 @@ nota 40-69  → lista, com contador na pílula
 nota < 40   → só lista
 ```
 
-Os números são um chute inicial. Precisam ser ajustados com notícias reais.
+Os pesos e cortes são valores iniciais. Ninguém os testou ainda. A etapa 3 ajusta com notícias reais.
 
 ### Temas iniciais
 
@@ -343,9 +344,9 @@ O usuário pode criar temas com as próprias palavras.
 
 A comparação de títulos usa um índice de palavras para achar poucos candidatos. Não compara cada notícia com todas as outras.
 
-### IA como opção no futuro
+### Sem IA na primeira versão
 
-Um modelo poderia resumir e classificar melhor. Só entra se o usuário ligar, porque custa dinheiro ou memória e pode enviar dados para fora.
+Um modelo custaria dinheiro ou memória e poderia enviar dados para fora. As regras simples bastam para o MVP.
 
 ## 8. Banco de dados
 
@@ -468,10 +469,10 @@ rss-agregator/
 | Buscar na internet | `reqwest` | 0.13.5 |
 | Ler RSS e Atom | `feed-rs` | 3.1.0 |
 | Banco | `rusqlite` | 0.44.0 |
-| Tarefas em segundo plano | `tokio` | definir na fase 0 |
-| Logs | `tracing` | definir na fase 0 |
+| Tarefas em segundo plano | `tokio` | fixar na etapa 1 |
+| Logs | `tracing` | fixar na etapa 1 |
 
-O Slint já traz ícone de bandeja (`SystemTrayIcon`) desde a versão 1.17. Mostrar o cartão sem roubar o foco e detectar tela cheia devem exigir chamadas diretas ao Windows. A fase 0 confirma isso.
+O Slint já traz ícone de bandeja (`SystemTrayIcon`) desde a versão 1.17. Mostrar o cartão sem roubar o foco e detectar tela cheia devem exigir chamadas diretas ao Windows. A etapa 1 confirma isso.
 
 ## 11. Testes
 
@@ -489,22 +490,57 @@ O Slint já traz ícone de bandeja (`SystemTrayIcon`) desde a versão 1.17. Most
 
 ```mermaid
 flowchart LR
-    F0["Fase 0<br/>Protótipo e medição"] --> G{"Slint bate<br/>as metas?"}
-    G -->|"sim"| F1["Fase 1<br/>Coleta e banco"]
-    G -->|"não"| TA["Trocar interface<br/>para Tauri"]
+    F0["Etapa 1<br/>Protótipo e medição"] --> G{"Slint continua<br/>pelo critério?"}
+    G -->|"sim"| F1["Etapa 2<br/>Coleta e banco"]
+    G -->|"não"| TA["Trocar Slint<br/>por Tauri"]
     TA --> F1
-    F1 --> F2["Fase 2<br/>Temas e nota"]
-    F2 --> F3["Fase 3<br/>Pílula, cartão e bandeja"]
-    F3 --> F4["Fase 4<br/>Instalador e ajustes"]
+    F1 --> F2["Etapa 3<br/>Temas e nota"]
+    F2 --> F3["Etapa 4<br/>Pílula, cartão e bandeja"]
+    F3 --> F4["Etapa 5<br/>Instalador e ajustes"]
 ```
 
-| Fase | Entrega | Pronto quando |
+| Etapa | Entrega | Pronto quando |
 |---|---|---|
-| 0 | Janela flutuante igual em Slint e Tauri | Memória, CPU e foco medidos nas duas |
-| 1 | Coletor e banco, sem interface | Busca as fontes e não grava repetidas |
-| 2 | Temas, grupos e nota | Notas conferidas à mão em notícias reais |
-| 3 | Interface completa | Notícia importante vira cartão sem roubar o foco |
-| 4 | Instalador e início com o Windows | Roda por uma semana dentro das metas |
+| 1 | Janela flutuante igual em Slint e Tauri | Os 7 testes abaixo medidos nas duas e a escolha registrada |
+| 2 | Coletor e banco, sem interface | Busca as fontes e não grava repetidas |
+| 3 | Temas, grupos e nota | Notas conferidas à mão em notícias reais |
+| 4 | Interface completa | Notícia importante vira cartão sem roubar o foco |
+| 5 | Instalador e início com o Windows | Roda por uma semana dentro das metas |
+
+### Etapa 1: critério para trocar o Slint pelo Tauri
+
+A etapa cria o mesmo protótipo nas duas opções: pílula, cartão e lista com 50 notícias falsas.
+
+**Como medir**
+
+- No mesmo computador com Windows 11, em versão final (release), sem outros programas pesados abertos.
+- 3 rodadas por opção. Vale o valor do meio (mediana).
+- Em cada rodada: abrir, esperar 2 minutos e medir por 10 minutos com a pílula visível e nada mudando.
+- Memória é a soma da memória privada de **todos** os processos do programa. No Tauri, isso inclui os do WebView2.
+- CPU é a média do computador inteiro, como no Gerenciador de Tarefas.
+
+**O que precisa passar**
+
+| Teste | Passa se |
+|---|---|
+| Memória | até 60 MB |
+| CPU | até 0,5% em média |
+| Abertura | pílula visível em menos de 1 segundo |
+| Tamanho | instalador de teste até 20 MB |
+| Redesenho | nenhum quadro novo com nada mudando |
+| Foco | 20 cartões seguidos sem tirar o foco de quem digita |
+| Janela | pílula por cima das outras janelas, em escala de 100% e 150% |
+
+Os testes de foco e janela são obrigatórios. Os outros são de leveza.
+
+**Como decidir**
+
+1. Slint passa em tudo: fica o Slint.
+2. Slint falha em algo e Tauri passa em tudo: troca para o Tauri.
+3. Os dois falham em algo: sai quem falhou em foco ou janela. Se sobrarem os dois, ganha quem usar menos memória. Diferença menor que 10% fica com o Slint.
+4. Os dois falham em foco ou janela: o projeto para e este plano é revisto.
+
+Antes de contar uma falha do Slint, vale uma tentativa de ajuste de até 2 dias. As medições entram neste arquivo.
 
 ## 13. Riscos
 
@@ -513,19 +549,27 @@ flowchart LR
 | Muito aviso irrita o usuário | Limite por hora, silêncio e botão "Menos" |
 | Nota erra o que é importante | Mostrar o motivo da nota e ajustar com dados reais |
 | Site muda ou remove o feed | Uma fonte com erro não afeta as outras, e a tela mostra qual falhou |
-| Slint não faz algo da janela | Fase 0 testa antes, e o Tauri é o plano B |
-| Antivírus desconfia do programa | Assinar o instalador antes de distribuir |
+| Slint não faz algo da janela | A etapa 1 testa antes, e o Tauri é o plano B |
+| Antivírus desconfia do programa | Uso pessoal: conferir na etapa 5 se o Windows bloqueia a instalação |
 
-## 14. Decisões para você avaliar
+## 14. Decisões tomadas
 
-1. **Interface:** pílula + cartão (recomendada) ou barra fina sempre visível?
-2. **Sistema:** só Windows no começo (recomendado) ou já pensar em Mac e Linux?
-3. **Público:** uso pessoal (recomendado para começar) ou distribuir para outras pessoas? Isso muda a necessidade de assinatura e servidor.
-4. **Idioma:** mostrar as notícias no idioma original (recomendado) ou traduzir? Traduzir exige um serviço extra.
+Fechadas em 22/12/2026. Nenhuma decisão de produto ficou em aberto.
+
+| Assunto | Decisão | Motivo |
+|---|---|---|
+| Interface | Pílula + cartão | Fica à vista sem ocupar uma faixa da tela |
+| Sistema | Só Windows 11 no começo | É o sistema em uso, e um só é mais rápido de fazer e testar |
+| Público | Uso pessoal | Não precisa de servidor, conta nem assinatura do instalador |
+| Idioma | Notícias no idioma original | Traduzir exige um serviço extra |
+| Tecnologia | Rust com Slint | Executável nativo, sem navegador embutido |
+| Plano B | Tauri | Entra só pelo critério da etapa 1 (seção 12) |
+| Rattle | Fora do projeto | Só roda em Linux e não é indicado para produção |
 
 ## 15. Referências
 
 - [Rattle: repositório oficial](https://github.com/anthropics/rattle)
+- [Feed da Anthropic feito pela comunidade](https://github.com/Olshansk/rss-feeds)
 - [Rattle: Help Net Security](https://www.helpnetsecurity.com/2026/12/21/anthropic-rattle-language-available/)
 - [Slint: histórico de versões](https://github.com/slint-ui/slint/blob/master/CHANGELOG.md)
 - [Slint: licenças](https://github.com/slint-ui/slint/blob/master/LICENSE.md)
