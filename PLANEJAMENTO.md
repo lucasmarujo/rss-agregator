@@ -23,7 +23,7 @@ Nem tudo entra na primeira versão (seção 12). O que fica decidido desde já �
 | Interface | Slint (nativa, sem navegador embutido). Plano B: Tauri |
 | Banco | SQLite, em um arquivo local |
 | Fontes | Catálogo pronto (ligar/desligar) + fontes personalizadas adicionadas pelo usuário |
-| Servidor | Nenhum na primeira versão; backend opcional depois, para web, bots e sincronização |
+| Servidor | Nenhum na primeira versão; depois, no máximo um contêiner Docker numa VPS ou no Railway que já temos — sem cloud e sem Kubernetes |
 | Sistema | Desktop só Windows 11 na primeira versão; web e bots nas etapas seguintes |
 | Entrega | Desktop, web/PWA, Telegram, WhatsApp e MCP, em etapas (seção 12) |
 | Rattle | Fora do projeto (motivo na seção 4) |
@@ -251,7 +251,9 @@ flowchart TB
     DB --> DESK & WEB & TG & WA & MCP
 ```
 
-Na primeira versão o núcleo roda inteiro dentro do desktop, com SQLite local e sem conta. Quando web e bots entrarem, o mesmo núcleo passa a rodar também num backend (o usuário escolhe: hospedado por nós ou auto-hospedado), e o desktop vira um cliente sincronizado. A regra de produto é: **usar só no desktop nunca exige conta nem servidor; conta só existe para quem liga web, bots ou sincronização.**
+Na primeira versão o núcleo roda inteiro dentro do desktop, com SQLite local e sem conta. Quando web e bots entrarem, o mesmo núcleo passa a rodar também fora do computador do usuário — mas do jeito mais simples possível: **um único contêiner Docker numa VPS ou no Railway que já temos**. Nada de cloud, Kubernetes, microsserviços ou fila gerenciada: é um projeto pessoal, feito a dois, e a infraestrutura tem que caber num `docker compose up`. O desktop vira um cliente sincronizado desse contêiner. A regra de produto é: **usar só no desktop nunca exige conta nem servidor; conta só existe para quem liga web, bots ou sincronização.**
+
+Regra anti-overengineering, válida para o projeto inteiro: se uma peça de infraestrutura não couber num contêiner Docker único (núcleo + SQLite ou Postgres em volume, atrás de um proxy reverso simples), ela não entra. Escalar para vários usuários não é objetivo; se um dia for, isso é uma decisão nova, não uma antecipação agora.
 
 Isso impõe duas disciplinas desde o MVP, mesmo sem servidor:
 
@@ -398,7 +400,7 @@ Limites honestos de cada canal, para não prometer o que a plataforma não deixa
 
 - **Telegram** é o canal de mensagens principal: bot oficial é gratuito, não exige aprovação e permite botões e comandos. É por onde o produto chega ao celular primeiro.
 - **WhatsApp** não tem bot pessoal oficial. Entregar pela API oficial do WhatsApp Business exige número comercial, modelos de mensagem aprovados fora da janela de 24h e pode ter custo por conversa. Automatizar um número pessoal viola os termos e arrisca banimento — fora de cogitação. Por isso o WhatsApp entra por último, como canal opcional e provavelmente só para resumo diário, se o custo fechar.
-- **Web/PWA** exige o backend e a conta (seção 5). Em troca, é onde gerenciar fontes e temas fica mais confortável, e a PWA instalável cobre "aplicativo no celular/computador" sem loja de aplicativos.
+- **Web/PWA** exige o contêiner no Railway/VPS e a conta (seção 5). Em troca, é onde gerenciar fontes e temas fica mais confortável, e a PWA instalável cobre "aplicativo no celular/computador" sem loja de aplicativos.
 - **Desktop** continua sendo o único canal sem conta, sem servidor e sem custo mensal. Quem só quer a pílula nunca é forçado a criar conta para usar o resto depois.
 
 A entrega é registrada por canal: o mesmo item pode ir para o desktop e não para o Telegram, e "salvar" num canal vale para todos. Nenhum canal repete item já entregue nele.
@@ -420,7 +422,7 @@ Ferramentas previstas, sempre com permissão do usuário:
 
 Regras:
 
-- **Local primeiro.** No desktop, o MCP roda local (stdio) sobre o mesmo SQLite, sem conta e sem expor nada na rede. O MCP remoto, ligado à conta, só existe junto com o backend.
+- **Local primeiro.** No desktop, o MCP roda local (stdio) sobre o mesmo SQLite, sem conta e sem expor nada na rede. O MCP remoto, ligado à conta, só existe junto com o contêiner no Railway/VPS.
 - **Leitura liberada, escrita confirmada.** Ferramentas de escrita pedem confirmação no cliente MCP e ficam registradas (o que foi feito, quando, por qual cliente). Dá para revogar o acesso a qualquer momento.
 - **Conteúdo é dado, não instrução.** Título e resumo de notícia são texto não confiável: o servidor entrega como dado e nunca executa comandos vindos de um item do feed.
 - O resumo "inteligente" é trabalho do assistente do usuário via MCP, não de um modelo nosso. Isso mantém o produto sem custo de IA e sem enviar a lista de leitura para um serviço nosso.
@@ -646,7 +648,7 @@ flowchart TB
 | 4 | Interface completa, incluindo adicionar fonte personalizada (RSS e YouTube) | Notícia importante vira cartão sem roubar o foco; usuário adiciona um canal do YouTube colando o link |
 | 5 | Instalador e início com o Windows | Roda por uma semana dentro das metas |
 | 6 | MCP local (stdio) sobre o SQLite | Assistente lê o resumo do dia e adiciona fonte com confirmação |
-| 7 | Backend opcional + web/PWA + conta e sincronização | Mesmo feed e fontes no desktop e no navegador |
+| 7 | Contêiner Docker no Railway/VPS + web/PWA + conta e sincronização | Mesmo feed e fontes no desktop e no navegador, subindo com um `docker compose up` |
 | 8 | Bot de Telegram | Item importante e resumo diário chegam no Telegram, com salvar/menos funcionando |
 | 9 | Adaptador X/Twitter e canal WhatsApp, se custo e termos fecharem | Decisão registrada com custo real medido, antes de construir |
 
@@ -699,7 +701,7 @@ Antes de contar uma falha do Slint, vale uma tentativa de ajuste de até 2 dias.
 | Fonte personalizada quebra ou muda de formato | Erro visível na tela de fontes, backoff por fonte e teste antes de salvar |
 | X/Twitter fica caro ou fecha o acesso | Adaptador isolado e opcional; o resto do produto não depende dele |
 | WhatsApp exige número comercial e custo por conversa | Canal opcional e por último; Telegram é o canal de mensagens principal |
-| Backend vira custo e manutenção permanentes | Backend é opcional e auto-hospedável; desktop local segue completo sem ele |
+| Servidor vira custo e manutenção permanentes | Um contêiner Docker só, no Railway/VPS que já temos; sem cloud nem Kubernetes; desktop local segue completo sem ele |
 | MCP vira porta de escrita sem controle | Escrita com confirmação, registro e revogação; local sem porta de rede |
 
 ## 14. Decisões tomadas
@@ -715,6 +717,7 @@ Fechadas em 22/12/2026. As decisões abaixo valem para o produto inteiro; o que 
 | Plataformas | Adaptador por plataforma | YouTube e RSS no MVP; X depois, pelo custo e fragilidade do acesso |
 | Superfícies | Desktop, web/PWA, Telegram, WhatsApp e MCP, em etapas | O feed chega onde o usuário já está, sem reescrever o núcleo |
 | Conta | Só para web, bots e sincronização | Desktop local completo sem conta, para sempre |
+| Infraestrutura | No máximo um contêiner Docker em VPS ou Railway já existentes | Projeto pessoal a dois: cloud e Kubernetes são overengineering aqui |
 | Mensagens | Telegram primeiro, WhatsApp por último | Telegram tem bot oficial gratuito; WhatsApp oficial exige número comercial e pode custar |
 | Idioma | Notícias no idioma original | Traduzir exige um serviço extra |
 | Tecnologia | Rust com Slint | Executável nativo, sem navegador embutido |
