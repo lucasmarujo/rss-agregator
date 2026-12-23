@@ -1,0 +1,11 @@
+[package]
+name = "rss-agregator-web"
+version = "0.1.0"
+edition = "2024"
+description = "Site do RSS Agregator"
+repository = "https://github.com/lucasmarujo/rss-agregator"
+publish = false
+
+[dependencies]
+axum = "0.8.9"
+tokio = { version = "1.55.0", features = ["macros", "net", "rt-multi-thread"] }
