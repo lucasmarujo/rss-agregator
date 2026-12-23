@@ -14,7 +14,7 @@ export function setUpScenery(): () => void {
   return () => refresh();
 }
 
-/** A onda desce um pouco com a rolagem, então parece mais lenta que o texto. */
+/** A onda e o polvo descem um pouco com a rolagem, então parecem mais lentos que o texto. */
 function setUpParallax(scene: HTMLElement): void {
   const layer = $(".scene-move", scene)!;
   const move = () => {

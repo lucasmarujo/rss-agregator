@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ART_HEIGHT, ART_WIDTH, classify, FILM, FOAM, kindOf, SAND, SHADE, WATER } from "./art.ts";
 import { layoutFor } from "./beach.ts";
+import { parseSprite, poseAt } from "./octopus.ts";
 import { swash } from "./sea.ts";
 import { place } from "./world.ts";
 
@@ -40,7 +42,7 @@ test("a espuma nunca dá salto entre dois quadros", () => {
   }
 });
 
-test("sobra areia livre ao lado do texto", () => {
+test("o polvo não cobre o texto nem sai da tela", () => {
   for (const [width, height] of [[1101, 620], [1199, 674], [1200, 675], [1440, 810], [1920, 1080], [2560, 1080]]) {
     const text = 602 * Math.min(width / 1440, 1.15);
     const { cell, offsetX } = layoutFor(width, height, text);
@@ -48,4 +50,14 @@ test("sobra areia livre ao lado do texto", () => {
     assert.ok((offsetX + 76 + 21) * cell < width);
   }
   assert.ok((layoutFor(320, 320, 300).offsetX + 76) * 4 >= 0);
+});
+
+test("lê o polvo e ele pisca e vira a página", () => {
+  const sprite = parseSprite(readFileSync(new URL("../../static/img/octopus-reading.svg", import.meta.url), "utf8"));
+  assert.equal(sprite.length, 34);
+  assert.equal(sprite[12][16], "#17171B");
+  const poses = Array.from({ length: 400 }, (_, i) => poseAt(i / 10));
+  for (const check of [(p: typeof poses[0]) => p.blink, (p: typeof poses[0]) => p.page !== null, (p: typeof poses[0]) => p.leftArm === 1]) {
+    assert.ok(poses.some(check) && !poses.every(check));
+  }
 });

@@ -1,14 +1,17 @@
 import { loadArt } from "./art.ts";
+import { drawOctopus, loadOctopus, octopusCanvas, poseAt, SPRITE_HEIGHT, SPRITE_WIDTH } from "./octopus.ts";
 import { Sea, type Palette } from "./sea.ts";
 import { buildWorld } from "./world.ts";
 
 const FRAME = 1000 / 10;
-/** Coluna da arte onde a areia ainda está livre, logo antes da espuma. */
-const FREE_SAND_X = 76;
-/** Instante escolhido para quem prefere a cena parada: espuma no alto. */
+/** Canto do polvo dentro da arte, em quadradinhos: na areia, logo antes da espuma. */
+const OCTOPUS_X = 76;
+const OCTOPUS_Y = 43;
+/** Instante escolhido para quem prefere a cena parada: espuma no alto e olhos abertos. */
 const STILL_TIME = 8.2;
 
 const PALETTE: Palette = { wet: [31, 36, 56], shade: [94, 146, 255], lift: [5, 5, 9] };
+const SHADOW = "#070709";
 
 export interface Layout { cell: number; columns: number; rows: number; offsetX: number; fadeTop: boolean }
 
@@ -19,8 +22,8 @@ export function layoutFor(width: number, height: number, textRight: number): Lay
   const columns = Math.ceil(width / cell);
   const rows = Math.ceil(height / cell);
   const offsetX = wide
-    ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - FREE_SAND_X)
-    : Math.max(4 - FREE_SAND_X, Math.round(columns * 0.62) - 121);
+    ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - OCTOPUS_X)
+    : Math.max(4 - OCTOPUS_X, Math.round(columns * 0.62) - 121);
   return { cell, columns, rows, offsetX, fadeTop: !wide };
 }
 
@@ -29,10 +32,12 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
   canvas.className = "beach-sea";
+  const octopus = octopusCanvas();
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("canvas 2d indisponível");
+  const octopusContext = octopus.getContext("2d");
+  if (!context || !octopusContext) throw new Error("canvas 2d indisponível");
 
-  const art = await loadArt("/static/img/sea-dark.jpg");
+  const [art, sprite] = await Promise.all([loadArt("/static/img/sea-dark.jpg"), loadOctopus("/static/img/octopus-reading.svg")]);
   let layout: Layout;
   let sea: Sea | null = null;
   let size = "";
@@ -50,6 +55,10 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     canvas.height = rows;
     canvas.style.width = `${columns * cell}px`;
     canvas.style.height = `${rows * cell}px`;
+    octopus.style.width = `${(SPRITE_WIDTH * cell) / 2}px`;
+    octopus.style.height = `${((SPRITE_HEIGHT + 2) * cell) / 2}px`;
+    octopus.style.left = `${(offsetX + OCTOPUS_X) * cell}px`;
+    octopus.style.top = `${OCTOPUS_Y * cell}px`;
     sea = new Sea(buildWorld(art, columns, rows, offsetX, PALETTE.lift), PALETTE, columns, rows);
     // Alguns quadros antes do primeiro, para a areia já começar molhada onde a espuma passou.
     for (let k = 12; k > 0; k--) sea.draw({ ...moment(), time: time - k * 0.2 });
@@ -72,6 +81,8 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     shifts = `${now.sandShift} ${now.seaShift}`;
     sea.draw(now);
     context!.putImageData(sea.pixels, 0, 0);
+    octopus.style.transform = `translateY(${now.sandShift * layout.cell}px)`;
+    drawOctopus(octopusContext!, sprite, calm.matches ? { ...poseAt(0), blink: false, page: null } : poseAt(time), SHADOW);
   }
 
   // O relógio só anda com a praia à vista.
@@ -103,7 +114,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   /** Fora de Hoje a cena não aparece, então não há o que montar. */
   const refresh = () => { if (scene.clientHeight > 0 && size !== sizeNow()) build(); };
   refresh();
-  scene.append(canvas);
+  scene.append(canvas, octopus);
   update();
 
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(scene);

@@ -1,4 +1,4 @@
-/* O cenário do topo: areia e onda. Rola com a página e termina no fim do topo.
+/* O cenário do topo: areia, onda e polvo. Rola com a página e termina no fim do topo.
    As medidas são as de uma tela de 1440px. --u é 1px dessa tela, então tudo cresce junto.
    Abaixo de 768px a arte para de encolher, e a tela mostra o trecho da onda. */
 body { container-type: inline-size; }
@@ -8,10 +8,13 @@ body { container-type: inline-size; }
 .home .scene { position: relative; z-index: 0; display: block; height: var(--scene-height); overflow: hidden; background: var(--back); pointer-events: none; }
 .scene-move { position: absolute; top: 0; left: min(0px, 100cqw - 640px); width: calc(1440 * var(--u)); height: calc(810 * var(--u)); will-change: transform; }
 .sea { position: absolute; inset: 0; background: url("/static/img/sea-dark.jpg") 0 0 / 100% 100%; }
+.octopus { isolation: isolate; position: absolute; left: calc(639.38 * var(--u)); top: calc(346.88 * var(--u)); width: calc(118.12 * var(--u)); height: calc(95.62 * var(--u)); background: url("/static/img/octopus-reading.svg") center / 100% 100% no-repeat; }
+.octopus::before { content: ""; position: absolute; z-index: -1; left: calc(25.31 * var(--u)); top: calc(88.12 * var(--u)); width: calc(67.5 * var(--u)); height: calc(8.44 * var(--u)); background: var(--shadow); }
 /* A passagem para a cor lisa: só quatro fileiras de quadradinhos, no fim do cenário. */
 .scene-edge { position: absolute; inset: auto 0 -1px; height: calc(30 * var(--u)); background: var(--back); mask: url("/static/img/scene-edge.png") 0 0 / calc(1440 * var(--u)) 100% repeat-x; }
 
 /* A praia viva, desenhada pelo canvas. A imagem parada só aparece sem JavaScript ou se algo falhar. */
-.beach-sea { position: absolute; left: 0; top: 0; image-rendering: pixelated; animation: arrive 400ms ease-out; }
+.beach-sea, .beach-octopus { position: absolute; image-rendering: pixelated; animation: arrive 400ms ease-out; }
+.beach-sea { left: 0; top: 0; }
 .js .scene:not(.still) :is(.scene-move, .scene-edge) { display: none; }
 @keyframes arrive { from { opacity: 0; } }
