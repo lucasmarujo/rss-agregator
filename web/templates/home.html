@@ -1,17 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Hoje{% endblock %}
+{% block page_class %}home{% endblock %}
 {% block content %}
-<h1>Chegou com a onda</h1>
-{% if articles.is_empty() %}
-<p>Nenhuma notícia por enquanto.</p>
-{% else %}
-<ul class="rows">
-  {% for item in articles %}
-  <li class="news">
-    <h2>{{ item.title }}</h2>
-    <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
-  </li>
-  {% endfor %}
-</ul>
+{% if let Some(lead) = lead %}
+<section class="lead">
+  <p class="topic">{{ lead.topic.name }}</p>
+  <h1 tabindex="-1">{{ lead.title }}</h1>
+  <p class="summary">{{ lead.summary }}</p>
+  <p class="meta">{{ lead.source.name }}, {{ lead.published }}</p>
+</section>
 {% endif %}
+<section class="feed">
+  <h2 class="section-title">Chegou com a onda</h2>
+  {% if lead.is_none() %}
+  <p>Nenhuma notícia por enquanto.</p>
+  {% else %}
+  <ul class="rows">
+    {% for item in news %}
+    <li class="news">
+      <h3>{{ item.title }}</h3>
+      <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
 {% endblock %}

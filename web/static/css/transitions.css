@@ -1,0 +1,47 @@
+/* Passagem entre páginas. O navegador fotografa o antes e o depois, e aqui se diz como cada parte anda. */
+.scene { view-transition-name: scene; }
+.shore { view-transition-name: shore; }
+.logo { view-transition-name: logo; }
+.menu a[aria-current] .mark { view-transition-name: mark; }
+.menu a:nth-child(1) .label { view-transition-name: tab-1; }
+.menu a:nth-child(2) .label { view-transition-name: tab-2; }
+.menu a:nth-child(3) .label { view-transition-name: tab-3; }
+.sheet { view-transition-name: sheet; }
+.lead { view-transition-name: lead; }
+.feed { view-transition-name: feed; }
+.label { display: inline-block; }
+
+/* A página continua clicável durante a passagem. */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.3, 0, .15, 1); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 260ms; }
+::view-transition-group(shore) { z-index: 1; }
+::view-transition-group(mark) { z-index: 3; }
+::view-transition-group(logo), ::view-transition-group(tab-1), ::view-transition-group(tab-2), ::view-transition-group(tab-3) { z-index: 4; }
+::view-transition-old(mark), ::view-transition-new(mark) { height: 100%; }
+
+/* O mar segue andando: mostra o de agora, não a foto do de antes. */
+html:not([data-move^="wave"])::view-transition-old(scene):not(:only-child),
+html:not([data-move^="wave"])::view-transition-old(shore):not(:only-child) { display: none; }
+html:not([data-move^="wave"])::view-transition-new(scene):not(:only-child),
+html:not([data-move^="wave"])::view-transition-new(shore):not(:only-child) { animation: none; }
+
+/* O conteúdo não estica, só troca. */
+::view-transition-old(sheet), ::view-transition-new(sheet) { height: auto; }
+::view-transition-old(sheet), ::view-transition-old(lead), ::view-transition-old(feed) { animation-duration: 140ms; }
+::view-transition-new(sheet), ::view-transition-new(lead), ::view-transition-new(feed) { animation: 300ms ease-out both content-in; }
+@keyframes content-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* Hoje para dentro: a onda cobre a tela e recua até virar a água lateral. Na volta, ela se abre de novo. */
+[data-move^="wave"]::view-transition-group(shore) { overflow: clip; background: linear-gradient(#0A7F98 0 0) 0 0 / calc(100% - 200px) 100% no-repeat; }
+[data-move^="wave"]::view-transition-image-pair(shore) { inset: 0 0 auto auto; width: max-content; }
+[data-move^="wave"]::view-transition-old(shore), [data-move^="wave"]::view-transition-new(shore) { position: absolute; right: 0; left: auto; width: auto; height: auto; max-width: none; animation: none; mix-blend-mode: normal; }
+[data-move="wave-in"]::view-transition-group(shore) { animation: 560ms cubic-bezier(.35, 0, .1, 1) both recede; }
+[data-move="wave-out"]::view-transition-group(shore) { animation: 560ms cubic-bezier(.6, 0, .5, 1) both spread; }
+[data-move="wave-out"]::view-transition-old(root) { animation-duration: 200ms; }
+@keyframes recede { from { width: calc(100vw + 210px); opacity: 0; } 30% { opacity: 1; } }
+@keyframes spread { 55% { opacity: 1; } to { width: calc(100vw + 210px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

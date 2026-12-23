@@ -10,12 +10,16 @@ use crate::domain::Article;
 #[template(path = "home.html")]
 struct HomePage {
     current: &'static str,
-    articles: Vec<Article>,
+    /// A manchete, que aparece sobre a praia.
+    lead: Option<Article>,
+    news: Vec<Article>,
 }
 
 pub async fn show(State(feed): State<Feed>) -> Page {
+    let mut news = feed.articles()?.into_iter();
     render(HomePage {
         current: "home",
-        articles: feed.articles()?,
+        lead: news.next(),
+        news: news.collect(),
     })
 }
