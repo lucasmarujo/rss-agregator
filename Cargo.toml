@@ -8,3 +8,4 @@ publish = false
 
 [dependencies]
 tokio = { version = "1.55.0", features = ["rt", "sync", "time"] }
+tracing = "0.1.45"
