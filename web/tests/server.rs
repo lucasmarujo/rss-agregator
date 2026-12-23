@@ -96,3 +96,20 @@ async fn data_error_hides_the_details() {
     assert!(response.contains("Algo deu errado"), "{response}");
     assert!(!response.contains("segredo interno"));
 }
+
+#[tokio::test]
+async fn menu_marks_only_the_current_page() {
+    for (path, name) in [
+        ("/", "Hoje"),
+        ("/sources", "Suas fontes"),
+        ("/settings", "Configurações"),
+    ] {
+        let response = get(path).await;
+        assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+        let (_, current) = response.split_once("aria-current=\"page\"").unwrap();
+        let (link, rest) = current.split_once("</a>").unwrap();
+        assert!(link.contains(name), "{path} marcou {link}");
+        assert!(!rest.contains("aria-current"), "{path} marcou duas abas");
+    }
+    assert!(!get("/nao-existe").await.contains("aria-current"));
+}

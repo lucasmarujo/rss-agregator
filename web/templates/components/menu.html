@@ -1,0 +1,5 @@
+<nav class="menu" aria-label="Páginas">
+  <a href="/"{% if current == "home" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Hoje</span></a>
+  <a href="/sources"{% if current == "sources" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Suas fontes</span></a>
+  <a href="/settings"{% if current == "settings" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Configurações</span></a>
+</nav>

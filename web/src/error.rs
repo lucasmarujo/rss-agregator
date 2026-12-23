@@ -28,6 +28,7 @@ impl From<askama::Error> for AppError {
 #[derive(Template)]
 #[template(path = "error.html")]
 struct ErrorPage {
+    current: &'static str,
     title: &'static str,
     message: &'static str,
 }
@@ -50,7 +51,13 @@ impl IntoResponse for AppError {
                 internal_error()
             }
         };
-        match (ErrorPage { title, message }).render() {
+        match (ErrorPage {
+            current: "",
+            title,
+            message,
+        })
+        .render()
+        {
             Ok(html) => (status, Html(html)).into_response(),
             Err(_) => (status, title).into_response(),
         }
