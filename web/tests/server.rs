@@ -2,6 +2,7 @@
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
 use std::time::Duration;
 
 use rss_agregator_web::config::SITE_NAME;
@@ -9,9 +10,11 @@ use rss_agregator_web::routes;
 use tokio::net::TcpListener;
 
 async fn get(path: &'static str) -> String {
+    let static_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
+    let app = routes::router(&static_dir);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let server = tokio::spawn(async move { axum::serve(listener, routes::router()).await });
+    let server = tokio::spawn(async move { axum::serve(listener, app).await });
     let response = tokio::task::spawn_blocking(move || request(address, path))
         .await
         .unwrap();
@@ -29,9 +32,9 @@ fn request(address: SocketAddr, path: &str) -> String {
         "GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
     )
     .unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    response
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).unwrap();
+    String::from_utf8_lossy(&response).into_owned()
 }
 
 #[tokio::test]
@@ -45,4 +48,15 @@ async fn home_answers_with_the_site_name() {
 async fn unknown_page_answers_404() {
     let response = get("/nao-existe").await;
     assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
+}
+
+#[tokio::test]
+async fn serves_static_files_only() {
+    let font = get("/static/fonts/Jersey10-Regular.ttf").await;
+    assert!(font.starts_with("HTTP/1.1 200 OK"), "fonte não encontrada");
+    assert!(font.contains("content-type: font/ttf"), "tipo errado");
+    for path in ["/static/../Cargo.toml", "/static/%2e%2e/Cargo.toml"] {
+        let response = get(path).await;
+        assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
+    }
 }

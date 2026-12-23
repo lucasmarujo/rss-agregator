@@ -1,29 +1,43 @@
-//! Endereço e porta do site, lidos das variáveis `WEB_HOST` e `WEB_PORT`.
+//! Endereço, porta e pasta de arquivos do site.
+//!
+//! São lidos das variáveis `WEB_HOST`, `WEB_PORT` e `WEB_STATIC_DIR`.
 
 use std::env::{self, VarError};
 use std::error::Error;
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 
 /// Nome mostrado no site. É provisório e fica só aqui.
 pub const SITE_NAME: &str = "Wave Tech";
 
 const DEFAULT_HOST: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 const DEFAULT_PORT: u16 = 3000;
+const DEFAULT_STATIC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/static");
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub host: IpAddr,
     pub port: u16,
+    /// CSS, fontes e imagens. O padrão é a pasta do código-fonte.
+    pub static_dir: PathBuf,
 }
 
 impl Config {
     /// Lê a configuração do ambiente. O que não for definido usa o padrão.
     pub fn from_env() -> Result<Self, ConfigError> {
-        Self::from_values(read_var("WEB_HOST")?, read_var("WEB_PORT")?)
+        Self::from_values(
+            read_var("WEB_HOST")?,
+            read_var("WEB_PORT")?,
+            read_var("WEB_STATIC_DIR")?,
+        )
     }
 
-    fn from_values(host: Option<String>, port: Option<String>) -> Result<Self, ConfigError> {
+    fn from_values(
+        host: Option<String>,
+        port: Option<String>,
+        static_dir: Option<String>,
+    ) -> Result<Self, ConfigError> {
         let host = match host {
             Some(value) => value.parse().map_err(|_| ConfigError::InvalidHost(value))?,
             None => DEFAULT_HOST,
@@ -32,7 +46,12 @@ impl Config {
             Some(value) => value.parse().map_err(|_| ConfigError::InvalidPort(value))?,
             None => DEFAULT_PORT,
         };
-        Ok(Self { host, port })
+        let static_dir = static_dir.map_or_else(|| DEFAULT_STATIC_DIR.into(), PathBuf::from);
+        Ok(Self {
+            host,
+            port,
+            static_dir,
+        })
     }
 
     pub fn address(&self) -> SocketAddr {
@@ -77,7 +96,7 @@ mod tests {
     use super::*;
 
     fn config(host: Option<&str>, port: Option<&str>) -> Result<Config, ConfigError> {
-        Config::from_values(host.map(String::from), port.map(String::from))
+        Config::from_values(host.map(String::from), port.map(String::from), None)
     }
 
     #[test]

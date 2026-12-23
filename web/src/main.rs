@@ -22,6 +22,6 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let config = Config::from_env()?;
     let listener = TcpListener::bind(config.address()).await?;
     println!("Site aberto em http://{}", listener.local_addr()?);
-    axum::serve(listener, routes::router()).await?;
+    axum::serve(listener, routes::router(&config.static_dir)).await?;
     Ok(())
 }
