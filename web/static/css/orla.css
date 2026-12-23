@@ -1,0 +1,25 @@
+/* Hoje: o texto fica direto na areia. Ele cresce pouco com a tela, e o espaço a mais fica para a praia. */
+.home { --t: min(100cqw / 1440, 1.15px); --scene-height: clamp(620px, 56.25cqw, 1080px); display: grid; grid-template-columns: minmax(0, 1fr); }
+.home .scene { grid-area: 1 / 1 / 3 / 2; }
+.home .top { position: relative; z-index: 2; grid-area: 1 / 1; width: 100%; max-width: none; padding: 31px calc(72 * var(--t)) 0; }
+.home .menu { padding: 14px 26px; background: var(--back); }
+.home .sheet { display: contents; }
+.lead { position: relative; z-index: 1; grid-area: 1 / 1 / 3 / 2; width: calc(602 * var(--t)); padding: calc(190 * var(--t)) 0 0 calc(72 * var(--t)); }
+.lead .topic { font-weight: 600; font-size: max(16px, 19 * var(--t)); line-height: 1.25; color: var(--link); }
+.lead h1 { margin: calc(4 * var(--t)) 0 0; font-size: calc(68 * var(--t)); line-height: .92; }
+.lead .summary { max-width: calc(500 * var(--t)); margin-top: calc(14 * var(--t)); font-size: max(16px, 21 * var(--t)); line-height: 1.45; color: var(--text-long); }
+.lead .meta { margin-top: calc(14 * var(--t)); font-size: max(16px, 18 * var(--t)); line-height: 1.25; color: var(--text); }
+.feed { position: relative; z-index: 1; grid-area: 3 / 1; width: min(1296px, 100% - 2 * max(24px, 72 * var(--t))); margin: 0 auto; padding: 44px 0 96px; }
+.section-title { margin-bottom: 38px; font-size: 60px; }
+
+/* Telas menores: a onda vem primeiro e o texto fica embaixo dela. */
+@media (max-width: 1100px) {
+  .home { --scene-height: calc(600 * var(--u)); }
+  .home .top { padding: 16px 24px; }
+  .home .menu { padding: 14px 0; }
+  .home .scene { grid-area: 2 / 1; }
+  .lead { grid-area: 3 / 1; width: auto; padding: 20px 24px 8px; }
+  .lead h1 { font-size: clamp(42px, 13vw, 64px); }
+  .lead .summary { max-width: 640px; font-size: 20px; }
+  .feed { grid-area: 4 / 1; width: calc(100% - 48px); }
+}

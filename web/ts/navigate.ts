@@ -39,6 +39,7 @@ async function open(url: URL, scroll: number, save: () => void): Promise<void> {
     save();
     path = url.pathname;
     document.title = next.title;
+    document.body.className = next.body.className;
     $(".menu")!.replaceWith(document.importNode(next.querySelector(".menu")!, true));
     $("main")!.replaceWith(document.importNode(next.querySelector("main")!, true));
     scrollTo({ top: scroll, behavior: "instant" });

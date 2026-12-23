@@ -7,10 +7,13 @@
   <link rel="icon" href="/static/img/octopus-light.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/scene.css">
+  <link rel="stylesheet" href="/static/css/orla.css">
   <link rel="stylesheet" href="/static/css/transitions.css">
   <script src="/static/js/site.js" type="module"></script>
 </head>
-<body>
+<body class="{% block page_class %}page{% endblock %}">
+  {% include "components/scene.html" %}
   <header class="top">
     {% include "components/logo.html" %}
     {% include "components/menu.html" %}
