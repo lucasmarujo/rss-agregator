@@ -6,6 +6,8 @@
 
 :root {
   color-scheme: dark;
+  --water: #0A7F98;
+  --on-water: #FFFFFF;
   --pink: #FF7DB4;
   --back: #17171B;
   --text: #FFFFFF;

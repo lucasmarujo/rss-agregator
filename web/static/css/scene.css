@@ -18,3 +18,7 @@ body { container-type: inline-size; }
 .beach-sea { left: 0; top: 0; }
 .js .scene:not(.still) :is(.scene-move, .scene-edge) { display: none; }
 @keyframes arrive { from { opacity: 0; } }
+
+/* A água lateral das outras páginas. */
+.shore { display: none; }
+.shore canvas { position: absolute; top: 0; right: 0; image-rendering: pixelated; }

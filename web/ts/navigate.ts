@@ -36,7 +36,9 @@ async function open(url: URL, scroll: number, save: () => void): Promise<void> {
   // Outro clique veio depois deste.
   if (mine !== turn) return;
 
-  smoothly(() => {
+  const toHome = next.body.classList.contains("home");
+  const fromHome = document.body.classList.contains("home");
+  smoothly(toHome === fromHome ? "page" : toHome ? "wave-out" : "wave-in", () => {
     save();
     path = url.pathname;
     document.title = next.title;

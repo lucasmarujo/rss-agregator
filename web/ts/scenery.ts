@@ -1,17 +1,23 @@
 import { startBeach } from "./beach/beach.ts";
+import { startShore } from "./beach/shore.ts";
 import { $, calm } from "./dom.ts";
 
-/** Liga a praia do topo. Devolve a função que a ajusta quando a página muda. */
+/** Liga a praia do topo e a água lateral. Devolve a função que ajusta as duas quando a página muda. */
 export function setUpScenery(): () => void {
   const scene = $(".scene")!;
-  let refresh = () => {};
-  startBeach(scene).then((ready) => { refresh = ready; }, (error: unknown) => {
+  const shore = $(".shore")!;
+  let refreshBeach = () => {};
+  let refreshShore = () => {};
+  startBeach(scene).then((refresh) => { refreshBeach = refresh; }, (error: unknown) => {
     // Sem a praia viva, fica a imagem parada.
     console.warn("A praia ficou parada:", error);
     scene.classList.add("still");
     setUpParallax(scene);
   });
-  return () => refresh();
+  startShore(shore).then((refresh) => { refreshShore = refresh; }, (error: unknown) => {
+    console.warn("A água lateral ficou parada:", error);
+  });
+  return () => { refreshBeach(); refreshShore(); };
 }
 
 /** A onda e o polvo descem um pouco com a rolagem, então parecem mais lentos que o texto. */
