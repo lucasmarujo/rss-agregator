@@ -1,4 +1,6 @@
 //! Site do RSS Agregator: rotas, páginas e dados que elas mostram.
 
 pub mod config;
+pub mod data;
+pub mod domain;
 pub mod routes;
