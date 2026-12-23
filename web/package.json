@@ -2,6 +2,12 @@
   "name": "rss-agregator-web",
   "private": true,
   "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "watch": "tsc --watch --preserveWatchOutput",
+    "test": "node --test \"ts/**/*.test.ts\""
+  },
   "devDependencies": {
     "typescript": "7.1.2"
   }

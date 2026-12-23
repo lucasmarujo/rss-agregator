@@ -20,5 +20,6 @@ target/
 Thumbs.db
 .DS_Store
 
-# Website: pacotes do Node
+# Website: pacotes do Node e JavaScript gerado
 node_modules/
+web/static/js/

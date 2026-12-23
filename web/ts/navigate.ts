@@ -1,0 +1,86 @@
+import { $, smoothly } from "./dom.ts";
+
+/** Troca de página sem recarregar: busca o HTML da outra página e troca só o que muda. */
+const pages = new Map<string, Promise<Document>>();
+const scrolls = new Map<number, number>();
+let path = location.pathname;
+/** Para onde o último clique leva. */
+let goal = path;
+let place: number = history.state?.place ?? 0;
+let turn = 0;
+
+function fetchPage(url: string): Promise<Document> {
+  let page = pages.get(url);
+  if (!page) {
+    page = fetch(url, { headers: { Accept: "text/html" } }).then(async (response) => {
+      if (!response.headers.get("Content-Type")?.startsWith("text/html")) throw new Error("não é uma página");
+      return new DOMParser().parseFromString(await response.text(), "text/html");
+    });
+    page.catch(() => pages.delete(url));
+    pages.set(url, page);
+  }
+  return page;
+}
+
+async function open(url: URL, scroll: number, save: () => void): Promise<void> {
+  const mine = ++turn;
+  goal = url.pathname;
+  let next: Document;
+  try {
+    next = await fetchPage(url.pathname + url.search);
+  } catch {
+    location.href = url.href;
+    return;
+  }
+  // Outro clique veio depois deste.
+  if (mine !== turn) return;
+
+  smoothly(() => {
+    save();
+    path = url.pathname;
+    document.title = next.title;
+    $(".menu")!.replaceWith(document.importNode(next.querySelector(".menu")!, true));
+    $("main")!.replaceWith(document.importNode(next.querySelector("main")!, true));
+    scrollTo({ top: scroll, behavior: "instant" });
+    $("main h1")?.focus({ preventScroll: true });
+  });
+}
+
+function go(address: string): void {
+  const url = new URL(address, location.href);
+  scrolls.set(place, scrollY);
+  void open(url, 0, () => {
+    place += 1;
+    history.pushState({ place }, "", url);
+  });
+}
+
+export function setUpNavigation(): void {
+  history.scrollRestoration = "manual";
+  history.replaceState({ place }, "");
+  // Ao sair do site ou recarregar, quem lembra a rolagem é o navegador.
+  addEventListener("pagehide", () => { history.scrollRestoration = "auto"; });
+  addEventListener("pageshow", () => { history.scrollRestoration = "manual"; });
+
+  const inside = (event: Event): HTMLAnchorElement | null => {
+    const link = (event.target as Element).closest?.<HTMLAnchorElement>("a[href]");
+    return link && link.origin === location.origin && !link.target && !link.hash && !link.pathname.startsWith("/static/") ? link : null;
+  };
+  document.addEventListener("click", (event) => {
+    const link = inside(event);
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.pathname !== goal) go(link.href);
+  });
+  // Começa a buscar quando o mouse chega, e a troca fica imediata.
+  document.addEventListener("pointerover", (event) => {
+    const link = inside(event);
+    if (link) void fetchPage(link.pathname + link.search).catch(() => {});
+  });
+  addEventListener("popstate", (event) => {
+    if (location.pathname === path) return;
+    scrolls.set(place, scrollY);
+    const next: number = event.state?.place ?? 0;
+    void open(new URL(location.href), scrolls.get(next) ?? 0, () => { place = next; });
+  });
+}

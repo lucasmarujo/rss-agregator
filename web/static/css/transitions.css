@@ -1,0 +1,24 @@
+/* Passagem entre páginas. O navegador fotografa o antes e o depois, e aqui se diz como cada parte anda. */
+.logo { view-transition-name: logo; }
+.menu a[aria-current] .mark { view-transition-name: mark; }
+.menu a:nth-child(1) .label { view-transition-name: tab-1; }
+.menu a:nth-child(2) .label { view-transition-name: tab-2; }
+.menu a:nth-child(3) .label { view-transition-name: tab-3; }
+.sheet { view-transition-name: sheet; }
+.label { display: inline-block; }
+
+/* A página continua clicável durante a passagem. */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.3, 0, .15, 1); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 260ms; }
+::view-transition-old(mark), ::view-transition-new(mark) { height: 100%; }
+
+/* O conteúdo não estica, só troca. */
+::view-transition-old(sheet), ::view-transition-new(sheet) { height: auto; }
+::view-transition-old(sheet) { animation-duration: 140ms; }
+::view-transition-new(sheet) { animation: 300ms ease-out both content-in; }
+@keyframes content-in { from { opacity: 0; transform: translateY(10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
