@@ -10,7 +10,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 .button { display: inline-block; padding: 14px 18px; background: var(--button); color: var(--on-button); font: 600 19px/24px var(--font-body); }
 
 .top, .sheet { max-width: 1296px; margin: 0 auto; padding: 32px 24px; }
-.logo { font: 400 53px/1 var(--font-title); }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; }
+.logo { display: inline-flex; align-items: center; gap: 13px; font: 400 53px/1 var(--font-title); white-space: nowrap; }
+.logo-mark { width: 50px; height: 45px; background: url("/static/img/octopus-dark.svg") center / contain no-repeat; }
+.menu { display: flex; flex-wrap: wrap; gap: 14px 36px; }
+.menu a { position: relative; font: 600 19px/24px var(--font-body); }
+.mark { position: absolute; left: 0; right: 0; bottom: -7px; height: 4px; background: var(--pink); transform: scaleX(0); transform-origin: left; }
+.menu a:hover .mark, .menu a:focus-visible .mark, .menu a[aria-current] .mark { transform: scaleX(1); }
 h1 { margin-bottom: 28px; font-size: 60px; }
 .news { padding: 26px 0; border-top: 2px solid var(--line); }
 .news:last-child { border-bottom: 2px solid var(--line); }

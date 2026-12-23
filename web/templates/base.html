@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} - {{ crate::config::SITE_NAME }}</title>
+  <link rel="icon" href="/static/img/octopus-light.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/base.css">
 </head>
 <body>
   <header class="top">
-    <a class="logo" href="/">{{ crate::config::SITE_NAME }}</a>
+    {% include "components/logo.html" %}
+    {% include "components/menu.html" %}
   </header>
   <main class="sheet" id="content">
     {% block content %}{% endblock %}
