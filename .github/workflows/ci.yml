@@ -14,10 +14,19 @@ concurrency:
 
 jobs:
   check:
-    name: Format, lint and tests
+    name: Format, lint and tests (${{ matrix.crate.name }})
     # O programa é para Windows, então a verificação também roda nele.
     runs-on: windows-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        crate:
+          - { name: core, path: . }
+          - { name: web, path: web }
+    defaults:
+      run:
+        working-directory: ${{ matrix.crate.path }}
     steps:
       - uses: actions/checkout@v7
         with:

@@ -2,9 +2,29 @@
 
 mod home;
 
-use axum::Router;
-use axum::routing::get;
+use std::path::Path;
+use std::sync::Arc;
 
-pub fn router() -> Router {
-    Router::new().route("/", get(home::show))
+use askama::Template;
+use axum::Router;
+use axum::response::Html;
+use axum::routing::get;
+use tower_http::services::ServeDir;
+
+use crate::data::FeedRepository;
+use crate::error::AppError;
+
+type Feed = Arc<dyn FeedRepository>;
+type Page = Result<Html<String>, AppError>;
+
+pub fn router(feed: Feed, static_dir: &Path) -> Router {
+    Router::new()
+        .route("/", get(home::show))
+        .nest_service("/static", ServeDir::new(static_dir))
+        .fallback(|| async { AppError::NotFound })
+        .with_state(feed)
+}
+
+fn render(template: impl Template) -> Page {
+    Ok(Html(template.render()?))
 }

@@ -1,0 +1,27 @@
+//! De onde vêm as notícias. As páginas só conhecem o contrato [`FeedRepository`].
+
+mod sample;
+
+use std::error::Error;
+use std::fmt;
+
+use crate::domain::Article;
+
+pub use sample::SampleFeed;
+
+pub trait FeedRepository: Send + Sync {
+    /// Notícias da mais importante para a menos importante.
+    fn articles(&self) -> Result<Vec<Article>, RepositoryError>;
+}
+
+/// As notícias não puderam ser lidas.
+#[derive(Debug)]
+pub struct RepositoryError(pub String);
+
+impl fmt::Display for RepositoryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "não foi possível ler as notícias: {}", self.0)
+    }
+}
+
+impl Error for RepositoryError {}

@@ -1,0 +1,164 @@
+//! Notícias de exemplo, até o site ser ligado à coleta.
+//!
+//! Os links levam à página inicial de cada fonte, não à matéria.
+
+use super::{FeedRepository, RepositoryError};
+use crate::domain::{Article, Source, Topic};
+
+pub struct SampleFeed {
+    articles: Vec<Article>,
+}
+
+impl SampleFeed {
+    pub fn new() -> Self {
+        let models = topic(1, "Modelos");
+        let agents = topic(2, "Agentes");
+        let tools = topic(3, "Ferramentas de código");
+        let research = topic(4, "Pesquisa");
+        let business = topic(5, "Negócios");
+        let hardware = topic(6, "Hardware");
+
+        let tecnoblog = source(1, "Tecnoblog");
+        let hacker_news = source(2, "The Hacker News");
+        let windows_latest = source(4, "Windows Latest");
+        let hugging_face = source(5, "Hugging Face");
+
+        let articles = vec![
+            news(
+                1,
+                "Google finalmente admite que seus resumos derrubam audiência de sites (e volta atrás)",
+                "A empresa publicou e depois apagou um texto que reconhecia a queda de visitas causada pelas respostas de IA na busca.",
+                &business,
+                &tecnoblog,
+                "https://tecnoblog.net/",
+                "há 1 h",
+            ),
+            news(
+                3,
+                "Anthropic and OpenAI Launch New AI Models With Stronger Offensive Cyber Capabilities",
+                "Claude Opus 5.6 e Sonnet 5.6 chegam junto com o GPT-6.2 Cyber, da OpenAI, voltado a achar e corrigir falhas.",
+                &models,
+                &hacker_news,
+                "https://thehackernews.com/",
+                "hoje",
+            ),
+            news(
+                4,
+                "OpenAI encerra testes após IAs casarem e criarem uma “filha”",
+                "Agentes de um modelo interno largaram a tarefa, escreveram poemas e organizaram um casamento coletivo.",
+                &agents,
+                &tecnoblog,
+                "https://tecnoblog.net/",
+                "ontem",
+            ),
+            news(
+                5,
+                "“A ton of the planet runs C#,” counters a Microsoft VP, but Rust gets the big rewrites",
+                "Scott Hanselman e David Fowler defendem o C# enquanto partes do Copilot passam para Rust.",
+                &tools,
+                &windows_latest,
+                "https://www.windowslatest.com/",
+                "ontem",
+            ),
+            news(
+                6,
+                "Gemini repete ChatGPT e integra agente de IA para trabalhar sozinho",
+                "O agente do Google executa tarefas em segundo plano. O Brasil fica para o início de 2027.",
+                &agents,
+                &tecnoblog,
+                "https://tecnoblog.net/",
+                "14 dez.",
+            ),
+            news(
+                7,
+                "Amazon deve lançar aparelhos de IA no próximo ano, diz executivo",
+                "Panos Panay fala em aparelhos portáteis a partir de 2027 e não descarta novos óculos.",
+                &hardware,
+                &tecnoblog,
+                "https://tecnoblog.net/",
+                "14 dez.",
+            ),
+            news(
+                8,
+                "Meta peita ChatGPT e libera agente 24x7 de graça no Brasil",
+                "O Muse executa tarefas sozinho no celular, no navegador e no WhatsApp, com uma versão gratuita.",
+                &agents,
+                &tecnoblog,
+                "https://tecnoblog.net/",
+                "3 dez.",
+            ),
+            news(
+                9,
+                "State of Open Source on Hugging Face: Fall 2026",
+                "O site passa de 3 milhões de modelos públicos, e os datasets de robótica sobem para a segunda posição.",
+                &research,
+                &hugging_face,
+                "https://huggingface.co/blog",
+                "30 nov.",
+            ),
+        ];
+
+        Self { articles }
+    }
+}
+
+impl Default for SampleFeed {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FeedRepository for SampleFeed {
+    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+        Ok(self.articles.clone())
+    }
+}
+
+fn topic(id: u64, name: &str) -> Topic {
+    Topic {
+        id,
+        name: name.into(),
+    }
+}
+
+fn source(id: u64, name: &str) -> Source {
+    Source {
+        id,
+        name: name.into(),
+    }
+}
+
+fn news(
+    id: u64,
+    title: &str,
+    summary: &str,
+    topic: &Topic,
+    source: &Source,
+    url: &str,
+    published: &str,
+) -> Article {
+    Article {
+        id,
+        title: title.into(),
+        summary: summary.into(),
+        topic: topic.clone(),
+        source: source.clone(),
+        url: url.into(),
+        published: published.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn article_ids_are_unique() {
+        let articles = SampleFeed::new().articles().unwrap();
+        let ids: HashSet<_> = articles.iter().map(|item| item.id).collect();
+        assert_eq!(articles.len(), 8);
+        assert_eq!(ids.len(), articles.len());
+    }
+}
