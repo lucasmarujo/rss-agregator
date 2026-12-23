@@ -21,6 +21,7 @@ pub fn router(feed: Feed, static_dir: &Path) -> Router {
     Router::new()
         .route("/", get(home::show))
         .nest_service("/static", ServeDir::new(static_dir))
+        .fallback(|| async { AppError::NotFound })
         .with_state(feed)
 }
 

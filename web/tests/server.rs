@@ -58,6 +58,7 @@ async fn home_shows_the_news() {
 async fn unknown_page_answers_404() {
     let response = get("/nao-existe").await;
     assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
+    assert!(response.contains("Página não encontrada"), "{response}");
 }
 
 #[tokio::test]
@@ -92,5 +93,6 @@ async fn home_without_news_says_so() {
 async fn data_error_hides_the_details() {
     let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), "/").await;
     assert!(response.starts_with("HTTP/1.1 500"), "{response}");
+    assert!(response.contains("Algo deu errado"), "{response}");
     assert!(!response.contains("segredo interno"));
 }
