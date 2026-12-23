@@ -19,3 +19,6 @@ target/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Website: pacotes do Node
+node_modules/
