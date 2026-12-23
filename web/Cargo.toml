@@ -1,0 +1,9 @@
+[package]
+name = "rss-agregator-web"
+version = "0.1.0"
+edition = "2024"
+description = "Site do RSS Agregator"
+repository = "https://github.com/lucasmarujo/rss-agregator"
+publish = false
+
+[dependencies]
