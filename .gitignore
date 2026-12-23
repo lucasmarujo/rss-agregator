@@ -1,0 +1,21 @@
+# Compilação
+target/
+
+# Banco local
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Registros e segredos
+*.log
+.env
+.env.*
+!.env.example
+
+# Editor e sistema
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
