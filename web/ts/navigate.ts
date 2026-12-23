@@ -3,6 +3,7 @@ import { $, smoothly } from "./dom.ts";
 /** Troca de página sem recarregar: busca o HTML da outra página e troca só o que muda. */
 const pages = new Map<string, Promise<Document>>();
 const scrolls = new Map<number, number>();
+let showPage: () => void = () => {};
 let path = location.pathname;
 /** Para onde o último clique leva. */
 let goal = path;
@@ -42,6 +43,7 @@ async function open(url: URL, scroll: number, save: () => void): Promise<void> {
     document.body.className = next.body.className;
     $(".menu")!.replaceWith(document.importNode(next.querySelector(".menu")!, true));
     $("main")!.replaceWith(document.importNode(next.querySelector("main")!, true));
+    showPage();
     scrollTo({ top: scroll, behavior: "instant" });
     $("main h1")?.focus({ preventScroll: true });
   });
@@ -56,7 +58,8 @@ function go(address: string): void {
   });
 }
 
-export function setUpNavigation(): void {
+export function setUpNavigation(show: () => void): void {
+  showPage = show;
   history.scrollRestoration = "manual";
   history.replaceState({ place }, "");
   // Ao sair do site ou recarregar, quem lembra a rolagem é o navegador.
