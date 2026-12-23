@@ -3,15 +3,22 @@
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use rss_agregator_web::config::SITE_NAME;
+use rss_agregator_web::data::{FeedRepository, RepositoryError, SampleFeed};
+use rss_agregator_web::domain::Article;
 use rss_agregator_web::routes;
 use tokio::net::TcpListener;
 
 async fn get(path: &'static str) -> String {
+    get_from(Arc::new(SampleFeed::new()), path).await
+}
+
+async fn get_from(feed: Arc<dyn FeedRepository>, path: &'static str) -> String {
     let static_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
-    let app = routes::router(&static_dir);
+    let app = routes::router(feed, &static_dir);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await });
@@ -38,10 +45,13 @@ fn request(address: SocketAddr, path: &str) -> String {
 }
 
 #[tokio::test]
-async fn home_answers_with_the_site_name() {
+async fn home_shows_the_news() {
     let response = get("/").await;
     assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
-    assert!(response.ends_with(SITE_NAME), "{response}");
+    assert!(response.contains("content-type: text/html"), "{response}");
+    for text in [SITE_NAME, "Google finalmente admite", "Tecnoblog, há 1 h"] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
 }
 
 #[tokio::test]
@@ -59,4 +69,28 @@ async fn serves_static_files_only() {
         let response = get(path).await;
         assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
     }
+}
+
+struct FakeFeed(Result<(), &'static str>);
+
+impl FeedRepository for FakeFeed {
+    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+        match self.0 {
+            Ok(()) => Ok(Vec::new()),
+            Err(reason) => Err(RepositoryError(reason.into())),
+        }
+    }
+}
+
+#[tokio::test]
+async fn home_without_news_says_so() {
+    let response = get_from(Arc::new(FakeFeed(Ok(()))), "/").await;
+    assert!(response.contains("Nenhuma notícia por enquanto."));
+}
+
+#[tokio::test]
+async fn data_error_hides_the_details() {
+    let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), "/").await;
+    assert!(response.starts_with("HTTP/1.1 500"), "{response}");
+    assert!(!response.contains("segredo interno"));
 }

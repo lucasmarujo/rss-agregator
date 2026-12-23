@@ -1,0 +1,16 @@
+/* Fontes e cores do site. */
+@font-face { font-family: "Jersey 10"; src: url("/static/fonts/Jersey10-Regular.ttf"); font-display: swap; }
+@font-face { font-family: "Barlow"; font-weight: 400; src: url("/static/fonts/Barlow-Regular.ttf"); font-display: swap; }
+@font-face { font-family: "Barlow"; font-weight: 500; src: url("/static/fonts/Barlow-Medium.ttf"); font-display: swap; }
+@font-face { font-family: "Barlow"; font-weight: 600; src: url("/static/fonts/Barlow-SemiBold.ttf"); font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --pink: #FF7DB4;
+  --back: #17171B;
+  --text: #FFFFFF;
+  --text-muted: #B9BFC9;
+  --line: #3E3F49;
+  --font-title: "Jersey 10", monospace;
+  --font-body: "Barlow", system-ui, sans-serif;
+}

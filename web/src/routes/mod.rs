@@ -3,13 +3,27 @@
 mod home;
 
 use std::path::Path;
+use std::sync::Arc;
 
+use askama::Template;
 use axum::Router;
+use axum::response::Html;
 use axum::routing::get;
 use tower_http::services::ServeDir;
 
-pub fn router(static_dir: &Path) -> Router {
+use crate::data::FeedRepository;
+use crate::error::AppError;
+
+type Feed = Arc<dyn FeedRepository>;
+type Page = Result<Html<String>, AppError>;
+
+pub fn router(feed: Feed, static_dir: &Path) -> Router {
     Router::new()
         .route("/", get(home::show))
         .nest_service("/static", ServeDir::new(static_dir))
+        .with_state(feed)
+}
+
+fn render(template: impl Template) -> Page {
+    Ok(Html(template.render()?))
 }

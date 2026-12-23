@@ -2,8 +2,10 @@
 
 use std::error::Error;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use rss_agregator_web::config::Config;
+use rss_agregator_web::data::SampleFeed;
 use rss_agregator_web::routes;
 use tokio::net::TcpListener;
 
@@ -22,6 +24,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let config = Config::from_env()?;
     let listener = TcpListener::bind(config.address()).await?;
     println!("Site aberto em http://{}", listener.local_addr()?);
-    axum::serve(listener, routes::router(&config.static_dir)).await?;
+    let app = routes::router(Arc::new(SampleFeed::new()), &config.static_dir);
+    axum::serve(listener, app).await?;
     Ok(())
 }
