@@ -3,7 +3,7 @@
 //! Os links levam à página inicial de cada fonte, não à matéria.
 
 use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Notify, Source, SourceKind, Topic};
+use crate::domain::{Article, Block, Notify, Source, SourceKind, Topic};
 
 pub struct SampleFeed {
     articles: Vec<Article>,
@@ -30,16 +30,29 @@ impl SampleFeed {
         let hugging_face = source(5, "Hugging Face", "huggingface.co/blog", &[4]);
         let guilherme = channel(6, "Guilherme Pc", "youtube.com/@pctheone", &[3]);
 
+        let mut lead = news(
+            1,
+            "Google finalmente admite que seus resumos derrubam audiência de sites (e volta atrás)",
+            "A empresa publicou e depois apagou um texto que reconhecia a queda de visitas causada pelas respostas de IA na busca.",
+            &business,
+            &tecnoblog,
+            "https://tecnoblog.net/",
+            "há 1 h",
+        );
+        lead.author = Some("Yuri Hildebrand".into());
+        lead.published_full = Some("22 de dezembro de 2026, 18:48".into());
+        lead.blocks = vec![
+            Block::Paragraph("O Google publicou no blog do Google Cloud um texto em que reconhecia que as respostas de IA levam muito menos gente a abrir os sites originais. A publicação saiu do ar logo depois, mas o Search Engine Roundtable a recuperou.".into()),
+            Block::Heading("O que os números mostram".into()),
+            Block::Paragraph("Segundo a Pew Research Center, os cliques caem quase pela metade quando a busca mostra um resumo de IA. No Brasil, um levantamento da Read AI de 2025 apontou quedas de até 40% no tráfego orgânico de criadores.".into()),
+            Block::Quote("Os cliques caem quase pela metade.".into()),
+            Block::Paragraph("Os números brasileiros motivaram um pedido de investigação ao Cade. Na semana passada, o Google também começou a exibir anúncios dentro dos resumos de IA no país.".into()),
+            Block::Heading("O que o Google diz".into()),
+            Block::Paragraph("O texto apagado tratava como rompido um acordo de 25 anos entre quem publica e quem busca. O CEO do Google, Sundar Pichai, discorda da ideia de que as visitas aos sites cheguem a zero.".into()),
+        ];
+
         let articles = vec![
-            news(
-                1,
-                "Google finalmente admite que seus resumos derrubam audiência de sites (e volta atrás)",
-                "A empresa publicou e depois apagou um texto que reconhecia a queda de visitas causada pelas respostas de IA na busca.",
-                &business,
-                &tecnoblog,
-                "https://tecnoblog.net/",
-                "há 1 h",
-            ),
+            lead,
             news(
                 3,
                 "Anthropic and OpenAI Launch New AI Models With Stronger Offensive Cyber Capabilities",
@@ -187,7 +200,10 @@ fn news(
         topic: topic.clone(),
         source: source.clone(),
         url: url.into(),
+        author: None,
         published: published.into(),
+        published_full: None,
+        blocks: Vec::new(),
     }
 }
 

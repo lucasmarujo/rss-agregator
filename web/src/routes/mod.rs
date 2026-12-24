@@ -1,5 +1,6 @@
 //! Rotas do site, com um arquivo por página.
 
+mod article;
 mod home;
 mod settings;
 mod sources;
@@ -22,6 +23,7 @@ type Page = Result<Html<String>, AppError>;
 pub fn router(feed: Feed, static_dir: &Path) -> Router {
     Router::new()
         .route("/", get(home::show))
+        .route("/articles/{id}", get(article::show))
         .route("/sources", get(sources::show))
         .route("/sources/new", get(sources::add))
         .route("/sources/{id}/edit", get(sources::edit))

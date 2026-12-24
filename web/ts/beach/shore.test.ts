@@ -4,11 +4,13 @@ import { test } from "node:test";
 import { drift, parseLayers } from "./shore.ts";
 
 test("lê as quatro camadas da água, sem buraco nem salto", () => {
-  const layers = parseLayers(readFileSync(new URL("../../static/img/wave-pages.svg", import.meta.url), "utf8"));
-  assert.equal(layers.length, 4);
-  for (const { edge } of layers) {
-    assert.ok(edge.length > 200, `${edge.length} linhas`);
-    assert.ok(edge.every((x) => Number.isFinite(x) && x >= 0 && x <= 21));
+  for (const [name, columns] of [["wave-pages", 21], ["wave-article", 22]] as const) {
+    const layers = parseLayers(readFileSync(new URL(`../../static/img/${name}.svg`, import.meta.url), "utf8"));
+    assert.equal(layers.length, 4);
+    for (const { edge } of layers) {
+      assert.ok(edge.length > 200, `${name}: ${edge.length} linhas`);
+      assert.ok(edge.every((x) => Number.isFinite(x) && x >= 0 && x <= columns));
+    }
   }
 });
 

@@ -12,6 +12,10 @@ pub use sample::SampleFeed;
 pub trait FeedRepository: Send + Sync {
     /// Notícias da mais importante para a menos importante.
     fn articles(&self) -> Result<Vec<Article>, RepositoryError>;
+    fn article(&self, id: u64) -> Result<Option<Article>, RepositoryError> {
+        Ok(self.articles()?.into_iter().find(|item| item.id == id))
+    }
+
     /// Fontes que o leitor acompanha.
     fn sources(&self) -> Result<Vec<Source>, RepositoryError>;
     fn source(&self, id: u64) -> Result<Option<Source>, RepositoryError> {

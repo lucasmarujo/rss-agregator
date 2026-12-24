@@ -1,6 +1,4 @@
 const CELL = 10;
-/** A largura do desenho e dois quadradinhos a mais, para a espuma ter até onde ir. */
-const COLUMNS = 21 + 2;
 const FRAME = 1000 / 10;
 
 /** Uma camada da água: a cor e até onde ela vai em cada linha. */
@@ -29,14 +27,17 @@ export function drift(time: number, row: number, layer: number): number {
 }
 
 export async function startShore(shore: HTMLElement): Promise<() => void> {
-  const response = await fetch("/static/img/wave-pages.svg");
-  if (!response.ok) throw new Error(`água: ${response.status}`);
-  const layers = parseLayers(await response.text());
+  const [pages, article] = await Promise.all(["wave-pages", "wave-article"].map(async (name) => {
+    const response = await fetch(`/static/img/${name}.svg`);
+    if (!response.ok) throw new Error(`água: ${response.status}`);
+    return parseLayers(await response.text());
+  }));
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context) throw new Error("canvas 2d indisponível");
 
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let layers = pages;
   let time = 0;
   const draw = () => {
     context.clearRect(0, 0, canvas.width, canvas.height);
@@ -52,11 +53,16 @@ export async function startShore(shore: HTMLElement): Promise<() => void> {
   const refresh = () => {
     const height = shore.clientHeight;
     if (!height) return;
+    // Na notícia aberta, a beira da água é outra e um pouco mais larga.
+    const reading = document.body.classList.contains("reading");
+    layers = reading ? article : pages;
+    // Dois quadradinhos a mais, para a espuma ter até onde ir.
+    const columns = (reading ? 22 : 21) + 2;
     const rows = Math.ceil(height / CELL);
-    if (canvas.height !== rows) {
-      canvas.width = COLUMNS;
+    if (canvas.width !== columns || canvas.height !== rows) {
+      canvas.width = columns;
       canvas.height = rows;
-      canvas.style.width = `${COLUMNS * CELL}px`;
+      canvas.style.width = `${columns * CELL}px`;
       canvas.style.height = `${rows * CELL}px`;
       canvas.style.right = "-20px";
     }

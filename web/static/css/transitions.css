@@ -6,7 +6,8 @@
 .menu a:nth-child(1) .label { view-transition-name: tab-1; }
 .menu a:nth-child(2) .label { view-transition-name: tab-2; }
 .menu a:nth-child(3) .label { view-transition-name: tab-3; }
-.sheet { view-transition-name: sheet; }
+.sheet, .article-body { view-transition-name: sheet; }
+.article-head { view-transition-name: head; }
 .lead { view-transition-name: lead; }
 .feed { view-transition-name: feed; }
 .label { display: inline-block; }
@@ -17,7 +18,7 @@
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 260ms; }
 ::view-transition-group(shore) { z-index: 1; }
 ::view-transition-group(mark) { z-index: 3; }
-::view-transition-group(logo), ::view-transition-group(tab-1), ::view-transition-group(tab-2), ::view-transition-group(tab-3) { z-index: 4; }
+::view-transition-group(head), ::view-transition-group(logo), ::view-transition-group(tab-1), ::view-transition-group(tab-2), ::view-transition-group(tab-3) { z-index: 4; }
 ::view-transition-old(mark), ::view-transition-new(mark) { height: 100%; }
 
 /* O mar segue andando: mostra o de agora, não a foto do de antes. */
