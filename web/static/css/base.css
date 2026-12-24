@@ -9,7 +9,7 @@ p { margin: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 
 /* Canto em degraus de quadradinhos. --s é o tamanho de cada um. */
-.mark, .button, .option span, .top, .menu, .sheet::before, .sheet::after {
+.mark, .button, .option span, .top, .menu, .back, .sheet::before, .sheet::after {
   --s: 3px;
   --corner: polygon(
     0 calc(2 * var(--s)), var(--s) calc(2 * var(--s)), var(--s) var(--s), calc(2 * var(--s)) var(--s), calc(2 * var(--s)) 0,
@@ -44,6 +44,7 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .news:last-child { border-bottom: 2px solid var(--line); }
 .news :is(h2, h3) { max-width: 820px; font-size: 36.4px; }
 .news .summary { margin-top: 9px; color: var(--text-muted); }
+[data-style="orla"] .only-jornal, [data-style="jornal"] .only-orla { display: none; }
 .photo { background: var(--photo); }
 [data-images="off"] .photo { display: none; }
 /* A foto sobe para cima do título quando não cabe ao lado. */

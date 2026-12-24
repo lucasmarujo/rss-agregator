@@ -34,20 +34,60 @@
   .lead .meta { margin-top: 14px; font-size: 17.5px; color: var(--text); }
   .lead .button { margin-top: 22px; padding: 13px 18px; font-size: 18px; }
 
-  /* Três colunas, com um traço fino entre elas e um grosso entre as fileiras. */
+  /* Só Hoje tem três colunas, com um traço fino entre elas e um grosso entre as fileiras. */
   .feed { margin-top: 36px; padding-top: 24px; border-top: 4px solid var(--text); }
   .section-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 32px; }
-  .news { flex-flow: column-reverse; justify-content: flex-end; align-items: stretch; gap: 18px; padding: 0; border: 0; }
-  .news::before { content: ""; position: absolute; inset: 0 auto 0 -17px; width: 2px; background: var(--line); }
-  .news:nth-child(3n + 1)::before { display: none; }
-  .news:nth-child(3n + 1):not(:first-child)::after { content: ""; position: absolute; top: -28px; left: 0; width: calc(300% + 64px); height: 4px; background: var(--text); }
-  .news-text { flex: none; }
-  .news .photo { width: auto; height: auto; aspect-ratio: 360 / 202; }
-  .news :is(h2, h3) { margin: 1px 0 8px; font-size: 33.8px; }
-  .news .summary { margin-top: 0; }
-  .news .meta { margin-top: 11px; }
+  .feed .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 32px; }
+  .feed .news { flex-flow: column-reverse; justify-content: flex-end; align-items: stretch; gap: 18px; padding: 0; border: 0; }
+  .feed .news::before { content: ""; position: absolute; inset: 0 auto 0 -17px; width: 2px; background: var(--line); }
+  .feed .news:nth-child(3n + 1)::before { display: none; }
+  .feed .news:nth-child(3n + 1):not(:first-child)::after { content: ""; position: absolute; top: -28px; left: 0; width: calc(300% + 64px); height: 4px; background: var(--text); }
+  .feed .news-text { flex: none; }
+  .feed .news .photo { width: auto; height: auto; aspect-ratio: 360 / 202; }
+  .feed .news :is(h2, h3) { margin: 1px 0 8px; font-size: 33.8px; }
+  .feed .news .summary { margin-top: 0; }
+  .feed .news .meta { margin-top: 11px; }
 
+  /* Notícia aberta */
+  .folio { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; padding-bottom: 22px; border-bottom: 4px solid var(--text); font-weight: 600; font-size: 18px; line-height: 23px; color: var(--text-muted); }
+  .folio > span { flex: none; }
+  .back { padding: 10px 18px 13px; background: var(--button-soft); color: var(--on-button-soft); clip-path: var(--corner); }
+  .back:focus-visible { outline-offset: -5px; }
+  .article-head .topic { font-size: 19px; line-height: 24px; }
+  .reading h1 { margin: 4px 0 0; font-size: 88px; line-height: 81px; }
+  .article-head .summary { max-width: 960px; margin-top: 16px; font-size: 25px; line-height: 36px; color: var(--text-muted); }
+  .article-head .meta { margin: 16px 0 19px; font-size: 18px; line-height: 23px; color: var(--text); }
+  .article-head .button { padding: 12px 18px 13px; font-size: 18px; line-height: 23px; }
+  .article-top { display: grid; grid-template-columns: minmax(0, 752fr) minmax(0, 360fr); gap: 32px; margin-top: 34px; }
+  .article-photo { align-self: start; aspect-ratio: 752 / 423; }
+  .article-photo:only-child { grid-column: 1 / -1; aspect-ratio: 1144 / 480; }
+  &[data-images="off"] .figures { grid-column: 1 / -1; }
+  &[data-images="off"] .article-top:not(:has(.figures)) { display: none; }
+  .figures { padding: 24px 28px; background: var(--card); }
+  .figures h2 { font-size: 44px; line-height: 48px; }
+  .figures p { margin-top: 20px; font-size: 18.5px; line-height: 26px; }
+  .figures p + p { margin-top: 32px; }
+  .figures strong { display: block; margin-bottom: 4px; font: 400 58px/64px var(--font-title); color: var(--link); }
+  .article-text { margin-top: 32px; columns: 3; column-gap: 36px; column-rule: 2px solid var(--line); }
+  /* Um parágrafo só não enche três colunas. */
+  .article-text:has(> :only-child) { max-width: 760px; columns: 1; }
+  .article-text h2 { margin: 20px 0 12px; font-size: 42px; break-after: avoid; }
+  .long { margin-bottom: 20px; font-size: 20px; line-height: 31px; color: var(--text-long); }
+  blockquote { margin: 0 0 20px; padding-left: 18px; border-left: 8px solid var(--pink); font: 400 42px/1 var(--font-title); color: var(--quote); break-inside: avoid; }
+  /* Quem tem "Em números" já mostra ali o que a citação repete. */
+  .article-top:has(.figures) + .article-text blockquote { display: none; }
+  .note { margin-top: 18px; font-size: 17px; line-height: 21px; color: var(--text-muted); }
+  .after { margin-top: 23px; padding-top: 22px; border-top: 4px solid var(--text); }
+  .after h2 { font-size: 46px; line-height: 51px; }
+  .after-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 21px; }
+  .next { position: relative; display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 18px; }
+  .next .photo { aspect-ratio: 360 / 202; }
+  .next h3 { margin: 1px 0 8px; font-size: 33.8px; }
+
+  /* Com dois intertítulos, cada parte fica com a sua coluna. */
+  @media (min-width: 1101px) {
+    .article-text:has(h2:nth-of-type(2)):not(:has(h2:nth-of-type(3))) h2 { margin-top: 0; break-before: column; }
+  }
   @media (max-width: 1100px) {
     body { --scene-height: calc(608 * var(--u)); --scene-shift: 0px; --scene-floor: calc(528 * var(--u)); grid-template-rows: auto auto 1fr; }
     .scene { grid-area: 2 / 1; }
@@ -57,11 +97,14 @@
     :is(.page, .reading) .sheet { margin-top: 140px; }
     .lead { grid-template-columns: minmax(0, 1fr); }
     .lead h1 { font-size: 72px; }
+    .article-top { grid-template-columns: minmax(0, 1fr); }
+    .article-text { columns: 2; }
   }
   @media (max-width: 800px) {
-    .rows { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-    .news::before, .news:nth-child(3n + 1):not(:first-child)::after { display: none; }
-    .news + .news { padding-top: 24px; border-top: 2px solid var(--line); }
+    .feed .rows { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .feed .news::before, .feed .news:nth-child(3n + 1):not(:first-child)::after { display: none; }
+    .after-list { grid-template-columns: minmax(0, 1fr); }
+    .feed .news + .news { padding-top: 24px; border-top: 2px solid var(--line); }
   }
   @media (max-width: 640px) {
     .top { padding: 8px 16px 6px; }
@@ -71,6 +114,8 @@
     .sheet::before, .sheet::after { --s: 5px; }
     .sheet::before { inset: 8px -8px -8px 8px; }
     .dateline { flex-direction: column; gap: 2px; font-size: 16.5px; }
-    .lead h1, .page h1 { font-size: clamp(42px, 13vw, 60px); line-height: .92; }
+    .article-head .summary { font-size: 21px; line-height: 30px; }
+    .article-text { columns: 1; }
+    .lead h1, .page h1, .reading h1 { font-size: clamp(42px, 13vw, 60px); line-height: .92; }
   }
 }

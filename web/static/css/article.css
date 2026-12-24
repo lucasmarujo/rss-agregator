@@ -26,7 +26,7 @@
 
   /* A foto sobe para cima do título quando não cabe ao lado. */
   .next { position: relative; display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: 14px 28px; margin-top: 38px; }
-  h2 + .next { margin-top: 17px; }
+  .next:first-child { margin-top: 17px; }
   .next-text { flex: 1 1 260px; }
   .next h3 { margin: 1px 0 9px; font-size: 33.8px; }
   .next .photo { flex: none; width: 190px; height: 118px; }

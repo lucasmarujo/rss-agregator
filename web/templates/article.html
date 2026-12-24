@@ -3,15 +3,26 @@
 {% block page_class %}reading{% endblock %}
 {% block content %}
 <header class="article-head">
-  <a class="back" href="/">Voltar para hoje</a>
+  <p class="folio"><a class="back" href="/"><span class="only-orla">Voltar para hoje</span><span class="only-jornal">Voltar para a primeira página</span></a><span class="only-jornal">Página 2</span></p>
   <p class="topic"><a href="/topics/{{ article.topic.id }}">{{ article.topic.name }}</a></p>
   <h1 tabindex="-1">{{ article.title }}</h1>
   <p class="summary">{{ article.summary }}</p>
-  <p class="meta">{{ article.byline() }}<span class="date">{{ article.date() }}</span></p>
+  <p class="meta">{{ article.byline() }}<span class="only-jornal">, </span><span class="date">{{ article.date() }}</span></p>
   <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Ler em {{ article.source.name }}</a>
 </header>
 <div class="article-body">
-  <div class="photo article-photo"></div>
+  <div class="article-top">
+    <div class="photo article-photo"></div>
+    {% if !article.figures.is_empty() %}
+    <aside class="figures only-jornal">
+      <h2>Em números</h2>
+      {% for figure in article.figures %}
+      <p><strong>{{ figure.value }}</strong> {{ figure.text }}</p>
+      {% endfor %}
+    </aside>
+    {% endif %}
+  </div>
+  <div class="article-text">
   {% if article.blocks.is_empty() %}
   <p class="long">{{ article.summary }}</p>
   {% endif %}
@@ -22,10 +33,12 @@
   {% when Block::Quote with (text) %}<blockquote>{{ text }}</blockquote>
   {% endmatch %}
   {% endfor %}
+  </div>
   <p class="note">Resumo de exemplo, feito a partir do conteúdo de {{ article.source.name }}.</p>
   {% if !next.is_empty() %}
-  <section>
-    <h2>Leia depois</h2>
+  <section class="after">
+    <h2><span class="only-orla">Leia depois</span><span class="only-jornal">Na próxima página</span></h2>
+    <div class="after-list">
     {% for item in next %}
     <article class="next">
       <div class="next-text">
@@ -36,6 +49,7 @@
       <div class="photo"></div>
     </article>
     {% endfor %}
+    </div>
   </section>
   {% endif %}
 </div>

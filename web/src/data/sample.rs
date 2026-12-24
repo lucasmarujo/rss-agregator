@@ -3,7 +3,7 @@
 //! Os links levam à página inicial de cada fonte, não à matéria.
 
 use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Block, Notify, Source, SourceKind, Topic};
+use crate::domain::{Article, Block, Figure, Notify, Source, SourceKind, Topic};
 
 pub struct SampleFeed {
     articles: Vec<Article>,
@@ -54,6 +54,17 @@ impl SampleFeed {
             Block::Paragraph("Os números brasileiros motivaram um pedido de investigação ao Cade. Na semana passada, o Google também começou a exibir anúncios dentro dos resumos de IA no país.".into()),
             Block::Heading("O que o Google diz".into()),
             Block::Paragraph("O texto apagado tratava como rompido um acordo de 25 anos entre quem publica e quem busca. O CEO do Google, Sundar Pichai, discorda da ideia de que as visitas aos sites cheguem a zero.".into()),
+        ];
+
+        lead.figures = vec![
+            Figure {
+                value: "Quase metade".into(),
+                text: "dos cliques some com o resumo de IA, segundo a Pew Research Center".into(),
+            },
+            Figure {
+                value: "Até 40%".into(),
+                text: "de queda no tráfego de criadores no Brasil, segundo a Read AI".into(),
+            },
         ];
 
         let articles = vec![
@@ -211,6 +222,7 @@ fn news(
         published: published.into(),
         published_full: None,
         blocks: Vec::new(),
+        figures: Vec::new(),
     }
 }
 
