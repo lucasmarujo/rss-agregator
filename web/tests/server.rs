@@ -252,6 +252,16 @@ async fn data_error_hides_the_details() {
 }
 
 #[tokio::test]
+async fn settings_offers_the_three_modes() {
+    let response = get("/settings").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    for mode in ["light", "dark", "system"] {
+        let choice = format!("name=\"mode\" value=\"{mode}\"");
+        assert!(response.contains(&choice), "faltou {choice} em {response}");
+    }
+}
+
+#[tokio::test]
 async fn menu_marks_only_the_current_page() {
     for (path, name) in [
         ("/", "Hoje"),

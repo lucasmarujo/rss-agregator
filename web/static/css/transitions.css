@@ -43,6 +43,10 @@ html:not([data-move^="wave"])::view-transition-new(shore):not(:only-child) { ani
 @keyframes recede { from { width: calc(100vw + 210px); opacity: 0; } 30% { opacity: 1; } }
 @keyframes spread { 55% { opacity: 1; } to { width: calc(100vw + 210px); opacity: 0; } }
 
+/* Trocar o modo só mistura as cores: nada sai do lugar. */
+[data-move="look"]::view-transition-old(*) { animation: 260ms ease both -ua-view-transition-fade-out; }
+[data-move="look"]::view-transition-new(*) { animation: 260ms ease both -ua-view-transition-fade-in; }
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

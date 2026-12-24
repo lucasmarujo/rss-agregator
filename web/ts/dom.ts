@@ -3,7 +3,7 @@ export const all = <T extends HTMLElement = HTMLElement>(selector: string, withi
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Como a passagem deve ser animada. Cada valor tem sua regra em `transitions.css`. */
-export type Move = "page" | "wave-in" | "wave-out";
+export type Move = "page" | "wave-in" | "wave-out" | "look";
 
 let current: ViewTransition | null = null;
 
