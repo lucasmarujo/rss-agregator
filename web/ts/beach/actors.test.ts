@@ -12,6 +12,8 @@ const SCENES: [Style, number, number, number, number?][] = [
   ["orla", 1906, 904, 904, 904], ["orla", 1536, 730, 730, 730], ["orla", 1366, 625, 625, 625], ["orla", 1101, 605, 605, 560],
   ["orla", 1101, 620, 620], ["orla", 1440, 810, 810], ["orla", 1920, 1080, 1080], ["orla", 2560, 1080, 1080],
   ["orla", 1100, 458, 458], ["orla", 820, 342, 342], ["orla", 390, 320, 320], ["orla", 320, 320, 320],
+  ["jornal", 1101, 391, 284], ["jornal", 1440, 512, 372], ["jornal", 1920, 627, 440], ["jornal", 2560, 689, 440],
+  ["jornal", 1100, 464, 403], ["jornal", 820, 346, 301], ["jornal", 390, 324, 282], ["jornal", 320, 324, 282],
 ];
 
 function stageFor(style: Style, width: number, height: number, floor: number, screen = 2000): Stage {
@@ -96,11 +98,13 @@ test("quem não anda fica inteiro na cena, longe do botão e acima da folha", ()
     const { pixel } = stage;
     for (let frame = 0; frame < LOOP; frame++) {
       // Metade dos quadros com a página já rolada.
-      for (const { sprite, x, ground } of actorsAt(cast, stage, frame, frame % 2 ? 20 : 0)) {
+      for (const { sprite, x, y, ground } of actorsAt(cast, stage, frame, frame % 2 ? 20 : 0)) {
         if (sprite === "octo" || sprite === "crab") continue;
         assert.ok(x >= 0 && (x + SPRITES[sprite].width) * pixel <= width, `${scene}: ${sprite} em x ${x}`);
         assert.ok((ground + 2) * pixel <= stage.height, `${scene}: ${sprite} com o chão em ${ground}`);
         if (sprite === "dot-cloud") assert.ok(x * pixel >= stage.button, `${scene}: atrás do botão`);
+        // No Jornal largo, as abas terminam em 92px.
+        if (style === "jornal" && width > 1100) assert.ok(y * pixel >= 92, `${scene}: ${sprite} atrás das abas`);
       }
     }
   }
@@ -129,7 +133,7 @@ test("os Grok bots mudam de construção a cada volta e só trocam no monte de a
 
 test("telas menores têm menos personagens", () => {
   const count = (style: Style, width: number) => castFor(style, width).groups.reduce((sum, { act }) => sum + ACTS[act].length, 0);
-  for (const style of ["orla"] as const) {
+  for (const style of ["orla", "jornal"] as const) {
     assert.ok(count(style, 390) < count(style, 820) && count(style, 820) < count(style, 1440));
   }
 });

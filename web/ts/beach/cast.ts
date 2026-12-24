@@ -80,12 +80,67 @@ const ORLA_SMALL: Cast = {
   ],
 };
 
-/** No Jornal, a areia livre é outra, e ainda não tem ninguém. */
-const NOBODY: Cast = { pixel: wide(2), groups: [], routes: [] };
+/** Jornal em telas largas: a areia livre é a faixa entre as abas e a folha, mais baixa e comprida. */
+const JORNAL_WIDE: Cast = {
+  pixel: wide(2),
+  groups: [
+    { act: "builders", at: [64, 133], from: "shore" },
+    { act: "muse", at: [74, 179], from: "shore" },
+    { act: "dots", at: [14, 177], from: "left" },
+  ],
+  routes: [
+    {
+      sprite: "octo", along: "shore", enter: -85, from: [122, -5],
+      legs: [{ to: [213, 115], frames: 72 }, { rest: "read", frames: 62 }, { to: [304, 238], frames: 74 }],
+    },
+    {
+      sprite: "crab", along: "left", enter: -70, from: [-24, 92],
+      legs: [
+        { to: [70, 98], frames: 56 }, { rest: "look", frames: 30 },
+        { to: [150, 92], frames: 48 }, { rest: "news", frames: 50 },
+        { to: [-24, 98], frames: 96 },
+      ],
+    },
+  ],
+};
+
+/** A folha começa antes do fim da cena, então a areia do Jornal é um pouco mais baixa que a da Orla. */
+const JORNAL_MEDIUM: Cast = {
+  pixel: () => 1.75,
+  groups: [
+    { act: "builders", at: [12, 78], from: "left" },
+    { act: "dots", at: [6, 160], from: "left" },
+  ],
+  routes: [
+    {
+      sprite: "octo", along: "shore", enter: -80, from: [112, -6],
+      legs: [{ to: [168, 92], frames: 60 }, { rest: "read", frames: 62 }, { to: [232, 222], frames: 78 }],
+    },
+    {
+      sprite: "crab", along: "shore", enter: 72, from: [112, -6],
+      legs: [{ to: [159, 78], frames: 40 }, { rest: "news", frames: 48 }, { to: [232, 222], frames: 62 }],
+    },
+  ],
+};
+
+const JORNAL_SMALL: Cast = {
+  pixel: () => 1.5,
+  groups: [],
+  routes: [
+    {
+      sprite: "octo", along: "shore", enter: -80, from: [184, -6],
+      legs: [{ to: [222, 100], frames: 62 }, { rest: "read", frames: 60 }, { to: [262, 236], frames: 82 }],
+    },
+    {
+      sprite: "crab", along: "shore", enter: 72, from: [184, -6],
+      legs: [{ to: [216, 84], frames: 40 }, { rest: "news", frames: 48 }, { to: [262, 236], frames: 66 }],
+    },
+  ],
+};
 
 const CASTS = {
   orla: { wide: ORLA_WIDE, medium: ORLA_MEDIUM, small: ORLA_SMALL },
-  jornal: { wide: NOBODY, medium: NOBODY, small: NOBODY },
+  jornal: { wide: JORNAL_WIDE, medium: JORNAL_MEDIUM, small: JORNAL_SMALL },
 };
 export type Style = keyof typeof CASTS;
 
