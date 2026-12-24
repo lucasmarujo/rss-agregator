@@ -8,14 +8,18 @@
 <ul class="source-list"{% if sources.is_empty() %} hidden{% endif %}>
   {% for source in sources %}
   <li class="source" data-id="{{ source.id }}">
-    <div>
+    <div class="source-about">
       <h2>{{ source.name }}</h2>
       <p><span class="kind">{{ source.kind.label() }}</span>, <span class="notify">{{ source.notify.label() }}</span></p>
     </div>
-    <a class="edit" href="/sources/{{ source.id }}/edit" aria-label="Editar {{ source.name }}">Editar</a>
+    <div class="source-actions">
+      <a class="edit" href="/sources/{{ source.id }}/edit" aria-label="Editar {{ source.name }}">Editar</a>
+      <button class="pause" type="button">Pausar</button>
+      <button class="remove" type="button">Remover</button>
+    </div>
   </li>
   {% endfor %}
 </ul>
 <p class="message no-sources"{% if !sources.is_empty() %} hidden{% endif %}>Nenhuma fonte por enquanto.</p>
-<template id="source-row"><li class="source"><div><h2></h2><p><span class="kind"></span>, <span class="notify"></span></p></div><a class="edit">Editar</a></li></template>
+<template id="source-row"><li class="source"><div class="source-about"><h2></h2><p><span class="kind"></span>, <span class="notify"></span></p></div><div class="source-actions"><a class="edit">Editar</a><button class="pause" type="button">Pausar</button><button class="remove" type="button">Remover</button></div></li></template>
 {% endblock %}

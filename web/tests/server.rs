@@ -121,6 +121,8 @@ async fn sources_lists_every_source() {
         "<span class=\"kind\">Canal do YouTube</span>, <span class=\"notify\">Avisa de tudo</span>",
         "<span class=\"kind\">RSS</span>, <span class=\"notify\">Avisa só o importante</span>",
         "href=\"/sources/3/edit\"",
+        "class=\"pause\"",
+        "class=\"remove\"",
     ] {
         assert!(response.contains(text), "faltou {text:?} em {response}");
     }

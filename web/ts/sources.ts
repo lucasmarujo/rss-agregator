@@ -24,6 +24,7 @@ export function setUpSourceList(): void {
   function row(from: HTMLElement, id: string, values: SourceChange): HTMLElement {
     const node = from.cloneNode(true) as HTMLElement;
     const edit = $<HTMLAnchorElement>(".edit", node)!;
+    const pause = $(".pause", node)!;
     node.dataset.id = id;
     node.classList.toggle("paused", Boolean(values.paused));
     if (values.name) $("h2", node)!.textContent = values.name;
@@ -31,7 +32,11 @@ export function setUpSourceList(): void {
     if (values.paused) $(".notify", node)!.textContent = "Pausada";
     else if (values.notify) $(".notify", node)!.textContent = notifyLabels[values.notify];
     edit.href = `/sources/${id}/edit`;
-    edit.setAttribute("aria-label", `Editar ${$("h2", node)!.textContent}`);
+    pause.textContent = values.paused ? "Retomar" : "Pausar";
+    // O nome da fonte diferencia os botões para quem usa leitor de tela.
+    for (const action of [edit, pause, $(".remove", node)!]) {
+      action.setAttribute("aria-label", `${action.textContent} ${$("h2", node)!.textContent}`);
+    }
     return node;
   }
 
@@ -48,21 +53,48 @@ export function setUpSourceList(): void {
     $(".no-sources")!.hidden = rows.length > 0;
   }
 
-  show();
-  say(place, notice?.text ?? "");
-  const removed = notice?.removed;
-  notice = null;
-  if (!removed) return;
-  const undo = document.createElement("button");
-  undo.type = "button";
-  undo.textContent = "Desfazer";
-  undo.addEventListener("click", () => {
-    change(removed, { removed: false });
+  function showNotice(): void {
+    say(place, notice?.text ?? "");
+    const removed = notice?.removed;
+    notice = null;
+    if (!removed) return;
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.textContent = "Desfazer";
+    undo.addEventListener("click", () => {
+      change(removed, { removed: false });
+      show();
+      say(place, "");
+      $(`[data-id="${removed}"] .edit`)?.focus();
+    });
+    place.append(undo);
+  }
+
+  list.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>(".pause, .remove");
+    if (!button) return;
+    const source = button.closest<HTMLElement>(".source")!;
+    const id = source.dataset.id!;
+    if (button.matches(".pause")) {
+      change(id, { paused: !changes()[id]?.paused });
+      show();
+      $(`[data-id="${id}"] .pause`)!.focus();
+      return;
+    }
+    remove(id, $("h2", source)!.textContent!);
     show();
-    say(place, "");
-    $(`[data-id="${removed}"] .edit`)?.focus();
+    showNotice();
+    $("button", place)!.focus();
   });
-  place.append(undo);
+
+  show();
+  showNotice();
+}
+
+/** Tira a fonte da lista e deixa o recado com "Desfazer". */
+function remove(id: string, name: string): void {
+  change(id, { removed: true });
+  notice = { text: `${name} saiu da sua lista.`, removed: id };
 }
 
 /** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". */
@@ -192,8 +224,7 @@ export function setUpEditSource(): void {
     show();
   });
   $("#remove")!.addEventListener("click", () => {
-    change(id, { removed: true });
-    notice = { text: `${title.textContent} saiu da sua lista.`, removed: id };
+    remove(id, title.textContent!);
     go("/sources");
   });
   form.addEventListener("submit", (event) => {
