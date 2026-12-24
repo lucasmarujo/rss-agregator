@@ -16,6 +16,12 @@ pub trait FeedRepository: Send + Sync {
         Ok(self.articles()?.into_iter().find(|item| item.id == id))
     }
 
+    fn articles_by_topic(&self, topic_id: u64) -> Result<Vec<Article>, RepositoryError> {
+        let mut articles = self.articles()?;
+        articles.retain(|item| item.topic.id == topic_id);
+        Ok(articles)
+    }
+
     /// Fontes que o leitor acompanha.
     fn sources(&self) -> Result<Vec<Source>, RepositoryError>;
     fn source(&self, id: u64) -> Result<Option<Source>, RepositoryError> {
@@ -24,6 +30,10 @@ pub trait FeedRepository: Send + Sync {
 
     /// Temas, na ordem em que aparecem para escolher.
     fn topics(&self) -> Result<Vec<Topic>, RepositoryError>;
+
+    fn topic(&self, id: u64) -> Result<Option<Topic>, RepositoryError> {
+        Ok(self.topics()?.into_iter().find(|item| item.id == id))
+    }
 }
 
 /// As notícias não puderam ser lidas.

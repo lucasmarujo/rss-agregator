@@ -42,8 +42,16 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .cover:focus-visible::after { outline: 3px solid var(--pink); outline-offset: 6px; }
 .news { position: relative; padding: 26px 0; border-top: 2px solid var(--line); }
 .news:last-child { border-bottom: 2px solid var(--line); }
-.news h3 { max-width: 820px; font-size: 36.4px; }
+.news :is(h2, h3) { max-width: 820px; font-size: 36.4px; }
+.news .summary { margin-top: 9px; color: var(--text-muted); }
+/* A foto sobe para cima do título quando não cabe ao lado. */
+.with-photo { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: 14px 28px; }
+.news-text { flex: 1 1 320px; min-width: 0; }
+.with-photo .photo { flex: none; width: 230px; height: 143px; }
 .topic { font-weight: 600; font-size: 16.5px; line-height: 21px; color: var(--link); }
+/* Fica por cima do link do título. */
+.topic a { position: relative; z-index: 1; }
+.topic a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .meta { margin-top: 10px; font-weight: 600; font-size: 16.5px; line-height: 21px; color: var(--text-muted); }
 .message { max-width: 620px; margin-bottom: 28px; }
 .intro { max-width: 760px; margin-bottom: 26px; font-size: 21px; line-height: 30.45px; color: var(--text-muted); }

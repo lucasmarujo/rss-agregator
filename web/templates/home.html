@@ -4,7 +4,7 @@
 {% block content %}
 {% if let Some(lead) = lead %}
 <section class="lead">
-  <p class="topic">{{ lead.topic.name }}</p>
+  <p class="topic"><a href="/topics/{{ lead.topic.id }}">{{ lead.topic.name }}</a></p>
   <h1 tabindex="-1">{{ lead.title }}</h1>
   <p class="summary">{{ lead.summary }}</p>
   <p class="meta">{{ lead.source.name }}, {{ lead.published }}</p>
@@ -19,6 +19,7 @@
   <ul class="rows">
     {% for item in news %}
     <li class="news">
+      <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
       <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
       <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
     </li>

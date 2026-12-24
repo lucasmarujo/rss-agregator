@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ topic.name }}{% endblock %}
+{% block content %}
+<h1 tabindex="-1">{{ topic.name }}</h1>
+{% if !topic.keywords.is_empty() %}
+<p class="intro">Mostra o que fala de {{ topic.keywords_text() }}.</p>
+{% endif %}
+{% if articles.is_empty() %}
+<p class="message">Nenhuma notícia deste tema por enquanto.</p>
+{% else %}
+<ul class="rows">
+  {% for item in articles %}
+  <li class="news with-photo">
+    <div class="news-text">
+      <h2><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h2>
+      <p class="summary">{{ item.summary }}</p>
+      <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+    </div>
+    <div class="photo"></div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

@@ -13,12 +13,16 @@ pub struct SampleFeed {
 
 impl SampleFeed {
     pub fn new() -> Self {
-        let models = topic(1, "Modelos");
-        let agents = topic(2, "Agentes");
-        let tools = topic(3, "Ferramentas de código");
-        let research = topic(4, "Pesquisa");
-        let business = topic(5, "Negócios");
-        let hardware = topic(6, "Hardware");
+        let models = topic(1, "Modelos", &["GPT", "Claude", "Gemini", "Llama"]);
+        let agents = topic(2, "Agentes", &["agent", "MCP", "tool use"]);
+        let tools = topic(
+            3,
+            "Ferramentas de código",
+            &["Claude Code", "Copilot", "IDE"],
+        );
+        let research = topic(4, "Pesquisa", &["paper", "benchmark", "arXiv"]);
+        let business = topic(5, "Negócios", &["funding", "acquisition"]);
+        let hardware = topic(6, "Hardware", &["placa", "monitor", "PC"]);
 
         let tecnoblog = source(1, "Tecnoblog", "tecnoblog.net", &[2, 5]);
         let hacker_news = source(2, "The Hacker News", "thehackernews.com", &[1]);
@@ -157,10 +161,11 @@ impl FeedRepository for SampleFeed {
     }
 }
 
-fn topic(id: u64, name: &str) -> Topic {
+fn topic(id: u64, name: &str, keywords: &[&str]) -> Topic {
     Topic {
         id,
         name: name.into(),
+        keywords: keywords.iter().map(|word| word.to_string()).collect(),
     }
 }
 
@@ -219,6 +224,15 @@ mod tests {
         let ids: HashSet<_> = articles.iter().map(|item| item.id).collect();
         assert_eq!(articles.len(), 8);
         assert_eq!(ids.len(), articles.len());
+    }
+
+    #[test]
+    fn every_article_has_a_listed_topic() {
+        let feed = SampleFeed::new();
+        let topics = feed.topics().unwrap();
+        for article in feed.articles().unwrap() {
+            assert!(topics.contains(&article.topic), "{}", article.title);
+        }
     }
 
     #[test]

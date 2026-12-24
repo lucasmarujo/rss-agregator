@@ -66,6 +66,8 @@ async fn unknown_page_answers_404() {
         "/nao-existe",
         "/articles/999",
         "/articles/abc",
+        "/topics/999",
+        "/topics/abc",
         "/sources/999/edit",
         "/sources/abc/edit",
         "/sources/n/edit",
@@ -146,6 +148,31 @@ async fn article_without_blocks_repeats_the_summary() {
 }
 
 #[tokio::test]
+async fn topic_shows_only_its_news() {
+    let response = get("/topics/2").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    for text in [
+        "<h1 tabindex=\"-1\">Agentes</h1>",
+        "Mostra o que fala de agent, MCP ou tool use.",
+        "Gemini repete",
+        "href=\"/articles/6\"",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+    assert!(!response.contains("Amazon deve"), "{response}");
+}
+
+#[tokio::test]
+async fn topic_names_link_to_their_page() {
+    for path in ["/", "/articles/1"] {
+        let response = get(path).await;
+        for link in ["href=\"/topics/5\"", "href=\"/topics/1\""] {
+            assert!(response.contains(link), "faltou {link} em {path}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn sources_lists_every_source() {
     let response = get("/sources").await;
     for source in SampleFeed::new().sources().unwrap() {
@@ -215,6 +242,7 @@ async fn data_error_hides_the_details() {
         "/sources/new",
         "/sources/1/edit",
         "/articles/1",
+        "/topics/2",
     ] {
         let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), path).await;
         assert!(response.starts_with("HTTP/1.1 500"), "{response}");

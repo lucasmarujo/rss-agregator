@@ -4,7 +4,7 @@
 {% block content %}
 <header class="article-head">
   <a class="back" href="/">Voltar para hoje</a>
-  <p class="topic">{{ article.topic.name }}</p>
+  <p class="topic"><a href="/topics/{{ article.topic.id }}">{{ article.topic.name }}</a></p>
   <h1 tabindex="-1">{{ article.title }}</h1>
   <p class="summary">{{ article.summary }}</p>
   <p class="meta">{{ article.byline() }}<span class="date">{{ article.date() }}</span></p>
@@ -29,7 +29,7 @@
     {% for item in next %}
     <article class="next">
       <div class="next-text">
-        <p class="topic">{{ item.topic.name }}</p>
+        <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
         <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
         <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
       </div>
