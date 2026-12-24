@@ -1,12 +1,13 @@
-//! Notícias de exemplo, até o site ser ligado à coleta.
+//! Notícias e fontes de exemplo, até o site ser ligado à coleta.
 //!
 //! Os links levam à página inicial de cada fonte, não à matéria.
 
 use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Source, Topic};
+use crate::domain::{Article, Notify, Source, SourceKind, Topic};
 
 pub struct SampleFeed {
     articles: Vec<Article>,
+    sources: Vec<Source>,
 }
 
 impl SampleFeed {
@@ -20,8 +21,13 @@ impl SampleFeed {
 
         let tecnoblog = source(1, "Tecnoblog");
         let hacker_news = source(2, "The Hacker News");
+        let lucas = Source {
+            notify: Notify::All,
+            ..channel(3, "Lucas Marujo")
+        };
         let windows_latest = source(4, "Windows Latest");
         let hugging_face = source(5, "Hugging Face");
+        let guilherme = channel(6, "Guilherme Pc");
 
         let articles = vec![
             news(
@@ -98,7 +104,16 @@ impl SampleFeed {
             ),
         ];
 
-        Self { articles }
+        let sources = vec![
+            lucas,
+            guilherme,
+            tecnoblog,
+            hacker_news,
+            windows_latest,
+            hugging_face,
+        ];
+
+        Self { articles, sources }
     }
 }
 
@@ -111,6 +126,10 @@ impl Default for SampleFeed {
 impl FeedRepository for SampleFeed {
     fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
         Ok(self.articles.clone())
+    }
+
+    fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
+        Ok(self.sources.clone())
     }
 }
 
@@ -125,6 +144,15 @@ fn source(id: u64, name: &str) -> Source {
     Source {
         id,
         name: name.into(),
+        kind: SourceKind::Feed,
+        notify: Notify::Important,
+    }
+}
+
+fn channel(id: u64, name: &str) -> Source {
+    Source {
+        kind: SourceKind::Youtube,
+        ..source(id, name)
     }
 }
 
@@ -160,5 +188,16 @@ mod tests {
         let ids: HashSet<_> = articles.iter().map(|item| item.id).collect();
         assert_eq!(articles.len(), 8);
         assert_eq!(ids.len(), articles.len());
+    }
+
+    #[test]
+    fn every_article_comes_from_a_listed_source() {
+        let feed = SampleFeed::new();
+        let sources = feed.sources().unwrap();
+        let ids: HashSet<_> = sources.iter().map(|item| item.id).collect();
+        assert_eq!(ids.len(), sources.len());
+        for article in feed.articles().unwrap() {
+            assert!(sources.contains(&article.source), "{}", article.title);
+        }
     }
 }

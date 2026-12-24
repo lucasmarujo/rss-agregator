@@ -2,5 +2,17 @@
 {% block title %}Suas fontes{% endblock %}
 {% block content %}
 <h1 tabindex="-1">Suas fontes</h1>
-<p class="message">Os sites e canais que você acompanha vão aparecer aqui.</p>
+<p class="intro">De onde as notícias chegam.</p>
+{% if sources.is_empty() %}
+<p class="message">Nenhuma fonte por enquanto.</p>
+{% else %}
+<ul class="source-list">
+  {% for source in sources %}
+  <li class="source">
+    <h2>{{ source.name }}</h2>
+    <p>{{ source.kind.label() }}, {{ source.notify.label() }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

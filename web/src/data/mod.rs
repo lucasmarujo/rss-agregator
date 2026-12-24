@@ -5,13 +5,15 @@ mod sample;
 use std::error::Error;
 use std::fmt;
 
-use crate::domain::Article;
+use crate::domain::{Article, Source};
 
 pub use sample::SampleFeed;
 
 pub trait FeedRepository: Send + Sync {
     /// Notícias da mais importante para a menos importante.
     fn articles(&self) -> Result<Vec<Article>, RepositoryError>;
+    /// Fontes que o leitor acompanha.
+    fn sources(&self) -> Result<Vec<Source>, RepositoryError>;
 }
 
 /// As notícias não puderam ser lidas.

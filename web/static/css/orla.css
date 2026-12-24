@@ -28,6 +28,7 @@
 .page .menu a:not([aria-current]):hover .label { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .page .sheet { max-width: 900px; margin: 0 0 0 540px; padding: 48px 72px 88px 0; }
 .page h1 { font-size: 84px; line-height: 81px; }
+.page h1:has(+ .intro) { margin-bottom: 7.6px; }
 
 /* Telas menores: a onda vem primeiro e o texto fica embaixo dela. */
 @media (max-width: 1100px) {

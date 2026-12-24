@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use rss_agregator_web::config::SITE_NAME;
 use rss_agregator_web::data::{FeedRepository, RepositoryError, SampleFeed};
-use rss_agregator_web::domain::Article;
+use rss_agregator_web::domain::{Article, Source};
 use rss_agregator_web::routes;
 use tokio::net::TcpListener;
 
@@ -74,12 +74,22 @@ async fn serves_static_files_only() {
 
 struct FakeFeed(Result<(), &'static str>);
 
-impl FeedRepository for FakeFeed {
-    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+impl FakeFeed {
+    fn answer<T>(&self) -> Result<Vec<T>, RepositoryError> {
         match self.0 {
             Ok(()) => Ok(Vec::new()),
             Err(reason) => Err(RepositoryError(reason.into())),
         }
+    }
+}
+
+impl FeedRepository for FakeFeed {
+    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+        self.answer()
+    }
+
+    fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
+        self.answer()
     }
 }
 
@@ -90,11 +100,34 @@ async fn home_without_news_says_so() {
 }
 
 #[tokio::test]
+async fn sources_lists_every_source() {
+    let response = get("/sources").await;
+    for source in SampleFeed::new().sources().unwrap() {
+        let title = format!("<h2>{}</h2>", source.name);
+        assert!(response.contains(&title), "faltou {title} em {response}");
+    }
+    for text in [
+        "Canal do YouTube, Avisa de tudo",
+        "RSS, Avisa só o importante",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+}
+
+#[tokio::test]
+async fn sources_without_any_says_so() {
+    let response = get_from(Arc::new(FakeFeed(Ok(()))), "/sources").await;
+    assert!(response.contains("Nenhuma fonte por enquanto."));
+}
+
+#[tokio::test]
 async fn data_error_hides_the_details() {
-    let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), "/").await;
-    assert!(response.starts_with("HTTP/1.1 500"), "{response}");
-    assert!(response.contains("Algo deu errado"), "{response}");
-    assert!(!response.contains("segredo interno"));
+    for path in ["/", "/sources"] {
+        let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), path).await;
+        assert!(response.starts_with("HTTP/1.1 500"), "{response}");
+        assert!(response.contains("Algo deu errado"), "{response}");
+        assert!(!response.contains("segredo interno"));
+    }
 }
 
 #[tokio::test]

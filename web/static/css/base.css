@@ -34,6 +34,11 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .news h3 { max-width: 820px; font-size: 36.4px; }
 .meta { margin-top: 10px; font-weight: 600; font-size: 16.5px; line-height: 21px; color: var(--text-muted); }
 .message { max-width: 620px; margin-bottom: 28px; }
+.intro { max-width: 760px; margin-bottom: 36px; font-size: 21px; line-height: 30.45px; color: var(--text-muted); }
+.source-list { border-bottom: 2px solid var(--line); }
+.source { min-height: 100px; padding: 16px 0 18px; border-top: 2px solid var(--line); }
+.source h2 { font-size: 32px; line-height: 35px; }
+.source p { margin-top: 7px; font-size: 17px; line-height: 21px; color: var(--text-muted); }
 
 @media (prefers-reduced-motion: no-preference) {
   .mark { transition: transform 200ms ease-out; }

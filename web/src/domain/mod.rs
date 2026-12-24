@@ -5,5 +5,5 @@ mod source;
 mod topic;
 
 pub use article::Article;
-pub use source::Source;
+pub use source::{Notify, Source, SourceKind};
 pub use topic::Topic;
