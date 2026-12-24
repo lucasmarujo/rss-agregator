@@ -2,11 +2,10 @@
 {% block title %}Suas fontes{% endblock %}
 {% block content %}
 <h1 tabindex="-1">Suas fontes</h1>
-<p class="intro">De onde as notícias chegam.</p>
-{% if sources.is_empty() %}
-<p class="message">Nenhuma fonte por enquanto.</p>
-{% else %}
-<ul class="source-list">
+<p class="intro">De onde as notícias chegam. Adicione as que você quer seguir.</p>
+<p class="actions"><a class="button" href="/sources/new">Adicionar fonte</a></p>
+<p class="notice" role="status" hidden></p>
+<ul class="source-list"{% if sources.is_empty() %} hidden{% endif %}>
   {% for source in sources %}
   <li class="source">
     <h2>{{ source.name }}</h2>
@@ -14,5 +13,5 @@
   </li>
   {% endfor %}
 </ul>
-{% endif %}
+<p class="message no-sources"{% if !sources.is_empty() %} hidden{% endif %}>Nenhuma fonte por enquanto.</p>
 {% endblock %}

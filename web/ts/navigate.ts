@@ -51,7 +51,7 @@ async function open(url: URL, scroll: number, save: () => void): Promise<void> {
   });
 }
 
-function go(address: string): void {
+export function go(address: string): void {
   const url = new URL(address, location.href);
   scrolls.set(place, scrollY);
   void open(url, 0, () => {

@@ -1,4 +1,5 @@
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { background: var(--back); }
 body { margin: 0; color: var(--text); font: 400 18.5px/1.4 var(--font-body); }
 a { color: inherit; text-decoration: none; }
@@ -8,7 +9,7 @@ p { margin: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 
 /* Canto em degraus de quadradinhos. --s é o tamanho de cada um. */
-.mark {
+.mark, .button, .option span {
   --s: 3px;
   --corner: polygon(
     0 calc(2 * var(--s)), var(--s) calc(2 * var(--s)), var(--s) var(--s), calc(2 * var(--s)) var(--s), calc(2 * var(--s)) 0,
@@ -17,7 +18,11 @@ ul { margin: 0; padding: 0; list-style: none; }
     calc(2 * var(--s)) 100%, calc(2 * var(--s)) calc(100% - var(--s)), var(--s) calc(100% - var(--s)), var(--s) calc(100% - 2 * var(--s)), 0 calc(100% - 2 * var(--s)));
 }
 
-.button { display: inline-block; padding: 14px 18px; background: var(--button); color: var(--on-button); font: 600 19px/24px var(--font-body); }
+.button, .option span { clip-path: var(--corner); }
+.button { display: inline-block; padding: 14px 18px; border: 0; background: var(--button); color: var(--on-button); font: 600 19px/24px var(--font-body); cursor: pointer; }
+.button.soft { background: var(--button-soft); color: var(--on-button-soft); }
+/* O contorno seria cortado pelo canto em degraus, então o foco fica por dentro. */
+.button:focus-visible { outline-offset: -5px; }
 
 .top, .sheet { max-width: 1296px; margin: 0 auto; padding: 32px 24px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; }
@@ -34,7 +39,7 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .news h3 { max-width: 820px; font-size: 36.4px; }
 .meta { margin-top: 10px; font-weight: 600; font-size: 16.5px; line-height: 21px; color: var(--text-muted); }
 .message { max-width: 620px; margin-bottom: 28px; }
-.intro { max-width: 760px; margin-bottom: 36px; font-size: 21px; line-height: 30.45px; color: var(--text-muted); }
+.intro { max-width: 760px; margin-bottom: 26px; font-size: 21px; line-height: 30.45px; color: var(--text-muted); }
 .source-list { border-bottom: 2px solid var(--line); }
 .source { min-height: 100px; padding: 16px 0 18px; border-top: 2px solid var(--line); }
 .source h2 { font-size: 32px; line-height: 35px; }

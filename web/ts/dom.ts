@@ -1,4 +1,5 @@
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string, within: ParentNode = document) => within.querySelector<T>(selector);
+export const all = <T extends HTMLElement = HTMLElement>(selector: string, within: ParentNode = document) => [...within.querySelectorAll<T>(selector)];
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Como a passagem deve ser animada. Cada valor tem sua regra em `transitions.css`. */

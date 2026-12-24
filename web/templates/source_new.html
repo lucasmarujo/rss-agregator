@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Adicionar fonte{% endblock %}
+{% block content %}
+<h1 tabindex="-1">Adicionar fonte</h1>
+<p class="intro">Cole o link ou o @. Testamos antes de salvar.</p>
+<noscript><p class="message">Ligue o JavaScript para adicionar uma fonte.</p></noscript>
+<form class="link-form" id="test-source">
+  <input class="field" id="source-link" name="link" maxlength="300" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="youtube.com/@lucas.marujo" aria-label="Link ou @ da fonte" aria-describedby="link-help">
+  <button class="button" type="submit">Testar</button>
+</form>
+<p class="help" id="link-help">Aceita canal do YouTube, repositório do GitHub, blog, site ou feed RSS.</p>
+<p class="notice" id="test-result" role="status" hidden></p>
+<form id="source-form" hidden>
+  <h2 class="form-title" id="source-kind"></h2>
+  <label class="field-label" for="source-name">Nome</label>
+  <input class="field short" id="source-name" name="name" maxlength="80" required autocomplete="off">
+  <fieldset class="choice">
+    <legend>Temas</legend>
+    <div class="options">
+      {% for topic in topics %}
+      <label class="option{% if loop.index > 3 %} other{% endif %}"><input type="checkbox" name="topic" value="{{ topic.id }}"><span>{{ topic.name }}</span></label>
+      {% endfor %}
+      <button class="button soft small" id="other-topics" type="button">Outro tema</button>
+    </div>
+  </fieldset>
+  <fieldset class="choice">
+    <legend>Quando avisar no desktop</legend>
+    <div class="options">
+      {% for notify in crate::domain::Notify::EVERY %}
+      <label class="option"><input type="radio" name="notify" value="{{ notify.value() }}"{% if notify == crate::domain::Notify::Important %} checked{% endif %}><span>{{ notify.option() }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <p class="actions save"><button class="button" type="submit">Salvar fonte</button><a class="button soft" href="/sources">Cancelar</a></p>
+</form>
+{% for source in sources %}
+<template class="followed" data-link="{{ source.link }}"></template>
+{% endfor %}
+{% endblock %}

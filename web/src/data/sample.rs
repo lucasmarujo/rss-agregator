@@ -1,4 +1,4 @@
-//! Notícias e fontes de exemplo, até o site ser ligado à coleta.
+//! Notícias, fontes e temas de exemplo, até o site ser ligado à coleta.
 //!
 //! Os links levam à página inicial de cada fonte, não à matéria.
 
@@ -8,6 +8,7 @@ use crate::domain::{Article, Notify, Source, SourceKind, Topic};
 pub struct SampleFeed {
     articles: Vec<Article>,
     sources: Vec<Source>,
+    topics: Vec<Topic>,
 }
 
 impl SampleFeed {
@@ -19,15 +20,15 @@ impl SampleFeed {
         let business = topic(5, "Negócios");
         let hardware = topic(6, "Hardware");
 
-        let tecnoblog = source(1, "Tecnoblog");
-        let hacker_news = source(2, "The Hacker News");
+        let tecnoblog = source(1, "Tecnoblog", "tecnoblog.net");
+        let hacker_news = source(2, "The Hacker News", "thehackernews.com");
         let lucas = Source {
             notify: Notify::All,
-            ..channel(3, "Lucas Marujo")
+            ..channel(3, "Lucas Marujo", "youtube.com/@lucas.marujo")
         };
-        let windows_latest = source(4, "Windows Latest");
-        let hugging_face = source(5, "Hugging Face");
-        let guilherme = channel(6, "Guilherme Pc");
+        let windows_latest = source(4, "Windows Latest", "windowslatest.com");
+        let hugging_face = source(5, "Hugging Face", "huggingface.co/blog");
+        let guilherme = channel(6, "Guilherme Pc", "youtube.com/@pctheone");
 
         let articles = vec![
             news(
@@ -113,7 +114,13 @@ impl SampleFeed {
             hugging_face,
         ];
 
-        Self { articles, sources }
+        let topics = vec![agents, models, hardware, tools, research, business];
+
+        Self {
+            articles,
+            sources,
+            topics,
+        }
     }
 }
 
@@ -131,6 +138,10 @@ impl FeedRepository for SampleFeed {
     fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
         Ok(self.sources.clone())
     }
+
+    fn topics(&self) -> Result<Vec<Topic>, RepositoryError> {
+        Ok(self.topics.clone())
+    }
 }
 
 fn topic(id: u64, name: &str) -> Topic {
@@ -140,19 +151,20 @@ fn topic(id: u64, name: &str) -> Topic {
     }
 }
 
-fn source(id: u64, name: &str) -> Source {
+fn source(id: u64, name: &str, link: &str) -> Source {
     Source {
         id,
         name: name.into(),
         kind: SourceKind::Feed,
+        link: link.into(),
         notify: Notify::Important,
     }
 }
 
-fn channel(id: u64, name: &str) -> Source {
+fn channel(id: u64, name: &str, link: &str) -> Source {
     Source {
         kind: SourceKind::Youtube,
-        ..source(id, name)
+        ..source(id, name, link)
     }
 }
 

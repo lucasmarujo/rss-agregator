@@ -23,6 +23,26 @@ pub enum Notify {
 }
 
 impl Notify {
+    pub const EVERY: [Self; 3] = [Self::All, Self::Important, Self::Never];
+
+    /// Valor usado no formulário.
+    pub fn value(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Important => "important",
+            Self::Never => "never",
+        }
+    }
+
+    /// Texto da escolha no formulário.
+    pub fn option(self) -> &'static str {
+        match self {
+            Self::All => "De tudo",
+            Self::Important => "Só o importante",
+            Self::Never => "Nunca",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::All => "Avisa de tudo",
@@ -38,5 +58,7 @@ pub struct Source {
     pub id: u64,
     pub name: String,
     pub kind: SourceKind,
+    /// Endereço sem "https://", no formato de `ts/link.ts`.
+    pub link: String,
     pub notify: Notify,
 }

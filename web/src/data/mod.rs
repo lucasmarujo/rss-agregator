@@ -5,7 +5,7 @@ mod sample;
 use std::error::Error;
 use std::fmt;
 
-use crate::domain::{Article, Source};
+use crate::domain::{Article, Source, Topic};
 
 pub use sample::SampleFeed;
 
@@ -14,6 +14,8 @@ pub trait FeedRepository: Send + Sync {
     fn articles(&self) -> Result<Vec<Article>, RepositoryError>;
     /// Fontes que o leitor acompanha.
     fn sources(&self) -> Result<Vec<Source>, RepositoryError>;
+    /// Temas, na ordem em que aparecem para escolher.
+    fn topics(&self) -> Result<Vec<Topic>, RepositoryError>;
 }
 
 /// As notícias não puderam ser lidas.
