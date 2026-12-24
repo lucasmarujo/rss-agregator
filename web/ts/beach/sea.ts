@@ -32,6 +32,27 @@ export function swash(time: number, along: number): number {
   return 4.6 * Math.sin(turn + 0.55 * Math.sin(turn)) + 1.6 * Math.sin(time * 1.7 + along * 0.13);
 }
 
+export interface Flow { dx: number; dy: number }
+
+/**
+ * De onde vem a água de um ponto, em quadradinhos: perto da beira tudo vai e volta junto, e no fundo sobra só o balanço.
+ * O desenho anda para o lado oposto. Quem chama muitas vezes passa o mesmo `out`, para não criar um objeto por ponto.
+ */
+export function flow(time: number, depth: number, along: number, reach = swash(time, along), out: Flow = { dx: 0, dy: 0 }): Flow {
+  const pull = reach * (depth < 12 ? 1 : Math.exp((12 - depth) / 20));
+  out.dx = -TO_SAND_X * pull;
+  out.dy = -TO_SAND_Y * pull;
+  if (depth > 0) {
+    // A espuma anda inteira; quem ondula é a água aberta.
+    const strength = Math.min(1, 0.25 + Math.max(0, depth - 14) / 24);
+    const swell = 1.7 * strength * Math.sin(depth * 0.33 + time * 2.1 + 0.8 * Math.sin(along * 0.09));
+    const sway = 1.3 * strength * Math.sin(along * 0.27 - time * 1.4 + depth * 0.12);
+    out.dx += -TO_SAND_X * swell + 0.77 * sway;
+    out.dy += -TO_SAND_Y * swell + 0.64 * sway;
+  }
+  return out;
+}
+
 export class Sea {
   readonly pixels: ImageData;
   private readonly wet: Float32Array;
@@ -68,6 +89,7 @@ export class Sea {
     this.last = time;
     const beat = Math.floor(time * 3);
     const bottom = 9 + moment.gone * 42;
+    const moved: Flow = { dx: 0, dy: 0 };
 
     for (let y = 0; y < height; y++) {
       const sandRow = Math.max(0, y - moment.sandShift + MARGIN) * world.width;
@@ -87,18 +109,7 @@ export class Sea {
         if (depth > -16) {
           const along = world.along[here];
           reach = swash(time, along);
-          // Perto da beira tudo vai e volta junto. No fundo, sobra só o balanço.
-          const pull = reach * (depth < 12 ? 1 : Math.exp((12 - depth) / 20));
-          let dx = -TO_SAND_X * pull;
-          let dy = -TO_SAND_Y * pull;
-          if (depth > 0) {
-            // A espuma anda inteira; quem ondula é a água aberta.
-            const strength = Math.min(1, 0.25 + Math.max(0, depth - 14) / 24);
-            const swell = 1.7 * strength * Math.sin(depth * 0.33 + time * 2.1 + 0.8 * Math.sin(along * 0.09));
-            const sway = 1.3 * strength * Math.sin(along * 0.27 - time * 1.4 + depth * 0.12);
-            dx += -TO_SAND_X * swell + 0.77 * sway;
-            dy += -TO_SAND_Y * swell + 0.64 * sway;
-          }
+          let { dx, dy } = flow(time, depth, along, reach, moved);
           if (pointer.force > 0.02) {
             const px = x - pointer.x;
             const py = y - pointer.y;

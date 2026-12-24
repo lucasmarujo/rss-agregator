@@ -1,7 +1,8 @@
 import { ACTOR_RATE, actorsAt, drawActors, type Stage } from "./actors.ts";
 import { loadArt, type Art } from "./art.ts";
 import { castFor, unitFor, type Cast, type Style } from "./cast.ts";
-import type { Edges } from "./fade.ts";
+import { drawFading, type Edges } from "./fade.ts";
+import { HERMES, loadHermes, rideAt, surfingSheet } from "./hermes.ts";
 import { Sea, type Palette } from "./sea.ts";
 import { loadSheets, type Mode } from "./sprites.ts";
 import { buildWorld } from "./world.ts";
@@ -68,12 +69,12 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
 
   let mode = modeNow();
   // Se um desenho faltar, o mar continua, só que sem os personagens.
-  const figures = loadSheets().catch((error: unknown) => {
+  const figures = Promise.all([loadSheets(), loadHermes()]).catch((error: unknown) => {
     console.warn("A praia ficou sem os personagens:", error);
     return null;
   });
   let art = await artFor(mode);
-  const sheets = await figures;
+  const drawings = await figures;
   let layout: Layout;
   let cast: Cast;
   let stage: Stage;
@@ -163,19 +164,25 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     drawCrowd();
   }
 
-  /** Quem está na areia desce com a rolagem, junto com ela. */
+  /** Hermes na água e, na frente dela, quem está na areia. Tudo desce com a rolagem, junto com a camada em que está. */
   function drawCrowd(): void {
-    if (!sheets) return;
+    if (!drawings) return;
+    const [sheets, hermes] = drawings;
     const { cell } = layout;
     const { pixel } = stage;
-    const { sandShift } = moment();
+    const { sandShift, seaShift } = moment();
     shown = calm.matches ? STILL_FRAME : Math.floor(clock * ACTOR_RATE);
     crowdContext!.clearRect(0, 0, crowd.width, crowd.height);
+    // O tempo dela é o do último quadro do mar, para as duas se mexerem no mesmo instante.
+    const ride = rideAt(time, art, layout, stage.height / cell);
+    const { width, height, board } = HERMES;
     // Só há corte aparente onde a cena acaba no meio da página. No alto da tela e atrás da folha, ela já some sozinha.
     const edges: Edges = {
       top: layout.fadeTop ? 0 : null,
       bottom: stage.height < scene.clientHeight ? null : Math.floor(stage.height / pixel),
     };
+    drawFading(crowdContext!, edges, Math.round((ride.x * cell) / pixel) - board[0], Math.round(((ride.y + seaShift) * cell) / pixel) - board[1],
+      width, height, (at) => at.drawImage(hermes, surfingSheet(time) * width, 0, width, height, 0, 0, width, height));
     drawActors(crowdContext!, sheets, actorsAt(cast, stage, shown, Math.round((sandShift * cell) / pixel)), mode, edges);
   }
 
