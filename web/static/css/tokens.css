@@ -10,7 +10,6 @@
   --on-water: #FFFFFF;
   --button-on-water: #17171B;
   --pink: #FF7DB4;
-  --menu-current: var(--pink);
   --on-sand: light-dark(#0F2A66, #FFFFFF);
   --sand: light-dark(#EED6A6, #17171B);
   --back: var(--sand);
@@ -67,11 +66,6 @@
   --back: light-dark(#5CCBD6, #0A7F98);
   --paper: #F6F9FF;
   --paper-shadow: #06505F;
-  --brand-back: light-dark(#8C673C, transparent);
-  --bar-back: light-dark(#8C673C, #17171B);
-  --menu-back: light-dark(transparent, #17171B);
-  --on-menu: #FFFFFF;
-  --menu-current: light-dark(#FF9CC4, #FF7DB4);
   --text: #17171B;
   --text-muted: #4B5162;
   --text-long: #17171B;

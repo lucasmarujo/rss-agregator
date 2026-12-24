@@ -8,10 +8,7 @@
   /* Os personagens só aparecem em Hoje. */
   :is(.page, .reading) :is(.octopus, .beach-crowd) { display: none; }
 
-  /* Topo */
-  .top { --s: 6px; position: relative; z-index: 2; grid-area: 1 / 1; place-self: center start; flex-wrap: nowrap; gap: 15px; margin: 0 0 0 max(24px, 50cqw - 648px); padding: 10px 2px 14px 28px; background: var(--brand-back); color: var(--on-menu); clip-path: var(--corner); }
-  .logo { gap: 15px; font-size: 57.5px; }
-  .menu { --s: 4px; flex-wrap: nowrap; gap: 36px; margin-top: 2px; padding: 13px 20px 19px; background: var(--menu-back); clip-path: var(--corner); }
+  .top { grid-area: 1 / 1; }
 
   /* Folha: a sombra fica 12px para o lado e para baixo, sem desfoque. */
   .sheet { position: relative; z-index: 1; grid-area: 2 / 1; width: min(1054px, 100% - 48px); max-width: none; margin: calc(var(--scene-floor) - 128px) auto 100px; padding: 34px 40px 48px; font-size: 16px; }
@@ -48,6 +45,9 @@
   .feed .news :is(h2, h3) { margin: 1px 0 8px; font-size: 28.7px; }
   .feed .news .summary { margin-top: 0; }
   .feed .news .meta { margin-top: 11px; }
+
+  .searching .lead { display: none; }
+  .searching .feed { margin-top: 0; border-top: 0; }
 
   /* O primeiro vídeo é o destaque. Os outros ficam menores, embaixo. */
   .block { margin-top: 26px; padding-top: 20px; border-top: 4px solid var(--text); }
@@ -103,9 +103,9 @@
   }
   @media (max-width: 1100px) {
     body { --scene-height: calc(608 * var(--u)); --scene-shift: 0px; --scene-floor: calc(528 * var(--u)); grid-template-rows: auto auto 1fr; }
-    .scene { grid-area: 2 / 1; }
-    .top { place-self: stretch; flex-wrap: wrap; gap: 0 36px; margin: 0; padding: 10px 24px 16px; background: var(--bar-back); clip-path: none; }
-    .menu { flex-wrap: wrap; gap: 8px 36px; margin: 0; padding: 14px 0; background: none; clip-path: none; }
+    /* A areia do topo continua por trás do começo da onda. */
+    .scene { grid-area: 2 / 1; background: linear-gradient(var(--sand) 0 0) 0 0 / 100% 40px no-repeat; }
+    .top { background: var(--sand); }
     .home .sheet { margin-top: var(--scene-floor); }
     :is(.page, .reading) .sheet { margin-top: 140px; }
     .lead { grid-template-columns: minmax(0, 1fr); }
@@ -120,9 +120,6 @@
     .feed .news:not([hidden]) ~ .news { padding-top: 24px; border-top: 2px solid var(--line); }
   }
   @media (max-width: 640px) {
-    .top { padding: 8px 16px 6px; }
-    .logo { font-size: 44px; }
-    .menu { gap: 8px 24px; padding: 8px 0 14px; }
     .sheet, :is(.page, .reading) .sheet { width: calc(100% - 26px); margin-left: 10px; margin-bottom: 60px; padding: 22px 18px 34px; }
     .sheet::before, .sheet::after { --s: 5px; }
     .sheet::before { inset: 8px -8px -8px 8px; }
