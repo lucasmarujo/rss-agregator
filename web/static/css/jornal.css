@@ -5,8 +5,8 @@
     display: grid; grid-template: 128px auto 1fr / minmax(0, 1fr); min-height: 100vh; background: var(--sea-lines) center top / 1440px 2800px;
   }
   .scene { grid-area: 1 / 1 / 3 / 2; }
-  /* O polvo só aparece em Hoje. */
-  :is(.page, .reading) :is(.octopus, .beach-octopus) { display: none; }
+  /* Os personagens só aparecem em Hoje. */
+  :is(.page, .reading) :is(.octopus, .beach-crowd) { display: none; }
 
   /* Topo */
   .top { --s: 6px; position: relative; z-index: 2; grid-area: 1 / 1; place-self: center start; flex-wrap: nowrap; gap: 15px; margin: 0 0 0 max(24px, 50cqw - 648px); padding: 10px 2px 14px 28px; background: var(--brand-back); color: var(--on-menu); clip-path: var(--corner); }
