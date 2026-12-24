@@ -2,6 +2,9 @@
    As medidas são as de uma tela de 1440px. --u é 1px dessa tela, então tudo cresce junto.
    Abaixo de 768px a arte para de encolher, e a tela mostra o trecho da onda. */
 body { container-type: inline-size; }
+/* Registradas para o JavaScript ler o valor já em pixels: o tamanho e a subida do texto, que os personagens acompanham. */
+@property --hero-t { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --hero-rise { syntax: "<length>"; inherits: true; initial-value: 0px; }
 :root { --u: max(100cqw / 1440, 768px / 1440); }
 
 .scene { position: relative; z-index: 0; height: var(--scene-height); overflow: hidden; background: var(--sand); pointer-events: none; }
