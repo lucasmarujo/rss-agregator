@@ -1,8 +1,8 @@
 /* Fontes e cores do site. */
-@font-face { font-family: "Jersey 10"; src: url("/static/fonts/Jersey10-Regular.ttf"); font-display: swap; }
-@font-face { font-family: "Barlow"; font-weight: 400; src: url("/static/fonts/Barlow-Regular.ttf"); font-display: swap; }
-@font-face { font-family: "Barlow"; font-weight: 500; src: url("/static/fonts/Barlow-Medium.ttf"); font-display: swap; }
-@font-face { font-family: "Barlow"; font-weight: 600; src: url("/static/fonts/Barlow-SemiBold.ttf"); font-display: swap; }
+@font-face { font-family: "Jersey 25"; src: url("/static/fonts/Jersey25-Regular.woff2") format("woff2"); font-display: swap; size-adjust: 92%; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 400; src: url("/static/fonts/AtkinsonHyperlegibleNext-Regular.woff2") format("woff2"); font-display: swap; size-adjust: 97%; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 500; src: url("/static/fonts/AtkinsonHyperlegibleNext-Medium.woff2") format("woff2"); font-display: swap; size-adjust: 97%; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 600; src: url("/static/fonts/AtkinsonHyperlegibleNext-SemiBold.woff2") format("woff2"); font-display: swap; size-adjust: 97%; }
 
 :root {
   color-scheme: light dark;
@@ -35,8 +35,8 @@
   --preview-wave: url("/static/img/preview-orla.svg");
   /* O chapéu na onda: o mesmo nos dois estilos e nos dois modos. */
   --logo-image: url("/static/img/hat-32.png");
-  --font-title: "Jersey 10", monospace;
-  --font-body: "Barlow", system-ui, sans-serif;
+  --font-title: "Jersey 25", monospace;
+  --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
 }
 /* Sem data-mode, ou com "system", vale o modo do computador. */
 [data-mode="light"] { color-scheme: light; }
