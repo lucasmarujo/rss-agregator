@@ -149,6 +149,13 @@ export class Sea {
     this.drawGlints(moment);
   }
 
+  /** Mistura as cores de outro mar do mesmo tamanho: 0 mantém as deste, 1 fica com as do outro. */
+  mix(other: Sea, amount: number): void {
+    const mine = this.pixels.data;
+    const theirs = other.pixels.data;
+    for (let i = 0; i < mine.length; i++) mine[i] += (theirs[i] - mine[i]) * amount;
+  }
+
   private drawGlints(moment: Moment): void {
     for (const glint of this.glints) {
       const age = (moment.time + glint.phase) % (glint.rest + 0.5);

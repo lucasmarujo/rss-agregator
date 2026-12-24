@@ -2,5 +2,31 @@
 {% block title %}Configurações{% endblock %}
 {% block content %}
 <h1 tabindex="-1">Configurações</h1>
-<p class="message">As opções do site vão aparecer aqui.</p>
+<p class="intro">Suas escolhas ficam salvas neste navegador, sem precisar de conta.</p>
+<noscript><p class="message">Ligue o JavaScript para mudar as opções.</p></noscript>
+<form id="settings">
+  <fieldset class="group">
+    <legend>Modo</legend>
+    <div class="options">
+      <label class="option"><input type="radio" name="mode" value="light"><span>Claro</span></label>
+      <label class="option"><input type="radio" name="mode" value="dark"><span>Escuro</span></label>
+      <label class="option"><input type="radio" name="mode" value="system"><span>Igual ao do computador</span></label>
+    </div>
+  </fieldset>
+  <section class="group">
+    <h2>Leitura</h2>
+    <div class="settings-list">
+      <label class="setting">
+        <span class="setting-name" id="images-name">Mostrar imagens</span>
+        <span class="setting-about" id="images-about">Desligue para gastar menos internet</span>
+        <input class="switch" type="checkbox" role="switch" name="images" aria-labelledby="images-name" aria-describedby="images-about">
+      </label>
+      <label class="setting">
+        <span class="setting-name" id="newtab-name">Abrir a notícia original em outra aba</span>
+        <span class="setting-about" id="newtab-about">A sua lista continua aberta</span>
+        <input class="switch" type="checkbox" role="switch" name="newtab" aria-labelledby="newtab-name" aria-describedby="newtab-about">
+      </label>
+    </div>
+  </section>
+</form>
 {% endblock %}

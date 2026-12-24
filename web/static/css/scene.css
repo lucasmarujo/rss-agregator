@@ -7,7 +7,7 @@ body { container-type: inline-size; }
 .scene { display: none; }
 .home .scene { position: relative; z-index: 0; display: block; height: var(--scene-height); overflow: hidden; background: var(--back); pointer-events: none; }
 .scene-move { position: absolute; top: 0; left: min(0px, 100cqw - 640px); width: calc(1440 * var(--u)); height: calc(810 * var(--u)); will-change: transform; }
-.sea { position: absolute; inset: 0; background: url("/static/img/sea-dark.jpg") 0 0 / 100% 100%; }
+.sea { position: absolute; inset: 0; background: var(--sea-image) 0 0 / 100% 100%; }
 .octopus { isolation: isolate; position: absolute; left: calc(639.38 * var(--u)); top: calc(346.88 * var(--u)); width: calc(118.12 * var(--u)); height: calc(95.62 * var(--u)); background: url("/static/img/octopus-reading.svg") center / 100% 100% no-repeat; }
 .octopus::before { content: ""; position: absolute; z-index: -1; left: calc(25.31 * var(--u)); top: calc(88.12 * var(--u)); width: calc(67.5 * var(--u)); height: calc(8.44 * var(--u)); background: var(--shadow); }
 /* A passagem para a cor lisa: só quatro fileiras de quadradinhos, no fim do cenário. */

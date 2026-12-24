@@ -5,24 +5,50 @@
 @font-face { font-family: "Barlow"; font-weight: 600; src: url("/static/fonts/Barlow-SemiBold.ttf"); font-display: swap; }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
   --water: #0A7F98;
   --on-water: #FFFFFF;
+  --button-on-water: #17171B;
   --pink: #FF7DB4;
-  --back: #17171B;
-  --text: #FFFFFF;
-  --text-muted: #B9BFC9;
-  --text-long: #E4E7EE;
-  --link: #19D3D8;
-  --shadow: #070709;
-  --line: #3E3F49;
-  --button: #19D3D8;
-  --on-button: #06272E;
-  --button-soft: #3A3B45;
-  --on-button-soft: #FFFFFF;
-  --field: #0E0E11;
-  --photo: #2F5663;
-  --switch-off: #6A6C78;
+  --back: light-dark(#EED6A6, #17171B);
+  --text: light-dark(#0F2A66, #FFFFFF);
+  --text-muted: light-dark(#0F2A66, #B9BFC9);
+  --text-long: light-dark(#0F2A66, #E4E7EE);
+  --quote: light-dark(#0F2A66, #FF7DB4);
+  --link: light-dark(#0F2A66, #19D3D8);
+  --shadow: light-dark(#B8955A, #070709);
+  --line: light-dark(#D9C08D, #3E3F49);
+  --button: light-dark(#0F2A66, #19D3D8);
+  --on-button: light-dark(#FFFFFF, #06272E);
+  --button-soft: light-dark(#DCBE84, #3A3B45);
+  --on-button-soft: light-dark(#0F2A66, #FFFFFF);
+  --field: light-dark(#FFFFFF, #0E0E11);
+  --photo: light-dark(#A9C7D6, #2F5663);
+  --switch-back: light-dark(#E0C893, #0E0E11);
+  --switch-off: light-dark(#A88F60, #6A6C78);
+  --switch-on: #19D3D8;
   --font-title: "Jersey 10", monospace;
   --font-body: "Barlow", system-ui, sans-serif;
+}
+/* Sem data-mode, ou com "system", vale o modo do computador. */
+[data-mode="light"] { color-scheme: light; }
+[data-mode="dark"] { color-scheme: dark; }
+
+/* light-dark() só aceita cores, então as imagens e o peso da letra trocam aqui. */
+:root {
+  --sea-image: url("/static/img/sea-light.jpg");
+  --logo-image: url("/static/img/octopus-light.svg");
+  --body-weight: 500;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) {
+    --sea-image: url("/static/img/sea-dark.jpg");
+    --logo-image: url("/static/img/octopus-dark.svg");
+    --body-weight: 400;
+  }
+}
+:root[data-mode="dark"] {
+  --sea-image: url("/static/img/sea-dark.jpg");
+  --logo-image: url("/static/img/octopus-dark.svg");
+  --body-weight: 400;
 }

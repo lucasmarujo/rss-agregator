@@ -1,4 +1,4 @@
-import { loadArt } from "./art.ts";
+import { loadArt, type Art } from "./art.ts";
 import { drawOctopus, loadOctopus, octopusCanvas, poseAt, SPRITE_HEIGHT, SPRITE_WIDTH } from "./octopus.ts";
 import { Sea, type Palette } from "./sea.ts";
 import { buildWorld } from "./world.ts";
@@ -10,8 +10,13 @@ const OCTOPUS_Y = 43;
 /** Instante escolhido para quem prefere a cena parada: espuma no alto e olhos abertos. */
 const STILL_TIME = 8.2;
 
-const PALETTE: Palette = { wet: [31, 36, 56], shade: [94, 146, 255], lift: [5, 5, 9] };
-const SHADOW = "#070709";
+type Mode = "light" | "dark";
+const PALETTES: Record<Mode, Palette & { shadow: string }> = {
+  light: { wet: [212, 181, 130], shade: [134, 168, 255], lift: [0, 1, 0], shadow: "#B8955A" },
+  dark: { wet: [31, 36, 56], shade: [94, 146, 255], lift: [5, 5, 9], shadow: "#070709" },
+};
+/** Quanto dura a mistura das cores quando o modo muda com a praia à vista. */
+const FADE = 600;
 
 export interface Layout { cell: number; columns: number; rows: number; offsetX: number; fadeTop: boolean }
 
@@ -29,7 +34,11 @@ export function layoutFor(width: number, height: number, textRight: number): Lay
 
 /** Liga a praia e devolve a função que a ajusta quando a página muda. */
 export async function startBeach(scene: HTMLElement): Promise<() => void> {
+  const root = document.documentElement;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const darkSystem = matchMedia("(prefers-color-scheme: dark)");
+  const modeNow = (): Mode =>
+    root.dataset.mode === "dark" || (root.dataset.mode !== "light" && darkSystem.matches) ? "dark" : "light";
   const canvas = document.createElement("canvas");
   canvas.className = "beach-sea";
   const octopus = octopusCanvas();
@@ -37,9 +46,23 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   const octopusContext = octopus.getContext("2d");
   if (!context || !octopusContext) throw new Error("canvas 2d indisponível");
 
-  const [art, sprite] = await Promise.all([loadArt("/static/img/sea-dark.jpg"), loadOctopus("/static/img/octopus-reading.svg")]);
+  const arts = new Map<Mode, Promise<Art>>();
+  const artFor = (wanted: Mode) => {
+    let found = arts.get(wanted);
+    if (!found) {
+      found = loadArt(`/static/img/sea-${wanted}.jpg`);
+      found.catch(() => arts.delete(wanted));
+      arts.set(wanted, found);
+    }
+    return found;
+  };
+
+  let mode = modeNow();
+  let [art, sprite] = await Promise.all([artFor(mode), loadOctopus("/static/img/octopus-reading.svg")]);
   let layout: Layout;
   let sea: Sea | null = null;
+  /** O mar com as cores de antes, enquanto as novas entram. */
+  let old: { sea: Sea; start: number } | null = null;
   let size = "";
   let time = STILL_TIME;
   let shifts = "";
@@ -51,6 +74,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     const text = document.querySelector(".lead")?.getBoundingClientRect();
     layout = layoutFor(scene.clientWidth, scene.clientHeight, text?.right ?? 0);
     const { cell, columns, rows, offsetX } = layout;
+    old = null;
     canvas.width = columns;
     canvas.height = rows;
     canvas.style.width = `${columns * cell}px`;
@@ -59,7 +83,13 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     octopus.style.height = `${((SPRITE_HEIGHT + 2) * cell) / 2}px`;
     octopus.style.left = `${(offsetX + OCTOPUS_X) * cell}px`;
     octopus.style.top = `${OCTOPUS_Y * cell}px`;
-    sea = new Sea(buildWorld(art, columns, rows, offsetX, PALETTE.lift), PALETTE, columns, rows);
+    paint();
+  }
+
+  function paint(): void {
+    const { columns, rows, offsetX } = layout;
+    const palette = PALETTES[mode];
+    sea = new Sea(buildWorld(art, columns, rows, offsetX, palette.lift), palette, columns, rows);
     // Alguns quadros antes do primeiro, para a areia já começar molhada onde a espuma passou.
     for (let k = 12; k > 0; k--) sea.draw({ ...moment(), time: time - k * 0.2 });
     draw();
@@ -80,9 +110,18 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     const now = moment();
     shifts = `${now.sandShift} ${now.seaShift}`;
     sea.draw(now);
+    if (old) {
+      const amount = (performance.now() - old.start) / FADE;
+      if (amount < 1) {
+        old.sea.draw(now);
+        sea.mix(old.sea, 1 - amount);
+      } else {
+        old = null;
+      }
+    }
     context!.putImageData(sea.pixels, 0, 0);
     octopus.style.transform = `translateY(${now.sandShift * layout.cell}px)`;
-    drawOctopus(octopusContext!, sprite, calm.matches ? { ...poseAt(0), blink: false, page: null } : poseAt(time), SHADOW);
+    drawOctopus(octopusContext!, sprite, calm.matches ? { ...poseAt(0), blink: false, page: null } : poseAt(time), PALETTES[mode].shadow);
   }
 
   // O relógio só anda com a praia à vista.
@@ -100,7 +139,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
       draw();
     } else {
       const next = moment();
-      if (shifts !== `${next.sandShift} ${next.seaShift}`) draw();
+      if (old || shifts !== `${next.sandShift} ${next.seaShift}`) draw();
     }
   };
   const update = () => {
@@ -113,6 +152,25 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
 
   /** Fora de Hoje a cena não aparece, então não há o que montar. */
   const refresh = () => { if (scene.clientHeight > 0 && size !== sizeNow()) build(); };
+  /** Troca as cores da praia. Com ela escondida, a montagem fica para quando Hoje abrir. */
+  const changeMode = async () => {
+    const next = modeNow();
+    if (next === mode) return;
+    let loaded: Art;
+    try {
+      loaded = await artFor(next);
+    } catch (error) {
+      console.warn("A praia ficou com as cores de antes:", error);
+      return;
+    }
+    if (next !== modeNow() || next === mode) return;
+    mode = next;
+    art = loaded;
+    if (!scene.clientHeight) { size = ""; return; }
+    if (!sea) return;
+    old = scene.dataset.beach === "running" ? { sea, start: performance.now() } : null;
+    paint();
+  };
   refresh();
   scene.append(canvas, octopus);
   update();
@@ -128,5 +186,9 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     pointer.force = Math.min(1, pointer.force + 0.12);
   }, { passive: true });
   new ResizeObserver(refresh).observe(scene);
+  darkSystem.addEventListener("change", changeMode);
+  new MutationObserver(changeMode).observe(root, { attributeFilter: ["data-mode"] });
+  // O modo pode ter mudado enquanto as imagens carregavam.
+  void changeMode();
   return refresh;
 }
