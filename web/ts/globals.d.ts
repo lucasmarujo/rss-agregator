@@ -1,4 +1,4 @@
-type PrefKey = "mode";
+type PrefKey = "mode" | "images" | "newtab";
 
 interface Prefs {
   get(key: PrefKey): string;

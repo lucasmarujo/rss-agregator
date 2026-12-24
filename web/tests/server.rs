@@ -262,6 +262,15 @@ async fn settings_offers_the_three_modes() {
 }
 
 #[tokio::test]
+async fn settings_offers_the_reading_choices() {
+    let response = get("/settings").await;
+    for name in ["images", "newtab"] {
+        let choice = format!("role=\"switch\" name=\"{name}\"");
+        assert!(response.contains(&choice), "faltou {choice} em {response}");
+    }
+}
+
+#[tokio::test]
 async fn menu_marks_only_the_current_page() {
     for (path, name) in [
         ("/", "Hoje"),

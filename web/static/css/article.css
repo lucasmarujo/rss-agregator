@@ -17,6 +17,7 @@
 
 .article-body { grid-area: 1 / 2 / 4 / 3; max-width: 940px; margin-left: 220px; padding: 44px 72px 72px 0; }
 .photo { background: var(--photo); }
+[data-images="off"] .photo { display: none; }
 .article-photo { height: 364px; margin-bottom: 38px; }
 .article-body h2 { margin-top: 41px; font-size: 48px; }
 .long { margin-top: 12px; font-size: 22px; line-height: 1.6; color: var(--text-long); }

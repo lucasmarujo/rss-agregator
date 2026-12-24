@@ -2,23 +2,26 @@
 (() => {
   const root = document.documentElement;
   /** O primeiro valor de cada lista é o que vale para quem nunca escolheu. */
-  const options: Record<PrefKey, string[]> = { mode: ["system", "light", "dark"] };
+  const options: Record<PrefKey, string[]> = {
+    mode: ["system", "light", "dark"],
+    images: ["on", "off"],
+    newtab: ["on", "off"],
+  };
   const YEAR = 60 * 60 * 24 * 365;
 
-  const get = (key: PrefKey) => {
-    const saved = document.cookie.split("; ").find((item) => item.startsWith(`${key}=`))?.slice(key.length + 1);
-    return saved !== undefined && options[key].includes(saved) ? saved : options[key][0];
+  const saved = (key: PrefKey) => {
+    const value = document.cookie.split("; ").find((item) => item.startsWith(`${key}=`))?.slice(key.length + 1);
+    return value !== undefined && options[key].includes(value) ? value : undefined;
   };
+  /** Cada escolha vira um data-* no <html>. Com os cookies bloqueados, vale até a página ser recarregada. */
   const apply = () => {
-    const mode = get("mode");
-    if (root.dataset.mode !== mode) root.dataset.mode = mode;
+    for (const key of Object.keys(options) as PrefKey[]) root.dataset[key] = saved(key) ?? root.dataset[key] ?? options[key][0];
   };
 
   window.prefs = {
-    get,
+    get: (key) => root.dataset[key]!,
     save(key, value) {
       document.cookie = `${key}=${value}; path=/; max-age=${YEAR}; samesite=lax`;
-      // Com os cookies bloqueados, a escolha vale até a página ser recarregada.
       root.dataset[key] = value;
     },
   };
@@ -27,5 +30,5 @@
   apply();
   // A escolha pode ter mudado em outra aba, ou a página voltou do histórico.
   addEventListener("pageshow", (event) => { if (event.persisted) apply(); });
-  addEventListener("focus", () => { if (/(^|; )mode=/.test(document.cookie)) apply(); });
+  addEventListener("focus", apply);
 })();

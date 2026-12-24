@@ -27,8 +27,14 @@
 
 /* Configurações */
 .group { min-width: 0; margin: 34px 0 0; padding: 0; border: 0; }
-.group legend { margin-bottom: 15px; padding: 0; font: 400 48px/53px var(--font-title); }
+.group + .group { margin-top: 42px; }
+.group :is(legend, h2) { margin-bottom: 15px; padding: 0; font: 400 48px/53px var(--font-title); }
 html:not(.js) #settings { display: none; }
+.settings-list { border-bottom: 2px solid var(--line); }
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-content: start; min-height: 84px; padding: 14px 0 12px; border-top: 2px solid var(--line); cursor: pointer; }
+.setting-name { font-weight: 600; font-size: 20px; line-height: 25px; }
+.setting-about { grid-row: 2; margin-top: 3px; font-size: 17px; line-height: 21px; color: var(--text-muted); }
+.setting .switch { grid-area: 1 / 2 / span 2; align-self: center; }
 
 /* Chaves de ligar e desligar */
 .switches { margin-top: 24px; border-bottom: 2px solid var(--line); }
@@ -37,7 +43,7 @@ html:not(.js) #settings { display: none; }
 .switch:checked { border-color: var(--switch-on); background: linear-gradient(#FFFFFF 0 0) 32px 50% / 22px 20px no-repeat, linear-gradient(#86A8FF 0 0) 28px 50% / 8px 20px no-repeat, var(--water); }
 
 @media (max-width: 720px) {
-  .form-title, .group legend { font-size: 40px; line-height: 44px; }
+  .form-title, .group :is(legend, h2) { font-size: 40px; line-height: 44px; }
   .link-form { flex-wrap: wrap; gap: 10px; }
   .link-form .field { flex-basis: 100%; }
 }

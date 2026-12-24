@@ -73,6 +73,9 @@ export function setUpNavigation(show: () => void): void {
     return link && link.origin === location.origin && !link.target && !link.hash && !link.pathname.startsWith("/static/") ? link : null;
   };
   document.addEventListener("click", (event) => {
+    // Os links para as fontes abrem onde o leitor escolheu.
+    const outside = (event.target as Element).closest?.<HTMLAnchorElement>("a[href]");
+    if (outside && outside.origin !== location.origin) outside.target = prefs.get("newtab") === "on" ? "_blank" : "_self";
     const link = inside(event);
     if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
