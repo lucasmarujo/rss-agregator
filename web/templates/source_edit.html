@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Editar fonte{% endblock %}
+{% block content %}
+<h1 tabindex="-1" id="source-title">{% if let Some(source) = source %}{{ source.name }}{% else %}Editar fonte{% endif %}</h1>
+<p class="intro" id="source-state" role="status">{% if let Some(source) = source %}{{ source.kind.label() }}: {{ source.link }}{% else %}Esta fonte não está salva neste navegador.{% endif %}</p>
+<noscript><p class="message">Ligue o JavaScript para editar uma fonte.</p></noscript>
+<form id="edit-source" data-id="{{ id }}"{% if let Some(source) = source %} data-kind="{{ source.kind.label() }}" data-link="{{ source.link }}"{% endif %} autocomplete="off" hidden>
+  <p class="actions first"><button class="button soft small" id="pause" type="button">Pausar fonte</button><button class="button soft small" id="remove" type="button">Remover fonte</button></p>
+  {% include "components/source_fields.html" %}
+  <div class="switches" id="channel-options">
+    <label><span>Mostrar Shorts</span><input class="switch" type="checkbox" role="switch" name="shorts"{% if let Some(source) = source %}{% if source.shorts %} checked{% endif %}{% endif %}></label>
+    <label><span>Mostrar lives</span><input class="switch" type="checkbox" role="switch" name="lives"{% if let Some(source) = source %}{% if source.lives %} checked{% endif %}{% else %} checked{% endif %}></label>
+  </div>
+  <p class="actions save"><button class="button" type="submit">Salvar mudanças</button><a class="button soft" href="/sources">Cancelar</a></p>
+</form>
+{% endblock %}

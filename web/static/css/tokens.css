@@ -18,6 +18,10 @@
   --line: #3E3F49;
   --button: #19D3D8;
   --on-button: #06272E;
+  --button-soft: #3A3B45;
+  --on-button-soft: #FFFFFF;
+  --field: #0E0E11;
+  --switch-off: #6A6C78;
   --font-title: "Jersey 10", monospace;
   --font-body: "Barlow", system-ui, sans-serif;
 }

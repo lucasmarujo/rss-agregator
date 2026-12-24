@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use rss_agregator_web::config::SITE_NAME;
 use rss_agregator_web::data::{FeedRepository, RepositoryError, SampleFeed};
-use rss_agregator_web::domain::Article;
+use rss_agregator_web::domain::{Article, Source, Topic};
 use rss_agregator_web::routes;
 use tokio::net::TcpListener;
 
@@ -56,9 +56,16 @@ async fn home_shows_the_news() {
 
 #[tokio::test]
 async fn unknown_page_answers_404() {
-    let response = get("/nao-existe").await;
-    assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
-    assert!(response.contains("Página não encontrada"), "{response}");
+    for path in [
+        "/nao-existe",
+        "/sources/999/edit",
+        "/sources/abc/edit",
+        "/sources/n/edit",
+    ] {
+        let response = get(path).await;
+        assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
+        assert!(response.contains("Página não encontrada"), "{response}");
+    }
 }
 
 #[tokio::test]
@@ -74,12 +81,26 @@ async fn serves_static_files_only() {
 
 struct FakeFeed(Result<(), &'static str>);
 
-impl FeedRepository for FakeFeed {
-    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+impl FakeFeed {
+    fn answer<T>(&self) -> Result<Vec<T>, RepositoryError> {
         match self.0 {
             Ok(()) => Ok(Vec::new()),
             Err(reason) => Err(RepositoryError(reason.into())),
         }
+    }
+}
+
+impl FeedRepository for FakeFeed {
+    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+        self.answer()
+    }
+
+    fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
+        self.answer()
+    }
+
+    fn topics(&self) -> Result<Vec<Topic>, RepositoryError> {
+        self.answer()
     }
 }
 
@@ -90,11 +111,75 @@ async fn home_without_news_says_so() {
 }
 
 #[tokio::test]
+async fn sources_lists_every_source() {
+    let response = get("/sources").await;
+    for source in SampleFeed::new().sources().unwrap() {
+        let title = format!("<h2>{}</h2>", source.name);
+        assert!(response.contains(&title), "faltou {title} em {response}");
+    }
+    for text in [
+        "<span class=\"kind\">Canal do YouTube</span>, <span class=\"notify\">Avisa de tudo</span>",
+        "<span class=\"kind\">RSS</span>, <span class=\"notify\">Avisa só o importante</span>",
+        "href=\"/sources/3/edit\"",
+        "class=\"pause\"",
+        "class=\"remove\"",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+}
+
+#[tokio::test]
+async fn sources_says_when_the_list_is_empty() {
+    let message = "class=\"message no-sources\">Nenhuma fonte por enquanto.";
+    let empty = get_from(Arc::new(FakeFeed(Ok(()))), "/sources").await;
+    assert!(empty.contains(message), "{empty}");
+    assert!(!get("/sources").await.contains(message));
+}
+
+#[tokio::test]
+async fn new_source_page_has_the_form_choices() {
+    let response = get("/sources/new").await;
+    for text in [
+        "Cole o link ou o @. Testamos antes de salvar.",
+        "data-link=\"youtube.com/@lucas.marujo\"",
+        "<span>Agentes</span>",
+        "value=\"important\" checked><span>Só o importante</span>",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+}
+
+#[tokio::test]
+async fn edit_source_page_fills_the_form() {
+    let response = get("/sources/3/edit").await;
+    for text in [
+        "value=\"Lucas Marujo\"",
+        "value=\"2\" checked><span>Agentes</span>",
+        "value=\"1\"><span>Modelos</span>",
+        "value=\"all\" checked>",
+        "name=\"shorts\">",
+        "name=\"lives\" checked>",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+}
+
+#[tokio::test]
+async fn edit_page_waits_for_the_browser_when_the_source_is_there() {
+    let response = get("/sources/n1/edit").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    assert!(response.contains("Esta fonte não está salva neste navegador."));
+    assert!(response.contains("data-id=\"n1\""), "{response}");
+}
+
+#[tokio::test]
 async fn data_error_hides_the_details() {
-    let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), "/").await;
-    assert!(response.starts_with("HTTP/1.1 500"), "{response}");
-    assert!(response.contains("Algo deu errado"), "{response}");
-    assert!(!response.contains("segredo interno"));
+    for path in ["/", "/sources", "/sources/new", "/sources/1/edit"] {
+        let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), path).await;
+        assert!(response.starts_with("HTTP/1.1 500"), "{response}");
+        assert!(response.contains("Algo deu errado"), "{response}");
+        assert!(!response.contains("segredo interno"));
+    }
 }
 
 #[tokio::test]
@@ -102,6 +187,8 @@ async fn menu_marks_only_the_current_page() {
     for (path, name) in [
         ("/", "Hoje"),
         ("/sources", "Suas fontes"),
+        ("/sources/new", "Suas fontes"),
+        ("/sources/3/edit", "Suas fontes"),
         ("/settings", "Configurações"),
     ] {
         let response = get(path).await;

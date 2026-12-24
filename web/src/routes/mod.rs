@@ -23,6 +23,8 @@ pub fn router(feed: Feed, static_dir: &Path) -> Router {
     Router::new()
         .route("/", get(home::show))
         .route("/sources", get(sources::show))
+        .route("/sources/new", get(sources::add))
+        .route("/sources/{id}/edit", get(sources::edit))
         .route("/settings", get(settings::show))
         .nest_service("/static", ServeDir::new(static_dir))
         .fallback(|| async { AppError::NotFound })

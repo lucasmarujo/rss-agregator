@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Adicionar fonte{% endblock %}
+{% block content %}
+<h1 tabindex="-1">Adicionar fonte</h1>
+<p class="intro">Cole o link ou o @. Testamos antes de salvar.</p>
+<noscript><p class="message">Ligue o JavaScript para adicionar uma fonte.</p></noscript>
+<form class="link-form" id="test-source">
+  <input class="field" id="source-link" name="link" maxlength="300" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="youtube.com/@lucas.marujo" aria-label="Link ou @ da fonte" aria-describedby="link-help">
+  <button class="button" type="submit">Testar</button>
+</form>
+<p class="help" id="link-help">Aceita canal do YouTube, repositório do GitHub, blog, site ou feed RSS.</p>
+<p class="notice" id="test-result" role="status" hidden></p>
+<form id="source-form" autocomplete="off" hidden>
+  <h2 class="form-title" id="source-kind"></h2>
+  {% include "components/source_fields.html" %}
+  <p class="actions save"><button class="button" type="submit">Salvar fonte</button><a class="button soft" href="/sources">Cancelar</a></p>
+</form>
+{% for source in sources %}
+<template class="known" data-id="{{ source.id }}" data-name="{{ source.name }}" data-link="{{ source.link }}"></template>
+{% endfor %}
+{% endblock %}

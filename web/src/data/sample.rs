@@ -1,12 +1,14 @@
-//! Notícias de exemplo, até o site ser ligado à coleta.
+//! Notícias, fontes e temas de exemplo, até o site ser ligado à coleta.
 //!
 //! Os links levam à página inicial de cada fonte, não à matéria.
 
 use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Source, Topic};
+use crate::domain::{Article, Notify, Source, SourceKind, Topic};
 
 pub struct SampleFeed {
     articles: Vec<Article>,
+    sources: Vec<Source>,
+    topics: Vec<Topic>,
 }
 
 impl SampleFeed {
@@ -18,10 +20,15 @@ impl SampleFeed {
         let business = topic(5, "Negócios");
         let hardware = topic(6, "Hardware");
 
-        let tecnoblog = source(1, "Tecnoblog");
-        let hacker_news = source(2, "The Hacker News");
-        let windows_latest = source(4, "Windows Latest");
-        let hugging_face = source(5, "Hugging Face");
+        let tecnoblog = source(1, "Tecnoblog", "tecnoblog.net", &[2, 5]);
+        let hacker_news = source(2, "The Hacker News", "thehackernews.com", &[1]);
+        let lucas = Source {
+            notify: Notify::All,
+            ..channel(3, "Lucas Marujo", "youtube.com/@lucas.marujo", &[2])
+        };
+        let windows_latest = source(4, "Windows Latest", "windowslatest.com", &[3]);
+        let hugging_face = source(5, "Hugging Face", "huggingface.co/blog", &[4]);
+        let guilherme = channel(6, "Guilherme Pc", "youtube.com/@pctheone", &[3]);
 
         let articles = vec![
             news(
@@ -98,7 +105,22 @@ impl SampleFeed {
             ),
         ];
 
-        Self { articles }
+        let sources = vec![
+            lucas,
+            guilherme,
+            tecnoblog,
+            hacker_news,
+            windows_latest,
+            hugging_face,
+        ];
+
+        let topics = vec![agents, models, hardware, tools, research, business];
+
+        Self {
+            articles,
+            sources,
+            topics,
+        }
     }
 }
 
@@ -112,6 +134,14 @@ impl FeedRepository for SampleFeed {
     fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
         Ok(self.articles.clone())
     }
+
+    fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
+        Ok(self.sources.clone())
+    }
+
+    fn topics(&self) -> Result<Vec<Topic>, RepositoryError> {
+        Ok(self.topics.clone())
+    }
 }
 
 fn topic(id: u64, name: &str) -> Topic {
@@ -121,10 +151,23 @@ fn topic(id: u64, name: &str) -> Topic {
     }
 }
 
-fn source(id: u64, name: &str) -> Source {
+fn source(id: u64, name: &str, link: &str, topic_ids: &[u64]) -> Source {
     Source {
         id,
         name: name.into(),
+        kind: SourceKind::Feed,
+        link: link.into(),
+        notify: Notify::Important,
+        topic_ids: topic_ids.to_vec(),
+        shorts: false,
+        lives: true,
+    }
+}
+
+fn channel(id: u64, name: &str, link: &str, topic_ids: &[u64]) -> Source {
+    Source {
+        kind: SourceKind::Youtube,
+        ..source(id, name, link, topic_ids)
     }
 }
 
@@ -160,5 +203,16 @@ mod tests {
         let ids: HashSet<_> = articles.iter().map(|item| item.id).collect();
         assert_eq!(articles.len(), 8);
         assert_eq!(ids.len(), articles.len());
+    }
+
+    #[test]
+    fn every_article_comes_from_a_listed_source() {
+        let feed = SampleFeed::new();
+        let sources = feed.sources().unwrap();
+        let ids: HashSet<_> = sources.iter().map(|item| item.id).collect();
+        assert_eq!(ids.len(), sources.len());
+        for article in feed.articles().unwrap() {
+            assert!(sources.contains(&article.source), "{}", article.title);
+        }
     }
 }
