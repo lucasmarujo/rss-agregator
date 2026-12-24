@@ -43,6 +43,7 @@ impl SampleFeed {
             "https://tecnoblog.net/",
             "há 1 h",
         );
+        lead.detail = Some("O texto apagado foi recuperado pelo Search Engine Roundtable.".into());
         lead.author = Some("Yuri Hildebrand".into());
         lead.published_full = Some("22 de dezembro de 2026, 18:48".into());
         lead.blocks = vec![
@@ -202,6 +203,7 @@ fn news(
         id,
         title: title.into(),
         summary: summary.into(),
+        detail: None,
         topic: topic.clone(),
         source: source.clone(),
         url: url.into(),

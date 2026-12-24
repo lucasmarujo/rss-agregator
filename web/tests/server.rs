@@ -53,6 +53,8 @@ async fn home_shows_the_news() {
         SITE_NAME,
         "Google finalmente admite",
         "Tecnoblog, há 1 h",
+        "8 notícias das suas fontes",
+        "Claude Opus 5.6 e Sonnet 5.6 chegam junto",
         "href=\"/articles/1\"",
         "href=\"/articles/3\"",
     ] {

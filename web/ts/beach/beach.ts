@@ -18,10 +18,13 @@ const PALETTES: Record<Mode, Palette & { shadow: string }> = {
 /** Quanto dura a mistura das cores quando o modo muda com a praia à vista. */
 const FADE = 600;
 
-export interface Layout { cell: number; columns: number; rows: number; offsetX: number; fadeTop: boolean }
+export interface Layout { cell: number; columns: number; rows: number; offsetX: number; offsetY: number; fadeTop: boolean }
 
-/** O quadradinho quase não cresce com a tela: quem tem mais espaço vê mais praia. */
-export function layoutFor(width: number, height: number, textRight: number): Layout {
+/**
+ * O quadradinho quase não cresce com a tela: quem tem mais espaço vê mais praia.
+ * `floor` é a altura até onde a cena fica livre. No Jornal, a folha cobre o resto, e o polvo fica acima dela.
+ */
+export function layoutFor(width: number, height: number, textRight: number, floor = height): Layout {
   const wide = width > 1100;
   const cell = width > 2600 ? 8 : width >= 1200 ? 6 : 4;
   const columns = Math.ceil(width / cell);
@@ -29,10 +32,12 @@ export function layoutFor(width: number, height: number, textRight: number): Lay
   const offsetX = wide
     ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - OCTOPUS_X)
     : Math.max(4 - OCTOPUS_X, Math.round(columns * 0.62) - 121);
-  return { cell, columns, rows, offsetX, fadeTop: !wide };
+  // O meio do polvo fica um pouco abaixo do meio do espaço livre, por causa do menu.
+  const offsetY = floor < height ? Math.round((floor * 0.65) / cell - SPRITE_HEIGHT / 4) - OCTOPUS_Y : 0;
+  return { cell, columns, rows, offsetX, offsetY, fadeTop: !wide };
 }
 
-/** Liga a praia e devolve a função que a ajusta quando a página muda. */
+/** Liga a praia e devolve a função que a ajusta quando a página ou o estilo mudam. */
 export async function startBeach(scene: HTMLElement): Promise<() => void> {
   const root = document.documentElement;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -67,13 +72,17 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   let time = STILL_TIME;
   let shifts = "";
   const pointer = { x: -99, y: -99, force: 0 };
-  const sizeNow = () => `${scene.clientWidth} ${scene.clientHeight}`;
+  const floor = scene.querySelector<HTMLElement>(".scene-floor");
+  const sizeNow = () => `${scene.clientWidth} ${scene.clientHeight} ${floor?.offsetTop}`;
 
   function build(): void {
     size = sizeNow();
-    const text = document.querySelector(".lead")?.getBoundingClientRect();
-    layout = layoutFor(scene.clientWidth, scene.clientHeight, text?.right ?? 0);
-    const { cell, columns, rows, offsetX } = layout;
+    const height = scene.clientHeight;
+    const free = Math.min(height, floor?.offsetTop ?? height);
+    // No Jornal, a manchete fica na folha, então não disputa espaço com o polvo.
+    const text = free < height ? null : document.querySelector(".lead")?.getBoundingClientRect();
+    layout = layoutFor(scene.clientWidth, height, text?.right ?? 0, free);
+    const { cell, columns, rows, offsetX, offsetY } = layout;
     old = null;
     canvas.width = columns;
     canvas.height = rows;
@@ -82,14 +91,14 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     octopus.style.width = `${(SPRITE_WIDTH * cell) / 2}px`;
     octopus.style.height = `${((SPRITE_HEIGHT + 2) * cell) / 2}px`;
     octopus.style.left = `${(offsetX + OCTOPUS_X) * cell}px`;
-    octopus.style.top = `${OCTOPUS_Y * cell}px`;
+    octopus.style.top = `${(offsetY + OCTOPUS_Y) * cell}px`;
     paint();
   }
 
   function paint(): void {
-    const { columns, rows, offsetX } = layout;
+    const { columns, rows, offsetX, offsetY } = layout;
     const palette = PALETTES[mode];
-    sea = new Sea(buildWorld(art, columns, rows, offsetX, palette.lift), palette, columns, rows);
+    sea = new Sea(buildWorld(art, columns, rows, offsetX, offsetY, palette.lift), palette, columns, rows);
     // Alguns quadros antes do primeiro, para a areia já começar molhada onde a espuma passou.
     for (let k = 12; k > 0; k--) sea.draw({ ...moment(), time: time - k * 0.2 });
     draw();
@@ -150,7 +159,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     if (running) { before = performance.now(); request = requestAnimationFrame(step); }
   };
 
-  /** Fora de Hoje a cena não aparece, então não há o que montar. */
+  /** Nas páginas internas da Orla a cena não aparece, então não há o que montar. */
   const refresh = () => { if (scene.clientHeight > 0 && size !== sizeNow()) build(); };
   /** Troca as cores da praia. Com ela escondida, a montagem fica para quando Hoje abrir. */
   const changeMode = async () => {

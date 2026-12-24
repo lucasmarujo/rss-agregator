@@ -13,6 +13,8 @@ pub struct Article {
     pub id: u64,
     pub title: String,
     pub summary: String,
+    /// Uma frase a mais, que aparece na manchete do Jornal.
+    pub detail: Option<String>,
     pub topic: Topic,
     pub source: Source,
     /// Endereço para ler na fonte.

@@ -54,7 +54,7 @@ export function frontAt(art: Art, y: number): number {
   return art.front[y] + shift;
 }
 
-export function buildWorld(art: Art, width: number, height: number, offsetX: number, lift: readonly number[]): World {
+export function buildWorld(art: Art, width: number, height: number, offsetX: number, offsetY: number, lift: readonly number[]): World {
   const w = width + MARGIN * 2;
   const h = height + MARGIN * 2;
   const world: World = {
@@ -63,7 +63,7 @@ export function buildWorld(art: Art, width: number, height: number, offsetX: num
     kind: new Uint8Array(w * h), depth: new Float32Array(w * h), along: new Float32Array(w * h),
   };
   for (let row = 0; row < h; row++) {
-    const y = row - MARGIN;
+    const y = row - MARGIN - offsetY;
     const front = frontAt(art, y);
     for (let column = 0; column < w; column++) {
       const x = column - MARGIN - offsetX;

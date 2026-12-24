@@ -2,7 +2,7 @@ import { startBeach } from "./beach/beach.ts";
 import { startShore } from "./beach/shore.ts";
 import { $, calm } from "./dom.ts";
 
-/** Liga a praia do topo e a água lateral. Devolve a função que ajusta as duas quando a página muda. */
+/** Liga a praia do topo e a água lateral. Devolve a função que ajusta as duas quando a página ou o estilo mudam. */
 export function setUpScenery(): () => void {
   const scene = $(".scene")!;
   const shore = $(".shore")!;
@@ -17,7 +17,9 @@ export function setUpScenery(): () => void {
   startShore(shore).then((refresh) => { refreshShore = refresh; }, (error: unknown) => {
     console.warn("A água lateral ficou parada:", error);
   });
-  return () => { refreshBeach(); refreshShore(); };
+  const refresh = () => { refreshBeach(); refreshShore(); };
+  new MutationObserver(refresh).observe(document.documentElement, { attributeFilter: ["data-style"] });
+  return refresh;
 }
 
 /** A onda e o polvo descem um pouco com a rolagem, então parecem mais lentos que o texto. */

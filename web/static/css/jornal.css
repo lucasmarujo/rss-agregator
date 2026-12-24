@@ -1,0 +1,76 @@
+/* Jornal: a onda no topo e uma folha de jornal por cima. As medidas são as das telas da V7. */
+[data-style="jornal"] {
+  body {
+    --scene-height: calc(480 * var(--u)); --scene-shift: calc(-180 * var(--u)); --scene-floor: calc(340 * var(--u));
+    display: grid; grid-template: 128px auto 1fr / minmax(0, 1fr); min-height: 100vh; background: var(--sea-lines) center top / 1440px 2800px;
+  }
+  .scene { grid-area: 1 / 1 / 3 / 2; }
+  /* O polvo só aparece em Hoje. */
+  :is(.page, .reading) :is(.octopus, .beach-octopus) { display: none; }
+
+  /* Topo */
+  .top { --s: 6px; position: relative; z-index: 2; grid-area: 1 / 1; place-self: center start; flex-wrap: nowrap; gap: 15px; margin: 0 0 0 max(24px, 50cqw - 648px); padding: 10px 2px 14px 28px; background: var(--brand-back); color: var(--on-menu); clip-path: var(--corner); }
+  .logo { gap: 15px; font-size: 57.5px; }
+  .menu { --s: 4px; flex-wrap: nowrap; gap: 36px; margin-top: 2px; padding: 13px 20px 19px; background: var(--menu-back); clip-path: var(--corner); }
+
+  /* Folha: a sombra fica 14px para o lado e para baixo, sem desfoque. */
+  .sheet { position: relative; z-index: 1; grid-area: 2 / 1; width: min(1240px, 100% - 48px); max-width: none; margin: calc(340 * var(--u) - 128px) auto 116px; padding: 40px 48px 56px; }
+  :is(.page, .reading) .sheet { min-height: 620px; margin-top: calc(200 * var(--u) - 128px); padding: 48px 48px 70px; }
+  .reading .sheet { margin-top: calc(240 * var(--u) - 128px); padding-top: 40px; }
+  .sheet::before, .sheet::after { --s: 8px; content: ""; position: absolute; z-index: -1; inset: 0; background: var(--paper); clip-path: var(--corner); }
+  .sheet::before { inset: 14px -14px -14px 14px; background: var(--paper-shadow); }
+  .page h1 { font-size: 100px; line-height: 96px; }
+  .page h1:has(+ .intro) { margin-bottom: 8px; }
+
+  /* Hoje: a manchete */
+  .dateline { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 4px solid var(--text); font-weight: 600; font-size: 18px; }
+  .lead { display: grid; grid-template-columns: 744fr 364fr; gap: 24px 36px; margin-top: 18px; }
+  .lead h1 { grid-column: 1 / -1; margin: 0; font-size: 92px; line-height: .9; }
+  .lead .photo { align-self: start; aspect-ratio: 744 / 418; }
+  .lead-text { margin-top: -5px; }
+  .lead .topic { font-size: 18px; line-height: 23px; }
+  .lead .summary { margin-top: 7px; font-size: 22px; line-height: 33px; }
+  .lead .detail { margin-top: 18px; font-size: 20px; line-height: 30px; color: var(--text-muted); }
+  .lead .meta { margin-top: 14px; font-size: 17.5px; color: var(--text); }
+  .lead .button { margin-top: 22px; padding: 13px 18px; font-size: 18px; }
+
+  /* Três colunas, com um traço fino entre elas e um grosso entre as fileiras. */
+  .feed { margin-top: 36px; padding-top: 24px; border-top: 4px solid var(--text); }
+  .section-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 32px; }
+  .news { flex-flow: column-reverse; justify-content: flex-end; align-items: stretch; gap: 18px; padding: 0; border: 0; }
+  .news::before { content: ""; position: absolute; inset: 0 auto 0 -17px; width: 2px; background: var(--line); }
+  .news:nth-child(3n + 1)::before { display: none; }
+  .news:nth-child(3n + 1):not(:first-child)::after { content: ""; position: absolute; top: -28px; left: 0; width: calc(300% + 64px); height: 4px; background: var(--text); }
+  .news-text { flex: none; }
+  .news .photo { width: auto; height: auto; aspect-ratio: 360 / 202; }
+  .news :is(h2, h3) { margin: 1px 0 8px; font-size: 33.8px; }
+  .news .summary { margin-top: 0; }
+  .news .meta { margin-top: 11px; }
+
+  @media (max-width: 1100px) {
+    body { --scene-height: calc(608 * var(--u)); --scene-shift: 0px; --scene-floor: calc(528 * var(--u)); grid-template-rows: auto auto 1fr; }
+    .scene { grid-area: 2 / 1; }
+    .top { place-self: stretch; flex-wrap: wrap; gap: 0 36px; margin: 0; padding: 10px 24px 16px; background: var(--bar-back); clip-path: none; }
+    .menu { flex-wrap: wrap; gap: 8px 36px; margin: 0; padding: 14px 0; background: none; clip-path: none; }
+    .home .sheet { margin-top: calc(528 * var(--u)); }
+    :is(.page, .reading) .sheet { margin-top: 140px; }
+    .lead { grid-template-columns: minmax(0, 1fr); }
+    .lead h1 { font-size: 72px; }
+  }
+  @media (max-width: 800px) {
+    .rows { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .news::before, .news:nth-child(3n + 1):not(:first-child)::after { display: none; }
+    .news + .news { padding-top: 24px; border-top: 2px solid var(--line); }
+  }
+  @media (max-width: 640px) {
+    .top { padding: 8px 16px 6px; }
+    .logo { font-size: 44px; }
+    .menu { gap: 8px 24px; padding: 8px 0 14px; }
+    .sheet, :is(.page, .reading) .sheet { width: calc(100% - 26px); margin-left: 10px; margin-bottom: 60px; padding: 24px 18px 36px; }
+    .sheet::before, .sheet::after { --s: 5px; }
+    .sheet::before { inset: 8px -8px -8px 8px; }
+    .dateline { flex-direction: column; gap: 2px; font-size: 16.5px; }
+    .lead h1, .page h1 { font-size: clamp(42px, 13vw, 60px); line-height: .92; }
+  }
+}
