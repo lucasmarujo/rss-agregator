@@ -63,6 +63,16 @@ async fn home_shows_the_news() {
 }
 
 #[tokio::test]
+async fn search_covers_the_lead_without_repeating_it() {
+    let response = get("/").await;
+    assert!(response.contains("id=\"search\""), "{response}");
+    let copy = "<li class=\"news with-photo lead-copy\" hidden>";
+    let (_, item) = response.split_once(copy).unwrap();
+    let (item, _) = item.split_once("</li>").unwrap();
+    assert!(item.contains("Google finalmente admite"), "{item}");
+}
+
+#[tokio::test]
 async fn header_uses_the_hat_icon() {
     let response = get("/").await;
     for icon in ["/static/img/hat-16.png", "/static/img/hat-32.png"] {

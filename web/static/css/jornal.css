@@ -40,8 +40,9 @@
   .feed .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 32px; }
   .feed .news { flex-flow: column-reverse; justify-content: flex-end; align-items: stretch; gap: 18px; padding: 0; border: 0; }
   .feed .news::before { content: ""; position: absolute; inset: 0 auto 0 -17px; width: 2px; background: var(--line); }
-  .feed .news:nth-child(3n + 1)::before { display: none; }
-  .feed .news:nth-child(3n + 1):not(:first-child)::after { content: ""; position: absolute; top: -28px; left: 0; width: calc(300% + 64px); height: 4px; background: var(--text); }
+  /* A conta das colunas ignora o que a busca escondeu. */
+  .feed .news:nth-child(3n + 1 of :not([hidden]))::before { display: none; }
+  .feed .news:nth-child(3n + 4 of :not([hidden]))::after { content: ""; position: absolute; top: -28px; left: 0; width: calc(300% + 64px); height: 4px; background: var(--text); }
   .feed .news-text { flex: none; }
   .feed .news .photo { width: auto; height: auto; aspect-ratio: 360 / 202; }
   .feed .news :is(h2, h3) { margin: 1px 0 8px; font-size: 33.8px; }
@@ -114,9 +115,9 @@
   }
   @media (max-width: 800px) {
     .feed .rows { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-    .feed .news::before, .feed .news:nth-child(3n + 1):not(:first-child)::after { display: none; }
+    .feed .news::before, .feed .news:nth-child(3n + 4 of :not([hidden]))::after { display: none; }
     .after-list { grid-template-columns: minmax(0, 1fr); }
-    .feed .news + .news { padding-top: 24px; border-top: 2px solid var(--line); }
+    .feed .news:not([hidden]) ~ .news { padding-top: 24px; border-top: 2px solid var(--line); }
   }
   @media (max-width: 640px) {
     .top { padding: 8px 16px 6px; }

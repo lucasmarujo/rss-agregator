@@ -27,6 +27,11 @@
       {% include "components/logo.html" %}
       {% include "components/menu.html" %}
     </div>
+    <form class="top-search" role="search">
+      <input id="search" type="search" maxlength="100" placeholder="Buscar notícias" aria-label="Buscar notícias" autocomplete="off">
+      <button id="search-clear" type="button" aria-label="Limpar busca" hidden>×</button>
+      <svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><path d="M14 14l6 6M9 2a7 7 0 1 0 0 14A7 7 0 0 0 9 2z" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+    </form>
   </header>
   <main class="sheet" id="content">
     {% block content %}{% endblock %}

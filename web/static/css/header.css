@@ -1,4 +1,4 @@
-/* A barra do alto: nome e abas. As medidas são as de uma tela de 1440px. */
+/* A barra do alto: nome, abas e busca. As medidas são as de uma tela de 1440px. */
 [data-style="orla"] .home .top { --t: min(100cqw / 1440, 1.15px); position: relative; z-index: 2; align-self: start; flex-wrap: nowrap; gap: 0 26px; width: 100%; max-width: none; margin: 0; padding: 28px calc(72 * var(--t)) 0; color: var(--on-sand); }
 /* Nome e abas na mesma linha, dentro de um contorno só. Nas outras páginas da Orla, esta caixa não existe para o desenho. */
 .bar { display: contents; }
@@ -9,7 +9,18 @@
 [data-style="orla"] .home .logo-mark { width: 48px; height: 48px; }
 [data-style="orla"] .home .menu { flex-wrap: nowrap; }
 
-/* Telas menores: nome na primeira linha, abas na segunda. */
+.top-search { display: none; align-items: center; flex: 0 1 260px; min-width: 0; height: 46px; margin: 0 0 0 auto; border: 2px solid; background: light-dark(rgb(255 249 236 / .9), rgb(23 23 27 / .8)); color: var(--on-sand); }
+.js[data-style="orla"] .home .top-search { display: flex; }
+.top-search:focus-within { outline: 3px solid var(--pink); outline-offset: 2px; }
+.top-search input { flex: 1; min-width: 0; height: 100%; padding: 0 0 0 16px; border: 0; outline: 0; appearance: none; background: none; color: inherit; font: var(--body-weight) 18px var(--font-body); }
+.top-search input::-webkit-search-cancel-button { display: none; }
+.top-search input::placeholder { color: inherit; opacity: 1; }
+.top-search button { width: 42px; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: 600 26px/1 var(--font-body); cursor: pointer; }
+.top-search button:focus-visible { outline-offset: -5px; }
+.top-search svg { flex: none; margin: 0 17px 0 11px; }
+.top-search button:not([hidden]) + svg { display: none; }
+
+/* Telas menores: nome e busca na primeira linha, abas na segunda. */
 @media (max-width: 1100px) {
   [data-style="orla"] .home .top { flex-wrap: wrap; gap: 8px 24px; padding: 16px 24px; }
   [data-style="orla"] .home .bar { display: contents; }
@@ -18,4 +29,5 @@
 }
 @media (max-width: 640px) {
   [data-style="orla"] .home .menu { gap: 8px 24px; }
+  .top-search { order: 2; flex: 1 0 100%; }
 }
