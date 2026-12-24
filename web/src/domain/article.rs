@@ -1,4 +1,4 @@
-use super::{Source, Topic};
+use super::{Source, SourceKind, Topic};
 
 /// Parte do resumo mostrado na página da notícia. Nunca é o texto completo da matéria.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +37,11 @@ pub struct Article {
 }
 
 impl Article {
+    /// Tudo que vem de um canal do YouTube é vídeo.
+    pub fn is_video(&self) -> bool {
+        self.source.kind == SourceKind::Youtube
+    }
+
     /// Quem escreveu e onde: "Yuri Hildebrand, Tecnoblog".
     pub fn byline(&self) -> String {
         match &self.author {

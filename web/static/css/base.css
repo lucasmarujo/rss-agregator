@@ -9,7 +9,7 @@ p { margin: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 
 /* Canto em degraus de quadradinhos. --s é o tamanho de cada um. */
-.mark, .button, .option span, .style-face, .style-card::before, .top, .menu, .back, .sheet::before, .sheet::after {
+.mark, .button, .option span, .style-face, .style-card::before, .card, .play, .top, .menu, .back, .sheet::before, .sheet::after {
   --s: 3px;
   --corner: polygon(
     0 calc(2 * var(--s)), var(--s) calc(2 * var(--s)), var(--s) var(--s), calc(2 * var(--s)) var(--s), calc(2 * var(--s)) 0,
@@ -47,6 +47,10 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 [data-style="orla"] .only-jornal, [data-style="jornal"] .only-orla { display: none; }
 .photo { background: var(--photo); }
 [data-images="off"] .photo { display: none; }
+.card { position: relative; }
+.card .photo { position: relative; aspect-ratio: 16 / 9; }
+.play { --s: 2px; position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 38px; height: 30px; padding-left: 2px; background: var(--button-on-water); clip-path: var(--corner); }
+.play svg { width: 12px; height: 14px; }
 /* A foto sobe para cima do título quando não cabe ao lado. */
 .with-photo { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: 14px 28px; }
 .news-text { flex: 1 1 320px; min-width: 0; }

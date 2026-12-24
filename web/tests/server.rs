@@ -63,6 +63,34 @@ async fn home_shows_the_news() {
 }
 
 #[tokio::test]
+async fn home_shows_videos_between_the_news() {
+    let response = get("/").await;
+    let link = "href=\"https://www.youtube.com/watch?v=sIHSBcusXvQ\" target=\"_blank\"";
+    let places = [
+        "OpenAI encerra testes",
+        "Vídeos dos seus canais",
+        link,
+        "Lucas Marujo no YouTube, há 3 dias",
+        "Mais notícias",
+        "Gemini repete",
+    ]
+    .map(|text| {
+        response
+            .find(text)
+            .unwrap_or_else(|| panic!("faltou {text:?} em {response}"))
+    });
+    assert!(places.is_sorted(), "fora de ordem: {places:?}");
+}
+
+#[tokio::test]
+async fn video_page_opens_on_youtube() {
+    let response = get("/articles/2").await;
+    assert!(response.contains("Assistir no YouTube"), "{response}");
+    let article = get("/articles/1").await;
+    assert!(!article.contains("youtube.com/watch"), "{article}");
+}
+
+#[tokio::test]
 async fn unknown_page_answers_404() {
     for path in [
         "/nao-existe",

@@ -6,6 +6,9 @@ use axum::extract::State;
 use super::{Feed, Page, render};
 use crate::domain::Article;
 
+/// Notícias antes dos vídeos: uma fileira do Jornal.
+const NEWS_BEFORE_VIDEOS: usize = 3;
+
 #[derive(Template)]
 #[template(path = "home.html")]
 struct HomePage {
@@ -13,17 +16,22 @@ struct HomePage {
     /// A manchete, que aparece sobre a praia ou no alto da folha.
     lead: Option<Article>,
     news: Vec<Article>,
+    videos: Vec<Article>,
+    more: Vec<Article>,
     news_count: usize,
 }
 
 pub async fn show(State(feed): State<Feed>) -> Page {
-    let articles = feed.articles()?;
-    let news_count = articles.len();
-    let mut news = articles.into_iter();
+    let (videos, news): (Vec<_>, Vec<_>) =
+        feed.articles()?.into_iter().partition(Article::is_video);
+    let news_count = news.len();
+    let mut news = news.into_iter();
     render(HomePage {
         current: "home",
         lead: news.next(),
-        news: news.collect(),
+        news: news.by_ref().take(NEWS_BEFORE_VIDEOS).collect(),
+        videos,
+        more: news.collect(),
         news_count,
     })
 }

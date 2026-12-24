@@ -21,7 +21,7 @@ pub async fn show(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
     let id = id.parse().map_err(|_| AppError::NotFound)?;
     let article = feed.article(id)?.ok_or(AppError::NotFound)?;
     let mut next = feed.articles()?;
-    next.retain(|item| item.id != id);
+    next.retain(|item| item.id != id && !item.is_video());
     next.truncate(NEXT_ARTICLES);
     render(ArticlePage {
         current: "",

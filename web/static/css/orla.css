@@ -6,7 +6,7 @@
   .home .top { position: relative; z-index: 2; grid-area: 1 / 1; width: 100%; max-width: none; padding: 31px calc(72 * var(--t)) 0; }
   .home .menu { padding: 14px 26px; background: var(--back); }
   .home .sheet { display: contents; }
-  .dateline, .lead .photo, .lead .detail { display: none; }
+  .dateline, .lead .photo, .lead .detail, .kicker, .watch { display: none; }
   .lead { position: relative; z-index: 1; grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; align-items: flex-start; width: calc(602 * var(--t)); padding: calc(190 * var(--t)) 0 0 calc(72 * var(--t)); }
   .lead-text { display: contents; }
   .lead .topic { order: -1; font-size: max(16px, 19 * var(--t)); line-height: 1.25; }
@@ -16,6 +16,16 @@
   .lead .button { margin-top: calc(19.5 * var(--t)); }
   .feed { position: relative; z-index: 1; grid-area: 3 / 1; width: min(1296px, 100% - 2 * max(24px, 72 * var(--t))); margin: 0 auto; padding: 44px 0 96px; }
   .section-title { margin-bottom: 38px; font-size: 60px; }
+
+  .block { margin-top: 72px; }
+  .block .section-title { margin-bottom: 28px; font-size: 48px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 28px; }
+  .card { --s: 6px; display: flex; flex-direction: column; background: var(--card); clip-path: var(--corner); }
+  .card-text { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px 24px; }
+  .card h3 { font-size: 36.4px; }
+  .card .meta { margin-top: auto; }
+  /* O canto em degraus cortaria o contorno, então ele fica por dentro. */
+  .card .cover:focus-visible::after { outline-offset: -5px; }
 
   /* Outras páginas: a água vem na lateral, com o menu dentro. */
   .page, .reading { position: relative; min-height: 100vh; }
