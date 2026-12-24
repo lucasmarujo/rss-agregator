@@ -33,6 +33,8 @@
   --switch-size: 20px;
   --switch-gap: 2px;
   --preview-wave: url("/static/img/preview-orla.svg");
+  /* O chapéu na onda: o mesmo nos dois estilos e nos dois modos. */
+  --logo-image: url("/static/img/hat-32.png");
   --font-title: "Jersey 10", monospace;
   --font-body: "Barlow", system-ui, sans-serif;
 }
@@ -44,21 +46,18 @@
 :root {
   --sea-image: url("/static/img/sea-light.jpg");
   --sea-lines: url("/static/img/sea-lines-light.svg");
-  --logo-image: url("/static/img/octopus-light.svg");
   --body-weight: 500;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) {
     --sea-image: url("/static/img/sea-dark.jpg");
     --sea-lines: url("/static/img/sea-lines-dark.svg");
-    --logo-image: url("/static/img/octopus-dark.svg");
     --body-weight: 400;
   }
 }
 :root[data-mode="dark"] {
   --sea-image: url("/static/img/sea-dark.jpg");
   --sea-lines: url("/static/img/sea-lines-dark.svg");
-  --logo-image: url("/static/img/octopus-dark.svg");
   --body-weight: 400;
 }
 
@@ -92,6 +91,5 @@
   --switch-size: 16px;
   --switch-gap: 4px;
   --preview-wave: url("/static/img/preview-orla-wide.svg");
-  --logo-image: url("/static/img/octopus-dark.svg");
   --body-weight: 400;
 }

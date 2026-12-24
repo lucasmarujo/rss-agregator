@@ -63,6 +63,15 @@ async fn home_shows_the_news() {
 }
 
 #[tokio::test]
+async fn header_uses_the_hat_icon() {
+    let response = get("/").await;
+    for icon in ["/static/img/hat-16.png", "/static/img/hat-32.png"] {
+        assert!(response.contains(icon), "faltou {icon} em {response}");
+        assert!(get(icon).await.contains("content-type: image/png"));
+    }
+}
+
+#[tokio::test]
 async fn home_shows_videos_between_the_news() {
     let response = get("/").await;
     let link = "href=\"https://www.youtube.com/watch?v=sIHSBcusXvQ\" target=\"_blank\"";

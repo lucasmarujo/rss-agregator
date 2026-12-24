@@ -35,7 +35,7 @@
   .shore.live::after { display: none; }
   .page .top { position: absolute; z-index: 2; left: 48px; top: 36.5px; display: block; padding: 0; color: var(--on-water); }
   .page .logo { font-size: 52.9px; line-height: 53px; }
-  .page .logo-mark { width: 46px; height: 41.4px; }
+  .page .logo { gap: 10px; margin-left: -4px; }
   :is(.page, .reading) .menu { isolation: isolate; flex-direction: column; gap: 5px; margin-top: 33.5px; }
   :is(.page, .reading) .menu a { width: 230px; margin-left: -18px; padding: 12px 18px; font-size: 20px; line-height: 25px; }
   :is(.page, .reading) .mark { z-index: -1; inset: 0; height: auto; background: var(--back); --s: 6px; clip-path: var(--corner); opacity: 0; transform: none; }
