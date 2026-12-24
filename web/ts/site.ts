@@ -1,4 +1,5 @@
 import { $ } from "./dom.ts";
+import { setUpInstall } from "./install.ts";
 import { setUpNavigation } from "./navigate.ts";
 import { setUpScenery } from "./scenery.ts";
 import { setUpSettings } from "./settings.ts";
@@ -15,6 +16,7 @@ function setUpPage(): void {
   if ($("#test-source")) setUpNewSource();
   if ($("#edit-source")) setUpEditSource();
   if ($("#settings")) setUpSettings();
+  if ($("#install")) setUpInstall();
 }
 
 setUpPage();

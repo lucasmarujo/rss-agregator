@@ -119,6 +119,19 @@ async fn serves_static_files_only() {
     }
 }
 
+#[tokio::test]
+async fn manifest_lets_the_site_be_installed() {
+    assert!(get("/").await.contains("href=\"/site.webmanifest\""));
+    let response = get("/site.webmanifest").await;
+    assert!(response.contains("content-type: application/manifest+json"));
+    let name = format!("\"name\": \"{SITE_NAME}\"");
+    assert!(response.contains(&name), "faltou {name} em {response}");
+    for icon in ["/static/img/icon-192.png", "/static/img/icon-512.png"] {
+        assert!(response.contains(icon), "faltou {icon} em {response}");
+        assert!(get(icon).await.contains("content-type: image/png"));
+    }
+}
+
 struct FakeFeed(Result<(), &'static str>);
 
 impl FakeFeed {
