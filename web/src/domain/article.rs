@@ -8,11 +8,20 @@ pub enum Block {
     Quote(String),
 }
 
+/// Um número de destaque, como "Até 40%", e o que ele quer dizer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Figure {
+    pub value: String,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Article {
     pub id: u64,
     pub title: String,
     pub summary: String,
+    /// Uma frase a mais, que aparece na manchete do Jornal.
+    pub detail: Option<String>,
     pub topic: Topic,
     pub source: Source,
     /// Endereço para ler na fonte.
@@ -23,6 +32,8 @@ pub struct Article {
     /// Data completa, quando a fonte informa.
     pub published_full: Option<String>,
     pub blocks: Vec<Block>,
+    /// Aparecem na notícia aberta do Jornal.
+    pub figures: Vec<Figure>,
 }
 
 impl Article {

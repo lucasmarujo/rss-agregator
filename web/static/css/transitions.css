@@ -6,10 +6,12 @@
 .menu a:nth-child(1) .label { view-transition-name: tab-1; }
 .menu a:nth-child(2) .label { view-transition-name: tab-2; }
 .menu a:nth-child(3) .label { view-transition-name: tab-3; }
-.sheet, .article-body { view-transition-name: sheet; }
-.article-head { view-transition-name: head; }
-.lead { view-transition-name: lead; }
-.feed { view-transition-name: feed; }
+.sheet { view-transition-name: sheet; }
+[data-style="orla"] .article-body { view-transition-name: sheet; }
+[data-style="orla"] .article-head { view-transition-name: head; }
+[data-style="orla"] .lead { view-transition-name: lead; }
+[data-style="orla"] .feed { view-transition-name: feed; }
+[data-style="jornal"] .top { view-transition-name: brand; }
 .label { display: inline-block; }
 
 /* A página continua clicável durante a passagem. */
@@ -17,6 +19,7 @@
 ::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.3, 0, .15, 1); }
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 260ms; }
 ::view-transition-group(shore) { z-index: 1; }
+::view-transition-group(brand) { z-index: 2; }
 ::view-transition-group(mark) { z-index: 3; }
 ::view-transition-group(head), ::view-transition-group(logo), ::view-transition-group(tab-1), ::view-transition-group(tab-2), ::view-transition-group(tab-3) { z-index: 4; }
 ::view-transition-old(mark), ::view-transition-new(mark) { height: 100%; }

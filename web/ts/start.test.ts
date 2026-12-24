@@ -34,8 +34,10 @@ test("valor desconhecido no cookie cai no padrão", async () => {
 
 test("cada escolha tem o seu padrão e o seu cookie", async () => {
   const first = (await open("")).root.dataset;
+  assert.equal(first.style, "orla");
   assert.deepEqual([first.images, first.newtab], ["on", "on"]);
-  const later = (await open("images=off; mode=dark; newtab=talvez")).root.dataset;
+  const later = (await open("style=jornal; images=off; mode=dark; newtab=talvez")).root.dataset;
+  assert.equal(later.style, "jornal");
   assert.deepEqual([later.images, later.mode, later.newtab], ["off", "dark", "on"]);
 });
 

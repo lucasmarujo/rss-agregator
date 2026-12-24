@@ -1,8 +1,9 @@
-// Roda antes de a página aparecer, para ela não piscar com as cores erradas.
+// Roda antes de a página aparecer, para ela não piscar com o estilo ou as cores erradas.
 (() => {
   const root = document.documentElement;
   /** O primeiro valor de cada lista é o que vale para quem nunca escolheu. */
   const options: Record<PrefKey, string[]> = {
+    style: ["orla", "jornal"],
     mode: ["system", "light", "dark"],
     images: ["on", "off"],
     newtab: ["on", "off"],

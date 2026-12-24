@@ -38,7 +38,9 @@ async function open(url: URL, scroll: number, save: () => void): Promise<void> {
 
   const toHome = next.body.classList.contains("home");
   const fromHome = document.body.classList.contains("home");
-  smoothly(toHome === fromHome ? "page" : toHome ? "wave-out" : "wave-in", () => {
+  // A onda só cobre a tela na Orla. No Jornal, ela já está no topo de todas as páginas.
+  const still = toHome === fromHome || document.documentElement.dataset.style === "jornal";
+  smoothly(still ? "page" : toHome ? "wave-out" : "wave-in", () => {
     save();
     path = url.pathname;
     document.title = next.title;

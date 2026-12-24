@@ -2,13 +2,20 @@
 {% block title %}Hoje{% endblock %}
 {% block page_class %}home{% endblock %}
 {% block content %}
+<p class="dateline"><span id="today"></span><span>{{ news_count }} {% if news_count == 1 %}notícia{% else %}notícias{% endif %} das suas fontes</span></p>
 {% if let Some(lead) = lead %}
 <section class="lead">
-  <p class="topic"><a href="/topics/{{ lead.topic.id }}">{{ lead.topic.name }}</a></p>
   <h1 tabindex="-1">{{ lead.title }}</h1>
-  <p class="summary">{{ lead.summary }}</p>
-  <p class="meta">{{ lead.source.name }}, {{ lead.published }}</p>
-  <a class="button" href="/articles/{{ lead.id }}">Ler a notícia</a>
+  <div class="photo"></div>
+  <div class="lead-text">
+    <p class="topic"><a href="/topics/{{ lead.topic.id }}">{{ lead.topic.name }}</a></p>
+    <p class="summary">{{ lead.summary }}</p>
+    {% if let Some(detail) = lead.detail %}
+    <p class="detail">{{ detail }}</p>
+    {% endif %}
+    <p class="meta">{{ lead.source.name }}, {{ lead.published }}</p>
+    <a class="button" href="/articles/{{ lead.id }}">Ler a notícia</a>
+  </div>
 </section>
 {% endif %}
 <section class="feed">
@@ -18,10 +25,14 @@
   {% else %}
   <ul class="rows">
     {% for item in news %}
-    <li class="news">
-      <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
-      <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
-      <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+    <li class="news with-photo">
+      <div class="news-text">
+        <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
+        <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
+        <p class="summary">{{ item.summary }}</p>
+        <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+      </div>
+      <div class="photo"></div>
     </li>
     {% endfor %}
   </ul>

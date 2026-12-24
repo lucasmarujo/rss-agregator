@@ -6,19 +6,19 @@ const root = document.documentElement;
 function showChoices(): void {
   const form = $<HTMLFormElement>("#settings");
   if (!form) return;
-  (form.elements.namedItem("mode") as RadioNodeList).value = prefs.get("mode");
+  for (const key of ["style", "mode"] as const) (form.elements.namedItem(key) as RadioNodeList).value = prefs.get(key);
   for (const key of ["images", "newtab"] as const) {
     (form.elements.namedItem(key) as HTMLInputElement).checked = prefs.get(key) === "on";
   }
 }
 // As escolhas também mudam por outra aba.
-new MutationObserver(showChoices).observe(root, { attributeFilter: ["data-mode", "data-images", "data-newtab"] });
+new MutationObserver(showChoices).observe(root, { attributeFilter: ["data-style", "data-mode", "data-images", "data-newtab"] });
 
 export function setUpSettings(): void {
   showChoices();
   $("#settings")!.addEventListener("change", (event) => {
     const { name, value, checked } = event.target as HTMLInputElement;
-    if (name === "mode") smoothly("look", () => prefs.save("mode", value));
+    if (name === "style" || name === "mode") smoothly("look", () => prefs.save(name, value));
     if (name === "images" || name === "newtab") prefs.save(name, checked ? "on" : "off");
   });
 }

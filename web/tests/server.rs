@@ -53,6 +53,8 @@ async fn home_shows_the_news() {
         SITE_NAME,
         "Google finalmente admite",
         "Tecnoblog, há 1 h",
+        "8 notícias das suas fontes",
+        "Claude Opus 5.6 e Sonnet 5.6 chegam junto",
         "href=\"/articles/1\"",
         "href=\"/articles/3\"",
     ] {
@@ -127,6 +129,7 @@ async fn article_shows_the_summary_and_the_source() {
     for text in [
         "Yuri Hildebrand, Tecnoblog",
         "22 de dezembro de 2026, 18:48",
+        "<strong>Até 40%</strong> de queda no tráfego",
         "<h2>O que os números mostram</h2>",
         "<blockquote>Os cliques caem quase pela metade.</blockquote>",
         "href=\"https://tecnoblog.net/\" target=\"_blank\" rel=\"noopener noreferrer\"",
@@ -143,6 +146,7 @@ async fn article_shows_the_summary_and_the_source() {
 #[tokio::test]
 async fn article_without_blocks_repeats_the_summary() {
     let response = get("/articles/7").await;
+    assert!(!response.contains("Em números"), "{response}");
     let summary = "<p class=\"long\">Panos Panay fala";
     assert!(response.contains(summary), "{response}");
 }
@@ -248,6 +252,15 @@ async fn data_error_hides_the_details() {
         assert!(response.starts_with("HTTP/1.1 500"), "{response}");
         assert!(response.contains("Algo deu errado"), "{response}");
         assert!(!response.contains("segredo interno"));
+    }
+}
+
+#[tokio::test]
+async fn settings_offers_the_two_styles() {
+    let response = get("/settings").await;
+    for style in ["orla", "jornal"] {
+        let choice = format!("name=\"style\" value=\"{style}\"");
+        assert!(response.contains(&choice), "faltou {choice} em {response}");
     }
 }
 

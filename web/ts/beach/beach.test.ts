@@ -52,6 +52,15 @@ test("o polvo não cobre o texto nem sai da tela", () => {
   assert.ok((layoutFor(320, 320, 300).offsetX + 76) * 4 >= 0);
 });
 
+test("no Jornal, o polvo fica entre o menu e a folha", () => {
+  for (const [width, height, floor] of [[1440, 480, 340], [1920, 640, 453], [2560, 853, 604], [1101, 367, 260], [390, 324, 282]]) {
+    const { cell, offsetX, offsetY } = layoutFor(width, height, 0, floor);
+    assert.ok((offsetY + 43 + 17.5) * cell <= floor, `largura ${width}`);
+    assert.ok((offsetY + 43) * cell >= (width > 1100 ? 72 : 0), `largura ${width}`);
+    assert.ok((offsetX + 76) * cell >= 0 && (offsetX + 97) * cell < width);
+  }
+});
+
 test("lê o polvo e ele pisca e vira a página", () => {
   const sprite = parseSprite(readFileSync(new URL("../../static/img/octopus-reading.svg", import.meta.url), "utf8"));
   assert.equal(sprite.length, 34);

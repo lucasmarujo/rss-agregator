@@ -10,7 +10,9 @@
   --on-water: #FFFFFF;
   --button-on-water: #17171B;
   --pink: #FF7DB4;
-  --back: light-dark(#EED6A6, #17171B);
+  --menu-current: var(--pink);
+  --sand: light-dark(#EED6A6, #17171B);
+  --back: var(--sand);
   --text: light-dark(#0F2A66, #FFFFFF);
   --text-muted: light-dark(#0F2A66, #B9BFC9);
   --text-long: light-dark(#0F2A66, #E4E7EE);
@@ -24,9 +26,13 @@
   --on-button-soft: light-dark(#0F2A66, #FFFFFF);
   --field: light-dark(#FFFFFF, #0E0E11);
   --photo: light-dark(#A9C7D6, #2F5663);
+  --card: light-dark(#FFF9EC, #232329);
   --switch-back: light-dark(#E0C893, #0E0E11);
   --switch-off: light-dark(#A88F60, #6A6C78);
   --switch-on: #19D3D8;
+  --switch-size: 20px;
+  --switch-gap: 2px;
+  --preview-wave: url("/static/img/preview-orla.svg");
   --font-title: "Jersey 10", monospace;
   --font-body: "Barlow", system-ui, sans-serif;
 }
@@ -37,18 +43,55 @@
 /* light-dark() só aceita cores, então as imagens e o peso da letra trocam aqui. */
 :root {
   --sea-image: url("/static/img/sea-light.jpg");
+  --sea-lines: url("/static/img/sea-lines-light.svg");
   --logo-image: url("/static/img/octopus-light.svg");
   --body-weight: 500;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) {
     --sea-image: url("/static/img/sea-dark.jpg");
+    --sea-lines: url("/static/img/sea-lines-dark.svg");
     --logo-image: url("/static/img/octopus-dark.svg");
     --body-weight: 400;
   }
 }
 :root[data-mode="dark"] {
   --sea-image: url("/static/img/sea-dark.jpg");
+  --sea-lines: url("/static/img/sea-lines-dark.svg");
+  --logo-image: url("/static/img/octopus-dark.svg");
+  --body-weight: 400;
+}
+
+/* No Jornal, o modo muda o mar e o topo. A folha é clara nos dois. */
+:root[data-style="jornal"] {
+  --back: light-dark(#5CCBD6, #0A7F98);
+  --paper: #F6F9FF;
+  --paper-shadow: #06505F;
+  --brand-back: light-dark(#8C673C, transparent);
+  --bar-back: light-dark(#8C673C, #17171B);
+  --menu-back: light-dark(transparent, #17171B);
+  --on-menu: #FFFFFF;
+  --menu-current: light-dark(#FF9CC4, #FF7DB4);
+  --text: #17171B;
+  --text-muted: #4B5162;
+  --text-long: #17171B;
+  --quote: #17171B;
+  --link: #A81F62;
+  --shadow: light-dark(#6B4520, #070709);
+  --line: #B9C3D4;
+  --button: #17171B;
+  --on-button: #FFFFFF;
+  --button-soft: #D5E4F2;
+  --on-button-soft: #17171B;
+  --field: #FFFFFF;
+  --photo: #A9C7D6;
+  --figures: #DDF4F7;
+  --card: #E6EDF7;
+  --switch-back: #DDE4EE;
+  --switch-off: #7C88A0;
+  --switch-size: 16px;
+  --switch-gap: 4px;
+  --preview-wave: url("/static/img/preview-orla-wide.svg");
   --logo-image: url("/static/img/octopus-dark.svg");
   --body-weight: 400;
 }
