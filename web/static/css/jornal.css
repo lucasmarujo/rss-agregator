@@ -63,7 +63,7 @@
   .article-photo:only-child { grid-column: 1 / -1; aspect-ratio: 1144 / 480; }
   &[data-images="off"] .figures { grid-column: 1 / -1; }
   &[data-images="off"] .article-top:not(:has(.figures)) { display: none; }
-  .figures { padding: 24px 28px; background: var(--card); }
+  .figures { padding: 24px 28px; background: var(--figures); }
   .figures h2 { font-size: 44px; line-height: 48px; }
   .figures p { margin-top: 20px; font-size: 18.5px; line-height: 26px; }
   .figures p + p { margin-top: 32px; }

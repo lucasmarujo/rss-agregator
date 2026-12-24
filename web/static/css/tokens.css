@@ -26,9 +26,13 @@
   --on-button-soft: light-dark(#0F2A66, #FFFFFF);
   --field: light-dark(#FFFFFF, #0E0E11);
   --photo: light-dark(#A9C7D6, #2F5663);
+  --card: light-dark(#FFF9EC, #232329);
   --switch-back: light-dark(#E0C893, #0E0E11);
   --switch-off: light-dark(#A88F60, #6A6C78);
   --switch-on: #19D3D8;
+  --switch-size: 20px;
+  --switch-gap: 2px;
+  --preview-wave: url("/static/img/preview-orla.svg");
   --font-title: "Jersey 10", monospace;
   --font-body: "Barlow", system-ui, sans-serif;
 }
@@ -81,9 +85,13 @@
   --on-button-soft: #17171B;
   --field: #FFFFFF;
   --photo: #A9C7D6;
-  --card: #DDF4F7;
+  --figures: #DDF4F7;
+  --card: #E6EDF7;
   --switch-back: #DDE4EE;
   --switch-off: #7C88A0;
+  --switch-size: 16px;
+  --switch-gap: 4px;
+  --preview-wave: url("/static/img/preview-orla-wide.svg");
   --logo-image: url("/static/img/octopus-dark.svg");
   --body-weight: 400;
 }

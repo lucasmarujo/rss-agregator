@@ -6,6 +6,29 @@
 <noscript><p class="message">Ligue o JavaScript para mudar as opções.</p></noscript>
 <form id="settings">
   <fieldset class="group">
+    <legend>Estilo do site</legend>
+    <div class="styles">
+      <label class="style-card">
+        <input type="radio" name="style" value="orla" aria-labelledby="orla-name" aria-describedby="orla-about">
+        <span class="style-face">
+          <span class="mini mini-orla" aria-hidden="true"><i class="mini-water"></i><i class="mini-wave"></i><i class="mini-menu"></i><i class="mini-photo"></i><i class="mini-text"></i></span>
+          <span class="style-name" id="orla-name">Orla</span>
+          <span class="in-use">Em uso</span><span class="button small use">Usar este</span>
+          <span class="style-about" id="orla-about">A onda fica na lateral, com o menu dentro da água.</span>
+        </span>
+      </label>
+      <label class="style-card">
+        <input type="radio" name="style" value="jornal" aria-labelledby="jornal-name" aria-describedby="jornal-about">
+        <span class="style-face">
+          <span class="mini mini-jornal" aria-hidden="true"><i class="mini-sand"></i><i class="mini-wave"></i><i class="mini-sheet"><i class="mini-title"></i><i class="mini-photo"></i><i class="mini-side"></i><i class="mini-columns"></i></i></span>
+          <span class="style-name" id="jornal-name">Jornal</span>
+          <span class="in-use">Em uso</span><span class="button small use">Usar este</span>
+          <span class="style-about" id="jornal-about">As notícias saem em uma folha de jornal, com colunas.</span>
+        </span>
+      </label>
+    </div>
+  </fieldset>
+  <fieldset class="group">
     <legend>Modo</legend>
     <div class="options">
       <label class="option"><input type="radio" name="mode" value="light"><span>Claro</span></label>
