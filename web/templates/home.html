@@ -20,13 +20,22 @@
 {% endif %}
 <section class="feed">
   <h2 class="section-title">Chegou com a onda</h2>
+  <p id="result" class="message" role="status" hidden></p>
   {% if lead.is_none() && videos.is_empty() %}
   <p>Nenhuma notícia por enquanto.</p>
   {% endif %}
-  {% if !news.is_empty() %}
+  {% if lead.is_some() || !news.is_empty() %}
   <ul class="rows">
+    {% if let Some(item) = lead %}
+    {# A manchete em forma de item: só aparece quando a busca a encontra. #}
+    <li class="news with-photo lead-copy" hidden>
+      {% include "components/news_item.html" %}
+    </li>
+    {% endif %}
     {% for item in news %}
-    {% include "components/news_item.html" %}
+    <li class="news with-photo">
+      {% include "components/news_item.html" %}
+    </li>
     {% endfor %}
   </ul>
   {% endif %}
@@ -55,7 +64,9 @@
     <h2 class="section-title">Mais notícias</h2>
     <ul class="rows">
       {% for item in more %}
-      {% include "components/news_item.html" %}
+      <li class="news with-photo">
+        {% include "components/news_item.html" %}
+      </li>
       {% endfor %}
     </ul>
   </section>

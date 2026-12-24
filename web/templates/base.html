@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} - {{ crate::config::SITE_NAME }}</title>
-  <link rel="icon" href="/static/img/octopus-light.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/hat-16.png" type="image/png" sizes="16x16">
+  <link rel="icon" href="/static/img/hat-32.png" type="image/png" sizes="32x32">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/header.css">
   <link rel="stylesheet" href="/static/css/forms.css">
   <link rel="stylesheet" href="/static/css/scene.css">
   <link rel="stylesheet" href="/static/css/orla.css">
@@ -21,8 +23,15 @@
   {% include "components/scene.html" %}
   <div class="shore" aria-hidden="true"></div>
   <header class="top">
-    {% include "components/logo.html" %}
-    {% include "components/menu.html" %}
+    <div class="bar">
+      {% include "components/logo.html" %}
+      {% include "components/menu.html" %}
+    </div>
+    <form class="top-search" role="search">
+      <input id="search" type="search" maxlength="100" placeholder="Buscar notícias" aria-label="Buscar notícias" autocomplete="off">
+      <button id="search-clear" type="button" aria-label="Limpar busca" hidden>×</button>
+      <svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><path d="M14 14l6 6M9 2a7 7 0 1 0 0 14A7 7 0 0 0 9 2z" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+    </form>
   </header>
   <main class="sheet" id="content">
     {% block content %}{% endblock %}

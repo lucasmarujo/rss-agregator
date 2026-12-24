@@ -1,19 +1,23 @@
+import { ACTOR_RATE, actorsAt, drawActors, type Stage } from "./actors.ts";
 import { loadArt, type Art } from "./art.ts";
-import { drawOctopus, loadOctopus, octopusCanvas, poseAt, SPRITE_HEIGHT, SPRITE_WIDTH } from "./octopus.ts";
+import { castFor, unitFor, type Cast, type Style } from "./cast.ts";
+import { drawFading, type Edges } from "./fade.ts";
+import { HERMES, loadHermes, rideAt, surfingSheet } from "./hermes.ts";
 import { Sea, type Palette } from "./sea.ts";
+import { loadSheets, type Mode } from "./sprites.ts";
 import { buildWorld } from "./world.ts";
 
 const FRAME = 1000 / 10;
-/** Canto do polvo dentro da arte, em quadradinhos: na areia, logo antes da espuma. */
-const OCTOPUS_X = 76;
-const OCTOPUS_Y = 43;
-/** Instante escolhido para quem prefere a cena parada: espuma no alto e olhos abertos. */
+/** Coluna da arte em que a areia livre acaba e começa a parte que a espuma molha, em quadradinhos. */
+const SAND_END = 76;
+/** Instante em que a cena começa, e que fica para quem prefere a cena parada: espuma no alto. */
 const STILL_TIME = 8.2;
+/** O quadro dos personagens na cena parada: Octo lendo e ninguém cortado pela borda. */
+const STILL_FRAME = 12;
 
-type Mode = "light" | "dark";
-const PALETTES: Record<Mode, Palette & { shadow: string }> = {
-  light: { wet: [212, 181, 130], shade: [134, 168, 255], lift: [0, 1, 0], shadow: "#B8955A" },
-  dark: { wet: [31, 36, 56], shade: [94, 146, 255], lift: [5, 5, 9], shadow: "#070709" },
+const PALETTES: Record<Mode, Palette> = {
+  light: { wet: [212, 181, 130], shade: [134, 168, 255], lift: [0, 1, 0] },
+  dark: { wet: [31, 36, 56], shade: [94, 146, 255], lift: [5, 5, 9] },
 };
 /** Quanto dura a mistura das cores quando o modo muda com a praia à vista. */
 const FADE = 600;
@@ -22,7 +26,7 @@ export interface Layout { cell: number; columns: number; rows: number; offsetX: 
 
 /**
  * O quadradinho quase não cresce com a tela: quem tem mais espaço vê mais praia.
- * `floor` é a altura até onde a cena fica livre. No Jornal, a folha cobre o resto, e o polvo fica acima dela.
+ * `floor` é a altura até onde a cena fica livre. No Jornal, a folha cobre o resto.
  */
 export function layoutFor(width: number, height: number, textRight: number, floor = height): Layout {
   const wide = width > 1100;
@@ -30,10 +34,10 @@ export function layoutFor(width: number, height: number, textRight: number, floo
   const columns = Math.ceil(width / cell);
   const rows = Math.ceil(height / cell);
   const offsetX = wide
-    ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - OCTOPUS_X)
-    : Math.max(4 - OCTOPUS_X, Math.round(columns * 0.62) - 121);
-  // O meio do polvo fica um pouco abaixo do meio do espaço livre, por causa do menu.
-  const offsetY = floor < height ? Math.round((floor * 0.65) / cell - SPRITE_HEIGHT / 4) - OCTOPUS_Y : 0;
+    ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - SAND_END)
+    : Math.max(4 - SAND_END, Math.round(columns * 0.62) - 121);
+  // Com a folha na frente, a arte sobe para a crista da onda ficar no espaço livre.
+  const offsetY = floor < height ? Math.round((floor * 0.6) / cell) - 52 : 0;
   return { cell, columns, rows, offsetX, offsetY, fadeTop: !wide };
 }
 
@@ -46,10 +50,11 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     root.dataset.mode === "dark" || (root.dataset.mode !== "light" && darkSystem.matches) ? "dark" : "light";
   const canvas = document.createElement("canvas");
   canvas.className = "beach-sea";
-  const octopus = octopusCanvas();
+  const crowd = document.createElement("canvas");
+  crowd.className = "beach-crowd";
   const context = canvas.getContext("2d");
-  const octopusContext = octopus.getContext("2d");
-  if (!context || !octopusContext) throw new Error("canvas 2d indisponível");
+  const crowdContext = crowd.getContext("2d");
+  if (!context || !crowdContext) throw new Error("canvas 2d indisponível");
 
   const arts = new Map<Mode, Promise<Art>>();
   const artFor = (wanted: Mode) => {
@@ -63,35 +68,62 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   };
 
   let mode = modeNow();
-  let [art, sprite] = await Promise.all([artFor(mode), loadOctopus("/static/img/octopus-reading.svg")]);
+  // Se um desenho faltar, o mar continua, só que sem os personagens.
+  const figures = Promise.all([loadSheets(), loadHermes()]).catch((error: unknown) => {
+    console.warn("A praia ficou sem os personagens:", error);
+    return null;
+  });
+  let art = await artFor(mode);
+  const drawings = await figures;
   let layout: Layout;
+  let cast: Cast;
+  let stage: Stage;
   let sea: Sea | null = null;
   /** O mar com as cores de antes, enquanto as novas entram. */
   let old: { sea: Sea; start: number } | null = null;
   let size = "";
   let time = STILL_TIME;
+  /** O relógio dos personagens anda entre um quadro do mar e outro. */
+  let clock = 0;
+  let shown = -1;
   let shifts = "";
   const pointer = { x: -99, y: -99, force: 0 };
   const floor = scene.querySelector<HTMLElement>(".scene-floor");
-  const sizeNow = () => `${scene.clientWidth} ${scene.clientHeight} ${floor?.offsetTop}`;
+  const styleNow = (): Style => (root.dataset.style === "jornal" ? "jornal" : "orla");
+  const sizeNow = () => `${scene.clientWidth} ${scene.clientHeight} ${floor?.offsetTop} ${styleNow()} ${Object.values(heroNow())}`;
+  /** O tamanho do texto da Orla e quanto ele subiu, que o CSS calcula pela altura da janela. */
+  function heroNow() {
+    const styles = getComputedStyle(scene);
+    const pixels = (name: string) => parseFloat(styles.getPropertyValue(name)) || 0;
+    return { unit: pixels("--hero-t"), rise: pixels("--hero-rise") };
+  }
 
   function build(): void {
     size = sizeNow();
     const height = scene.clientHeight;
     const free = Math.min(height, floor?.offsetTop ?? height);
-    // No Jornal, a manchete fica na folha, então não disputa espaço com o polvo.
-    const text = free < height ? null : document.querySelector(".lead")?.getBoundingClientRect();
-    layout = layoutFor(scene.clientWidth, height, text?.right ?? 0, free);
-    const { cell, columns, rows, offsetX, offsetY } = layout;
+    // No Jornal, a manchete fica na folha, então não disputa espaço com a cena.
+    const inside = (selector: string) => (free < height ? 0 : document.querySelector(selector)?.getBoundingClientRect().right ?? 0);
+    layout = layoutFor(scene.clientWidth, height, inside(".lead"), free);
+    const { cell, columns, rows, offsetX } = layout;
     old = null;
     canvas.width = columns;
     canvas.height = rows;
     canvas.style.width = `${columns * cell}px`;
     canvas.style.height = `${rows * cell}px`;
-    octopus.style.width = `${(SPRITE_WIDTH * cell) / 2}px`;
-    octopus.style.height = `${((SPRITE_HEIGHT + 2) * cell) / 2}px`;
-    octopus.style.left = `${(offsetX + OCTOPUS_X) * cell}px`;
-    octopus.style.top = `${(offsetY + OCTOPUS_Y) * cell}px`;
+    cast = castFor(styleNow(), scene.clientWidth);
+    const full = unitFor(scene.clientWidth);
+    // Só a Orla larga tem texto dentro da cena.
+    const { unit, rise } = styleNow() === "orla" && !layout.fadeTop ? heroNow() : { unit: full, rise: 0 };
+    const pixel = cast.pixel(unit);
+    stage = {
+      width: scene.clientWidth, height: free, shore: offsetX * cell, button: layout.fadeTop ? 0 : inside(".lead .button"),
+      pixel, rise, indent: 72 * (full - unit),
+    };
+    crowd.width = Math.ceil(stage.width / pixel);
+    crowd.height = Math.ceil(height / pixel);
+    crowd.style.width = `${crowd.width * pixel}px`;
+    crowd.style.height = `${crowd.height * pixel}px`;
     paint();
   }
 
@@ -129,17 +161,41 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
       }
     }
     context!.putImageData(sea.pixels, 0, 0);
-    octopus.style.transform = `translateY(${now.sandShift * layout.cell}px)`;
-    drawOctopus(octopusContext!, sprite, calm.matches ? { ...poseAt(0), blink: false, page: null } : poseAt(time), PALETTES[mode].shadow);
+    drawCrowd();
+  }
+
+  /** Hermes na água e, na frente dela, quem está na areia. Tudo desce com a rolagem, junto com a camada em que está. */
+  function drawCrowd(): void {
+    if (!drawings) return;
+    const [sheets, hermes] = drawings;
+    const { cell } = layout;
+    const { pixel } = stage;
+    const { sandShift, seaShift } = moment();
+    shown = calm.matches ? STILL_FRAME : Math.floor(clock * ACTOR_RATE);
+    crowdContext!.clearRect(0, 0, crowd.width, crowd.height);
+    // O tempo dela é o do último quadro do mar, para as duas se mexerem no mesmo instante.
+    const ride = rideAt(time, art, layout, stage.height / cell);
+    const { width, height, board } = HERMES;
+    // Só há corte aparente onde a cena acaba no meio da página. No alto da tela e atrás da folha, ela já some sozinha.
+    const edges: Edges = {
+      top: layout.fadeTop ? 0 : null,
+      bottom: stage.height < scene.clientHeight ? null : Math.floor(stage.height / pixel),
+    };
+    drawFading(crowdContext!, edges, Math.round((ride.x * cell) / pixel) - board[0], Math.round(((ride.y + seaShift) * cell) / pixel) - board[1],
+      width, height, (at) => at.drawImage(hermes, surfingSheet(time) * width, 0, width, height, 0, 0, width, height));
+    drawActors(crowdContext!, sheets, actorsAt(cast, stage, shown, Math.round((sandShift * cell) / pixel)), mode, edges);
   }
 
   // O relógio só anda com a praia à vista.
   let visible = true;
   let request = 0;
   let before = 0;
+  let latest = 0;
   const step = (now: number) => {
     request = requestAnimationFrame(step);
     const passed = now - before;
+    clock += Math.min(now - latest, 250) / 1000;
+    latest = now;
     if (!sea) return;
     if (passed >= FRAME - 4) {
       before = now;
@@ -149,6 +205,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     } else {
       const next = moment();
       if (old || shifts !== `${next.sandShift} ${next.seaShift}`) draw();
+      else if (shown !== Math.floor(clock * ACTOR_RATE)) drawCrowd();
     }
   };
   const update = () => {
@@ -156,7 +213,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     request = 0;
     const running = visible && !document.hidden && !calm.matches;
     scene.dataset.beach = running ? "running" : "paused";
-    if (running) { before = performance.now(); request = requestAnimationFrame(step); }
+    if (running) { before = latest = performance.now(); request = requestAnimationFrame(step); }
   };
 
   /** Nas páginas internas da Orla a cena não aparece, então não há o que montar. */
@@ -181,7 +238,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     paint();
   };
   refresh();
-  scene.append(canvas, octopus);
+  scene.append(canvas, crowd);
   update();
 
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(scene);

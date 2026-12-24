@@ -1,20 +1,29 @@
 /* Orla: o estilo padrão. A areia ocupa a página, e a água fica no topo ou na lateral. */
 [data-style="orla"] {
   /* Hoje: o texto fica direto na areia. Ele cresce pouco com a tela, e o espaço a mais fica para a praia. */
-  .home { --t: min(100cqw / 1440, 1.15px); --scene-height: clamp(620px, 56.25cqw, 1080px); display: grid; grid-template-columns: minmax(0, 1fr); }
+  /* O começo da página cabe na janela: em telas baixas, o texto e os personagens sobem juntos e só depois diminuem. */
+  .home {
+    --wide-t: min(100cqw / 1440, 1.15px);
+    --hero-t: min(var(--wide-t), max(.78px, (100svh - 120px) / 622));
+    --hero-top: max(104px, min(190 * var(--hero-t), 100svh - 16px - 622 * var(--hero-t)));
+    --hero-rise: max(0px, 190 * var(--hero-t) - var(--hero-top));
+    --t: var(--hero-t); --scene-height: min(clamp(620px, 56.25cqw, 1080px), max(605px, 100svh)); display: grid; grid-template-columns: minmax(0, 1fr);
+  }
   .home .scene { grid-area: 1 / 1 / 3 / 2; }
-  .home .top { position: relative; z-index: 2; grid-area: 1 / 1; width: 100%; max-width: none; padding: 31px calc(72 * var(--t)) 0; }
-  .home .menu { padding: 14px 26px; background: var(--back); }
+  .home .top { grid-area: 1 / 1; }
   .home .sheet { display: contents; }
   .dateline, .lead .photo, .lead .detail, .kicker, .watch { display: none; }
-  .lead { position: relative; z-index: 1; grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; align-items: flex-start; width: calc(602 * var(--t)); padding: calc(190 * var(--t)) 0 0 calc(72 * var(--t)); }
+  .lead { position: relative; z-index: 1; grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; align-items: flex-start; width: calc(72 * var(--wide-t) + 530 * var(--t)); padding: var(--hero-top) 0 0 calc(72 * var(--wide-t)); }
+  /* Durante a busca, a praia encolhe para os resultados aparecerem sem rolar a página. */
+  .home.searching { --scene-height: 420px; }
+  .searching .lead { display: none; }
   .lead-text { display: contents; }
-  .lead .topic { order: -1; font-size: max(16px, 19 * var(--t)); line-height: 1.25; }
-  .lead h1 { margin: calc(4 * var(--t)) 0 0; font-size: calc(68 * var(--t)); line-height: .92; }
-  .lead .summary { max-width: calc(500 * var(--t)); margin-top: calc(14 * var(--t)); font-size: max(16px, 21 * var(--t)); line-height: 1.45; color: var(--text-long); }
-  .lead .meta { margin-top: calc(14 * var(--t)); font-size: max(16px, 18 * var(--t)); line-height: 1.25; color: var(--text); }
+  .lead .topic { order: -1; font-size: max(16px, 17 * var(--t)); line-height: 1.25; }
+  .lead h1 { max-width: calc(480 * var(--t)); margin: calc(6 * var(--t)) 0 0; font-size: calc(54 * var(--t)); line-height: .94; }
+  .lead .summary { max-width: calc(440 * var(--t)); margin-top: calc(14 * var(--t)); font-size: max(16px, 18 * var(--t)); line-height: 1.45; color: var(--text-long); }
+  .lead .meta { margin-top: calc(14 * var(--t)); font-size: max(16px, 16 * var(--t)); line-height: 1.25; color: var(--text); }
   .lead .button { margin-top: calc(19.5 * var(--t)); }
-  .feed { position: relative; z-index: 1; grid-area: 3 / 1; width: min(1296px, 100% - 2 * max(24px, 72 * var(--t))); margin: 0 auto; padding: 44px 0 96px; }
+  .feed { position: relative; z-index: 1; grid-area: 3 / 1; width: min(1296px, 100% - 2 * max(24px, 72 * var(--wide-t))); margin: 0 auto; padding: 44px 0 96px; }
   .section-title { margin-bottom: 38px; font-size: 60px; }
 
   .block { margin-top: 72px; }
@@ -35,7 +44,7 @@
   .shore.live::after { display: none; }
   .page .top { position: absolute; z-index: 2; left: 48px; top: 36.5px; display: block; padding: 0; color: var(--on-water); }
   .page .logo { font-size: 52.9px; line-height: 53px; }
-  .page .logo-mark { width: 46px; height: 41.4px; }
+  .page .logo { gap: 10px; margin-left: -4px; }
   :is(.page, .reading) .menu { isolation: isolate; flex-direction: column; gap: 5px; margin-top: 33.5px; }
   :is(.page, .reading) .menu a { width: 230px; margin-left: -18px; padding: 12px 18px; font-size: 20px; line-height: 25px; }
   :is(.page, .reading) .mark { z-index: -1; inset: 0; height: auto; background: var(--back); --s: 6px; clip-path: var(--corner); opacity: 0; transform: none; }
@@ -49,12 +58,11 @@
   /* Telas menores: a onda vem primeiro e o texto fica embaixo dela. */
   @media (max-width: 1100px) {
     .home { --scene-height: calc(600 * var(--u)); }
-    .home .top { padding: 16px 24px; }
-    .home .menu { padding: 14px 0; }
     .home .scene { grid-area: 2 / 1; }
+    .home.searching { --scene-height: 0px; }
     .lead { grid-area: 3 / 1; width: auto; padding: 20px 24px 8px; }
-    .lead h1 { font-size: clamp(42px, 13vw, 64px); }
-    .lead .summary { max-width: 640px; font-size: 20px; }
+    .lead h1 { max-width: none; font-size: clamp(36px, 10.5vw, 52px); }
+    .lead .summary { max-width: 640px; font-size: 18px; }
     .feed { grid-area: 4 / 1; width: calc(100% - 48px); }
     .page, .reading { min-height: 0; }
     :is(.page, .reading) .shore { display: none; }
