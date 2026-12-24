@@ -45,3 +45,28 @@ jobs:
 
       - name: Run tests
         run: cargo test --locked
+
+  scripts:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Check types
+        run: npm run check
+
+      - name: Run tests
+        run: npm test
