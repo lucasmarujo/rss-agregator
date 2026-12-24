@@ -49,7 +49,13 @@ async fn home_shows_the_news() {
     let response = get("/").await;
     assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
     assert!(response.contains("content-type: text/html"), "{response}");
-    for text in [SITE_NAME, "Google finalmente admite", "Tecnoblog, há 1 h"] {
+    for text in [
+        SITE_NAME,
+        "Google finalmente admite",
+        "Tecnoblog, há 1 h",
+        "href=\"/articles/1\"",
+        "href=\"/articles/3\"",
+    ] {
         assert!(response.contains(text), "faltou {text:?} em {response}");
     }
 }
@@ -58,6 +64,10 @@ async fn home_shows_the_news() {
 async fn unknown_page_answers_404() {
     for path in [
         "/nao-existe",
+        "/articles/999",
+        "/articles/abc",
+        "/topics/999",
+        "/topics/abc",
         "/sources/999/edit",
         "/sources/abc/edit",
         "/sources/n/edit",
@@ -108,6 +118,58 @@ impl FeedRepository for FakeFeed {
 async fn home_without_news_says_so() {
     let response = get_from(Arc::new(FakeFeed(Ok(()))), "/").await;
     assert!(response.contains("Nenhuma notícia por enquanto."));
+}
+
+#[tokio::test]
+async fn article_shows_the_summary_and_the_source() {
+    let response = get("/articles/1").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    for text in [
+        "Yuri Hildebrand, Tecnoblog",
+        "22 de dezembro de 2026, 18:48",
+        "<h2>O que os números mostram</h2>",
+        "<blockquote>Os cliques caem quase pela metade.</blockquote>",
+        "href=\"https://tecnoblog.net/\" target=\"_blank\" rel=\"noopener noreferrer\"",
+        "href=\"/articles/3\"",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+    assert!(
+        !response.contains("href=\"/articles/1\""),
+        "sugeriu a si mesma"
+    );
+}
+
+#[tokio::test]
+async fn article_without_blocks_repeats_the_summary() {
+    let response = get("/articles/7").await;
+    let summary = "<p class=\"long\">Panos Panay fala";
+    assert!(response.contains(summary), "{response}");
+}
+
+#[tokio::test]
+async fn topic_shows_only_its_news() {
+    let response = get("/topics/2").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    for text in [
+        "<h1 tabindex=\"-1\">Agentes</h1>",
+        "Mostra o que fala de agent, MCP ou tool use.",
+        "Gemini repete",
+        "href=\"/articles/6\"",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+    assert!(!response.contains("Amazon deve"), "{response}");
+}
+
+#[tokio::test]
+async fn topic_names_link_to_their_page() {
+    for path in ["/", "/articles/1"] {
+        let response = get(path).await;
+        for link in ["href=\"/topics/5\"", "href=\"/topics/1\""] {
+            assert!(response.contains(link), "faltou {link} em {path}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -174,7 +236,14 @@ async fn edit_page_waits_for_the_browser_when_the_source_is_there() {
 
 #[tokio::test]
 async fn data_error_hides_the_details() {
-    for path in ["/", "/sources", "/sources/new", "/sources/1/edit"] {
+    for path in [
+        "/",
+        "/sources",
+        "/sources/new",
+        "/sources/1/edit",
+        "/articles/1",
+        "/topics/2",
+    ] {
         let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), path).await;
         assert!(response.starts_with("HTTP/1.1 500"), "{response}");
         assert!(response.contains("Algo deu errado"), "{response}");

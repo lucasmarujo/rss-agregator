@@ -20,5 +20,6 @@ body { container-type: inline-size; }
 @keyframes arrive { from { opacity: 0; } }
 
 /* A água lateral das outras páginas. */
-.shore { display: none; }
+/* A água é feita de quadradinhos inteiros: o que passa do fim da página é cortado. */
+.shore { display: none; overflow-y: clip; }
 .shore canvas { position: absolute; top: 0; right: 0; image-rendering: pixelated; }

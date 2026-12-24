@@ -21,6 +21,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .button, .option span { clip-path: var(--corner); }
 .button { display: inline-block; padding: 14px 18px; border: 0; background: var(--button); color: var(--on-button); font: 600 19px/24px var(--font-body); cursor: pointer; }
 .button.soft { background: var(--button-soft); color: var(--on-button-soft); }
+.button.on-water { background: var(--back); color: var(--on-water); }
 /* O contorno seria cortado pelo canto em degraus, então o foco fica por dentro. */
 .button:focus-visible { outline-offset: -5px; }
 
@@ -34,9 +35,23 @@ ul { margin: 0; padding: 0; list-style: none; }
 .menu a:hover .mark, .menu a:focus-visible .mark, .menu a[aria-current] .mark { transform: scaleX(1); }
 h1:focus { outline: none; }
 h1 { margin-bottom: 28px; font-size: 60px; }
-.news { padding: 26px 0; border-top: 2px solid var(--line); }
+/* O link do título vale para o bloco inteiro. */
+.cover::after { content: ""; position: absolute; inset: 0; }
+.cover:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.cover:focus-visible { outline: none; }
+.cover:focus-visible::after { outline: 3px solid var(--pink); outline-offset: 6px; }
+.news { position: relative; padding: 26px 0; border-top: 2px solid var(--line); }
 .news:last-child { border-bottom: 2px solid var(--line); }
-.news h3 { max-width: 820px; font-size: 36.4px; }
+.news :is(h2, h3) { max-width: 820px; font-size: 36.4px; }
+.news .summary { margin-top: 9px; color: var(--text-muted); }
+/* A foto sobe para cima do título quando não cabe ao lado. */
+.with-photo { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: 14px 28px; }
+.news-text { flex: 1 1 320px; min-width: 0; }
+.with-photo .photo { flex: none; width: 230px; height: 143px; }
+.topic { font-weight: 600; font-size: 16.5px; line-height: 21px; color: var(--link); }
+/* Fica por cima do link do título. */
+.topic a { position: relative; z-index: 1; }
+.topic a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .meta { margin-top: 10px; font-weight: 600; font-size: 16.5px; line-height: 21px; color: var(--text-muted); }
 .message { max-width: 620px; margin-bottom: 28px; }
 .intro { max-width: 760px; margin-bottom: 26px; font-size: 21px; line-height: 30.45px; color: var(--text-muted); }

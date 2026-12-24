@@ -3,7 +3,7 @@
 //! Os links levam à página inicial de cada fonte, não à matéria.
 
 use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Notify, Source, SourceKind, Topic};
+use crate::domain::{Article, Block, Notify, Source, SourceKind, Topic};
 
 pub struct SampleFeed {
     articles: Vec<Article>,
@@ -13,12 +13,16 @@ pub struct SampleFeed {
 
 impl SampleFeed {
     pub fn new() -> Self {
-        let models = topic(1, "Modelos");
-        let agents = topic(2, "Agentes");
-        let tools = topic(3, "Ferramentas de código");
-        let research = topic(4, "Pesquisa");
-        let business = topic(5, "Negócios");
-        let hardware = topic(6, "Hardware");
+        let models = topic(1, "Modelos", &["GPT", "Claude", "Gemini", "Llama"]);
+        let agents = topic(2, "Agentes", &["agent", "MCP", "tool use"]);
+        let tools = topic(
+            3,
+            "Ferramentas de código",
+            &["Claude Code", "Copilot", "IDE"],
+        );
+        let research = topic(4, "Pesquisa", &["paper", "benchmark", "arXiv"]);
+        let business = topic(5, "Negócios", &["funding", "acquisition"]);
+        let hardware = topic(6, "Hardware", &["placa", "monitor", "PC"]);
 
         let tecnoblog = source(1, "Tecnoblog", "tecnoblog.net", &[2, 5]);
         let hacker_news = source(2, "The Hacker News", "thehackernews.com", &[1]);
@@ -30,16 +34,29 @@ impl SampleFeed {
         let hugging_face = source(5, "Hugging Face", "huggingface.co/blog", &[4]);
         let guilherme = channel(6, "Guilherme Pc", "youtube.com/@pctheone", &[3]);
 
+        let mut lead = news(
+            1,
+            "Google finalmente admite que seus resumos derrubam audiência de sites (e volta atrás)",
+            "A empresa publicou e depois apagou um texto que reconhecia a queda de visitas causada pelas respostas de IA na busca.",
+            &business,
+            &tecnoblog,
+            "https://tecnoblog.net/",
+            "há 1 h",
+        );
+        lead.author = Some("Yuri Hildebrand".into());
+        lead.published_full = Some("22 de dezembro de 2026, 18:48".into());
+        lead.blocks = vec![
+            Block::Paragraph("O Google publicou no blog do Google Cloud um texto em que reconhecia que as respostas de IA levam muito menos gente a abrir os sites originais. A publicação saiu do ar logo depois, mas o Search Engine Roundtable a recuperou.".into()),
+            Block::Heading("O que os números mostram".into()),
+            Block::Paragraph("Segundo a Pew Research Center, os cliques caem quase pela metade quando a busca mostra um resumo de IA. No Brasil, um levantamento da Read AI de 2025 apontou quedas de até 40% no tráfego orgânico de criadores.".into()),
+            Block::Quote("Os cliques caem quase pela metade.".into()),
+            Block::Paragraph("Os números brasileiros motivaram um pedido de investigação ao Cade. Na semana passada, o Google também começou a exibir anúncios dentro dos resumos de IA no país.".into()),
+            Block::Heading("O que o Google diz".into()),
+            Block::Paragraph("O texto apagado tratava como rompido um acordo de 25 anos entre quem publica e quem busca. O CEO do Google, Sundar Pichai, discorda da ideia de que as visitas aos sites cheguem a zero.".into()),
+        ];
+
         let articles = vec![
-            news(
-                1,
-                "Google finalmente admite que seus resumos derrubam audiência de sites (e volta atrás)",
-                "A empresa publicou e depois apagou um texto que reconhecia a queda de visitas causada pelas respostas de IA na busca.",
-                &business,
-                &tecnoblog,
-                "https://tecnoblog.net/",
-                "há 1 h",
-            ),
+            lead,
             news(
                 3,
                 "Anthropic and OpenAI Launch New AI Models With Stronger Offensive Cyber Capabilities",
@@ -144,10 +161,11 @@ impl FeedRepository for SampleFeed {
     }
 }
 
-fn topic(id: u64, name: &str) -> Topic {
+fn topic(id: u64, name: &str, keywords: &[&str]) -> Topic {
     Topic {
         id,
         name: name.into(),
+        keywords: keywords.iter().map(|word| word.to_string()).collect(),
     }
 }
 
@@ -187,7 +205,10 @@ fn news(
         topic: topic.clone(),
         source: source.clone(),
         url: url.into(),
+        author: None,
         published: published.into(),
+        published_full: None,
+        blocks: Vec::new(),
     }
 }
 
@@ -203,6 +224,15 @@ mod tests {
         let ids: HashSet<_> = articles.iter().map(|item| item.id).collect();
         assert_eq!(articles.len(), 8);
         assert_eq!(ids.len(), articles.len());
+    }
+
+    #[test]
+    fn every_article_has_a_listed_topic() {
+        let feed = SampleFeed::new();
+        let topics = feed.topics().unwrap();
+        for article in feed.articles().unwrap() {
+            assert!(topics.contains(&article.topic), "{}", article.title);
+        }
     }
 
     #[test]

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }}{% endblock %}
+{% block page_class %}reading{% endblock %}
+{% block content %}
+<header class="article-head">
+  <a class="back" href="/">Voltar para hoje</a>
+  <p class="topic"><a href="/topics/{{ article.topic.id }}">{{ article.topic.name }}</a></p>
+  <h1 tabindex="-1">{{ article.title }}</h1>
+  <p class="summary">{{ article.summary }}</p>
+  <p class="meta">{{ article.byline() }}<span class="date">{{ article.date() }}</span></p>
+  <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Ler em {{ article.source.name }}</a>
+</header>
+<div class="article-body">
+  <div class="photo article-photo"></div>
+  {% if article.blocks.is_empty() %}
+  <p class="long">{{ article.summary }}</p>
+  {% endif %}
+  {% for block in article.blocks %}
+  {% match block %}
+  {% when Block::Heading with (text) %}<h2>{{ text }}</h2>
+  {% when Block::Paragraph with (text) %}<p class="long">{{ text }}</p>
+  {% when Block::Quote with (text) %}<blockquote>{{ text }}</blockquote>
+  {% endmatch %}
+  {% endfor %}
+  <p class="note">Resumo de exemplo, feito a partir do conteúdo de {{ article.source.name }}.</p>
+  {% if !next.is_empty() %}
+  <section>
+    <h2>Leia depois</h2>
+    {% for item in next %}
+    <article class="next">
+      <div class="next-text">
+        <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
+        <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
+        <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+      </div>
+      <div class="photo"></div>
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
