@@ -1,6 +1,6 @@
 //! Notícias, fontes e temas de exemplo, até o site ser ligado à coleta.
 //!
-//! Os links levam à página inicial de cada fonte, não à matéria.
+//! Os links das notícias levam à página inicial de cada fonte, não à matéria. Os dos vídeos abrem o vídeo.
 
 use super::{FeedRepository, RepositoryError};
 use crate::domain::{Article, Block, Figure, Notify, Source, SourceKind, Topic};
@@ -132,6 +132,54 @@ impl SampleFeed {
                 "https://huggingface.co/blog",
                 "30 nov.",
             ),
+            video(
+                2,
+                "COMO EU USO IA MELHOR QUE 99% DOS DEVS",
+                &agents,
+                &lucas,
+                "sIHSBcusXvQ",
+                "há 3 dias",
+            ),
+            video(
+                10,
+                "QUEM É LUCAS MARUJO?",
+                &agents,
+                &lucas,
+                "LjI58ZX8dnY",
+                "há 9 dias",
+            ),
+            video(
+                11,
+                "Como usar o Octo by Marujo Dev",
+                &agents,
+                &lucas,
+                "MC0bcr4_gVs",
+                "há 1 mês",
+            ),
+            video(
+                12,
+                "É ASSIM QUE MALANDRO ESTUDA E SE DIVERTE",
+                &tools,
+                &guilherme,
+                "x3S7O2bnE6A",
+                "há 5 dias",
+            ),
+            video(
+                13,
+                "COMO EU ESTUDO TEORIA E PRÁTICA COM I.A HOJE EM DIA",
+                &tools,
+                &guilherme,
+                "_vxSNdqr27w",
+                "há 7 dias",
+            ),
+            video(
+                14,
+                "PARE DE FALAR “TIPO ASSIM” IMEDIATAMENTE",
+                &tools,
+                &guilherme,
+                "lBAYdAU4jqg",
+                "há 13 dias",
+            ),
         ];
 
         let sources = vec![
@@ -201,6 +249,19 @@ fn channel(id: u64, name: &str, link: &str, topic_ids: &[u64]) -> Source {
     }
 }
 
+fn video(
+    id: u64,
+    title: &str,
+    topic: &Topic,
+    channel: &Source,
+    video_id: &str,
+    published: &str,
+) -> Article {
+    let summary = format!("Vídeo do canal {}.", channel.name);
+    let url = format!("https://www.youtube.com/watch?v={video_id}");
+    news(id, title, &summary, topic, channel, &url, published)
+}
+
 fn news(
     id: u64,
     title: &str,
@@ -236,7 +297,7 @@ mod tests {
     fn article_ids_are_unique() {
         let articles = SampleFeed::new().articles().unwrap();
         let ids: HashSet<_> = articles.iter().map(|item| item.id).collect();
-        assert_eq!(articles.len(), 8);
+        assert_eq!(articles.len(), 14);
         assert_eq!(ids.len(), articles.len());
     }
 

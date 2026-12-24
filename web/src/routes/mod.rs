@@ -2,6 +2,7 @@
 
 mod article;
 mod home;
+mod manifest;
 mod settings;
 mod sources;
 mod topic;
@@ -30,6 +31,7 @@ pub fn router(feed: Feed, static_dir: &Path) -> Router {
         .route("/sources/new", get(sources::add))
         .route("/sources/{id}/edit", get(sources::edit))
         .route("/settings", get(settings::show))
+        .route("/site.webmanifest", get(manifest::show))
         .nest_service("/static", ServeDir::new(static_dir))
         .fallback(|| async { AppError::NotFound })
         .with_state(feed)

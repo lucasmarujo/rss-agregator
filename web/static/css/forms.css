@@ -70,10 +70,11 @@
 /* Leitura */
 html:not(.js) #settings { display: none; }
 .settings-list { border-bottom: 2px solid var(--line); }
-.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-content: start; min-height: 84px; padding: 14px 0 12px; border-top: 2px solid var(--line); cursor: pointer; }
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-content: start; min-height: 84px; padding: 14px 0 12px; border-top: 2px solid var(--line); }
+label.setting { cursor: pointer; }
 .setting-name { font-weight: 600; font-size: 20px; line-height: 25px; }
 .setting-about { grid-row: 2; margin-top: 3px; font-size: 17px; line-height: 21px; color: var(--text-muted); }
-.setting .switch { grid-area: 1 / 2 / span 2; align-self: center; }
+.setting > :is(.switch, .button) { grid-area: 1 / 2 / span 2; align-self: center; }
 
 /* Chaves de ligar e desligar */
 .switches { margin-top: 24px; border-bottom: 2px solid var(--line); }

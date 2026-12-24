@@ -8,7 +8,7 @@
   <h1 tabindex="-1">{{ article.title }}</h1>
   <p class="summary">{{ article.summary }}</p>
   <p class="meta">{{ article.byline() }}<span class="only-jornal">, </span><span class="date">{{ article.date() }}</span></p>
-  <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Ler em {{ article.source.name }}</a>
+  <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}Assistir no YouTube{% else %}Ler em {{ article.source.name }}{% endif %}</a>
 </header>
 <div class="article-body">
   <div class="article-top">

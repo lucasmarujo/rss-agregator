@@ -20,22 +20,45 @@
 {% endif %}
 <section class="feed">
   <h2 class="section-title">Chegou com a onda</h2>
-  {% if lead.is_none() %}
+  {% if lead.is_none() && videos.is_empty() %}
   <p>Nenhuma notícia por enquanto.</p>
-  {% else %}
+  {% endif %}
+  {% if !news.is_empty() %}
   <ul class="rows">
     {% for item in news %}
-    <li class="news with-photo">
-      <div class="news-text">
-        <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
-        <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
-        <p class="summary">{{ item.summary }}</p>
-        <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
-      </div>
-      <div class="photo"></div>
-    </li>
+    {% include "components/news_item.html" %}
     {% endfor %}
   </ul>
+  {% endif %}
+  {% if !videos.is_empty() %}
+  <section class="block">
+    <h2 class="section-title">Vídeos dos seus canais</h2>
+    <ul class="cards">
+      {% for item in videos %}
+      <li class="card">
+        <div class="photo">
+          <span class="play"><svg viewBox="0 0 6 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FFFFFF" d="M0 0h2v1h2v1h1v1h1v1H5v1H4v1H2v1H0z"/></svg></span>
+        </div>
+        <div class="card-text">
+          <p class="kicker">Vídeo em destaque</p>
+          <h3><a class="cover" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
+          <p class="meta">{{ item.source.name }} no YouTube, {{ item.published }}</p>
+          <span class="button watch" aria-hidden="true">Assistir</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if !more.is_empty() %}
+  <section class="block">
+    <h2 class="section-title">Mais notícias</h2>
+    <ul class="rows">
+      {% for item in more %}
+      {% include "components/news_item.html" %}
+      {% endfor %}
+    </ul>
+  </section>
   {% endif %}
 </section>
 {% endblock %}

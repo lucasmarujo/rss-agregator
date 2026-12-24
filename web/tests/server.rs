@@ -63,6 +63,34 @@ async fn home_shows_the_news() {
 }
 
 #[tokio::test]
+async fn home_shows_videos_between_the_news() {
+    let response = get("/").await;
+    let link = "href=\"https://www.youtube.com/watch?v=sIHSBcusXvQ\" target=\"_blank\"";
+    let places = [
+        "OpenAI encerra testes",
+        "Vídeos dos seus canais",
+        link,
+        "Lucas Marujo no YouTube, há 3 dias",
+        "Mais notícias",
+        "Gemini repete",
+    ]
+    .map(|text| {
+        response
+            .find(text)
+            .unwrap_or_else(|| panic!("faltou {text:?} em {response}"))
+    });
+    assert!(places.is_sorted(), "fora de ordem: {places:?}");
+}
+
+#[tokio::test]
+async fn video_page_opens_on_youtube() {
+    let response = get("/articles/2").await;
+    assert!(response.contains("Assistir no YouTube"), "{response}");
+    let article = get("/articles/1").await;
+    assert!(!article.contains("youtube.com/watch"), "{article}");
+}
+
+#[tokio::test]
 async fn unknown_page_answers_404() {
     for path in [
         "/nao-existe",
@@ -88,6 +116,19 @@ async fn serves_static_files_only() {
     for path in ["/static/../Cargo.toml", "/static/%2e%2e/Cargo.toml"] {
         let response = get(path).await;
         assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
+    }
+}
+
+#[tokio::test]
+async fn manifest_lets_the_site_be_installed() {
+    assert!(get("/").await.contains("href=\"/site.webmanifest\""));
+    let response = get("/site.webmanifest").await;
+    assert!(response.contains("content-type: application/manifest+json"));
+    let name = format!("\"name\": \"{SITE_NAME}\"");
+    assert!(response.contains(&name), "faltou {name} em {response}");
+    for icon in ["/static/img/icon-192.png", "/static/img/icon-512.png"] {
+        assert!(response.contains(icon), "faltou {icon} em {response}");
+        assert!(get(icon).await.contains("content-type: image/png"));
     }
 }
 

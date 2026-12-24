@@ -1,0 +1,9 @@
+<li class="news with-photo">
+  <div class="news-text">
+    <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
+    <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
+    <p class="summary">{{ item.summary }}</p>
+    <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+  </div>
+  <div class="photo"></div>
+</li>
