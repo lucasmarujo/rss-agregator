@@ -1,0 +1,19 @@
+<label class="field-label" for="source-name">Nome</label>
+<input class="field short" id="source-name" name="name" maxlength="80" required value="{% if let Some(source) = source %}{{ source.name }}{% endif %}">
+<fieldset class="choice">
+  <legend>Temas</legend>
+  <div class="options">
+    {% for topic in topics %}
+    <label class="option{% if loop.index > 3 %} other{% endif %}"><input type="checkbox" name="topic" value="{{ topic.id }}"{% if let Some(source) = source %}{% if source.topic_ids.contains(topic.id) %} checked{% endif %}{% endif %}><span>{{ topic.name }}</span></label>
+    {% endfor %}
+    <button class="button soft small" id="other-topics" type="button">Outro tema</button>
+  </div>
+</fieldset>
+<fieldset class="choice">
+  <legend>Quando avisar no desktop</legend>
+  <div class="options">
+    {% for notify in crate::domain::Notify::EVERY %}
+    <label class="option"><input type="radio" name="notify" value="{{ notify.value() }}"{% if let Some(source) = source %}{% if source.notify == notify %} checked{% endif %}{% else if notify == crate::domain::Notify::Important %} checked{% endif %}><span>{{ notify.option() }}</span></label>
+    {% endfor %}
+  </div>
+</fieldset>

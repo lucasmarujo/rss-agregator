@@ -56,9 +56,16 @@ async fn home_shows_the_news() {
 
 #[tokio::test]
 async fn unknown_page_answers_404() {
-    let response = get("/nao-existe").await;
-    assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
-    assert!(response.contains("Página não encontrada"), "{response}");
+    for path in [
+        "/nao-existe",
+        "/sources/999/edit",
+        "/sources/abc/edit",
+        "/sources/n/edit",
+    ] {
+        let response = get(path).await;
+        assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
+        assert!(response.contains("Página não encontrada"), "{response}");
+    }
 }
 
 #[tokio::test]
@@ -111,8 +118,9 @@ async fn sources_lists_every_source() {
         assert!(response.contains(&title), "faltou {title} em {response}");
     }
     for text in [
-        "Canal do YouTube, Avisa de tudo",
-        "RSS, Avisa só o importante",
+        "<span class=\"kind\">Canal do YouTube</span>, <span class=\"notify\">Avisa de tudo</span>",
+        "<span class=\"kind\">RSS</span>, <span class=\"notify\">Avisa só o importante</span>",
+        "href=\"/sources/3/edit\"",
     ] {
         assert!(response.contains(text), "faltou {text:?} em {response}");
     }
@@ -140,8 +148,31 @@ async fn new_source_page_has_the_form_choices() {
 }
 
 #[tokio::test]
+async fn edit_source_page_fills_the_form() {
+    let response = get("/sources/3/edit").await;
+    for text in [
+        "value=\"Lucas Marujo\"",
+        "value=\"2\" checked><span>Agentes</span>",
+        "value=\"1\"><span>Modelos</span>",
+        "value=\"all\" checked>",
+        "name=\"shorts\">",
+        "name=\"lives\" checked>",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+}
+
+#[tokio::test]
+async fn edit_page_waits_for_the_browser_when_the_source_is_there() {
+    let response = get("/sources/n1/edit").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    assert!(response.contains("Esta fonte não está salva neste navegador."));
+    assert!(response.contains("data-id=\"n1\""), "{response}");
+}
+
+#[tokio::test]
 async fn data_error_hides_the_details() {
-    for path in ["/", "/sources", "/sources/new"] {
+    for path in ["/", "/sources", "/sources/new", "/sources/1/edit"] {
         let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), path).await;
         assert!(response.starts_with("HTTP/1.1 500"), "{response}");
         assert!(response.contains("Algo deu errado"), "{response}");
@@ -155,6 +186,7 @@ async fn menu_marks_only_the_current_page() {
         ("/", "Hoje"),
         ("/sources", "Suas fontes"),
         ("/sources/new", "Suas fontes"),
+        ("/sources/3/edit", "Suas fontes"),
         ("/settings", "Configurações"),
     ] {
         let response = get(path).await;

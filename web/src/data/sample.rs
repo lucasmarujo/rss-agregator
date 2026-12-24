@@ -20,15 +20,15 @@ impl SampleFeed {
         let business = topic(5, "Negócios");
         let hardware = topic(6, "Hardware");
 
-        let tecnoblog = source(1, "Tecnoblog", "tecnoblog.net");
-        let hacker_news = source(2, "The Hacker News", "thehackernews.com");
+        let tecnoblog = source(1, "Tecnoblog", "tecnoblog.net", &[2, 5]);
+        let hacker_news = source(2, "The Hacker News", "thehackernews.com", &[1]);
         let lucas = Source {
             notify: Notify::All,
-            ..channel(3, "Lucas Marujo", "youtube.com/@lucas.marujo")
+            ..channel(3, "Lucas Marujo", "youtube.com/@lucas.marujo", &[2])
         };
-        let windows_latest = source(4, "Windows Latest", "windowslatest.com");
-        let hugging_face = source(5, "Hugging Face", "huggingface.co/blog");
-        let guilherme = channel(6, "Guilherme Pc", "youtube.com/@pctheone");
+        let windows_latest = source(4, "Windows Latest", "windowslatest.com", &[3]);
+        let hugging_face = source(5, "Hugging Face", "huggingface.co/blog", &[4]);
+        let guilherme = channel(6, "Guilherme Pc", "youtube.com/@pctheone", &[3]);
 
         let articles = vec![
             news(
@@ -151,20 +151,23 @@ fn topic(id: u64, name: &str) -> Topic {
     }
 }
 
-fn source(id: u64, name: &str, link: &str) -> Source {
+fn source(id: u64, name: &str, link: &str, topic_ids: &[u64]) -> Source {
     Source {
         id,
         name: name.into(),
         kind: SourceKind::Feed,
         link: link.into(),
         notify: Notify::Important,
+        topic_ids: topic_ids.to_vec(),
+        shorts: false,
+        lives: true,
     }
 }
 
-fn channel(id: u64, name: &str, link: &str) -> Source {
+fn channel(id: u64, name: &str, link: &str, topic_ids: &[u64]) -> Source {
     Source {
         kind: SourceKind::Youtube,
-        ..source(id, name, link)
+        ..source(id, name, link, topic_ids)
     }
 }
 

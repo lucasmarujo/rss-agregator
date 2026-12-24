@@ -1,7 +1,7 @@
 import { $ } from "./dom.ts";
 import { setUpNavigation } from "./navigate.ts";
 import { setUpScenery } from "./scenery.ts";
-import { setUpNewSource, setUpSourceList } from "./sources.ts";
+import { setUpEditSource, setUpNewSource, setUpSourceList } from "./sources.ts";
 
 const refreshScenery = setUpScenery();
 
@@ -9,6 +9,7 @@ const refreshScenery = setUpScenery();
 function setUpPage(): void {
   if ($(".source-list")) setUpSourceList();
   if ($("#test-source")) setUpNewSource();
+  if ($("#edit-source")) setUpEditSource();
 }
 
 setUpPage();

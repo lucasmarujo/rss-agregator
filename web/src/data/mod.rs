@@ -14,6 +14,10 @@ pub trait FeedRepository: Send + Sync {
     fn articles(&self) -> Result<Vec<Article>, RepositoryError>;
     /// Fontes que o leitor acompanha.
     fn sources(&self) -> Result<Vec<Source>, RepositoryError>;
+    fn source(&self, id: u64) -> Result<Option<Source>, RepositoryError> {
+        Ok(self.sources()?.into_iter().find(|item| item.id == id))
+    }
+
     /// Temas, na ordem em que aparecem para escolher.
     fn topics(&self) -> Result<Vec<Topic>, RepositoryError>;
 }

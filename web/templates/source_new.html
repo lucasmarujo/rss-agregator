@@ -10,30 +10,12 @@
 </form>
 <p class="help" id="link-help">Aceita canal do YouTube, repositório do GitHub, blog, site ou feed RSS.</p>
 <p class="notice" id="test-result" role="status" hidden></p>
-<form id="source-form" hidden>
+<form id="source-form" autocomplete="off" hidden>
   <h2 class="form-title" id="source-kind"></h2>
-  <label class="field-label" for="source-name">Nome</label>
-  <input class="field short" id="source-name" name="name" maxlength="80" required autocomplete="off">
-  <fieldset class="choice">
-    <legend>Temas</legend>
-    <div class="options">
-      {% for topic in topics %}
-      <label class="option{% if loop.index > 3 %} other{% endif %}"><input type="checkbox" name="topic" value="{{ topic.id }}"><span>{{ topic.name }}</span></label>
-      {% endfor %}
-      <button class="button soft small" id="other-topics" type="button">Outro tema</button>
-    </div>
-  </fieldset>
-  <fieldset class="choice">
-    <legend>Quando avisar no desktop</legend>
-    <div class="options">
-      {% for notify in crate::domain::Notify::EVERY %}
-      <label class="option"><input type="radio" name="notify" value="{{ notify.value() }}"{% if notify == crate::domain::Notify::Important %} checked{% endif %}><span>{{ notify.option() }}</span></label>
-      {% endfor %}
-    </div>
-  </fieldset>
+  {% include "components/source_fields.html" %}
   <p class="actions save"><button class="button" type="submit">Salvar fonte</button><a class="button soft" href="/sources">Cancelar</a></p>
 </form>
 {% for source in sources %}
-<template class="followed" data-link="{{ source.link }}"></template>
+<template class="known" data-id="{{ source.id }}" data-name="{{ source.name }}" data-link="{{ source.link }}"></template>
 {% endfor %}
 {% endblock %}

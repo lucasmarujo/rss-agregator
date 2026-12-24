@@ -61,4 +61,8 @@ pub struct Source {
     /// Endereço sem "https://", no formato de `ts/link.ts`.
     pub link: String,
     pub notify: Notify,
+    pub topic_ids: Vec<u64>,
+    /// Shorts e lives só valem para canais do YouTube.
+    pub shorts: bool,
+    pub lives: bool,
 }
