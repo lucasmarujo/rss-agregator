@@ -1,0 +1,21 @@
+/* A barra do alto: nome e abas. As medidas são as de uma tela de 1440px. */
+[data-style="orla"] .home .top { --t: min(100cqw / 1440, 1.15px); position: relative; z-index: 2; align-self: start; flex-wrap: nowrap; gap: 0 26px; width: 100%; max-width: none; margin: 0; padding: 28px calc(72 * var(--t)) 0; color: var(--on-sand); }
+/* Nome e abas na mesma linha, dentro de um contorno só. Nas outras páginas da Orla, esta caixa não existe para o desenho. */
+.bar { display: contents; }
+[data-style="orla"] .home .bar { --s: 4px; position: relative; display: flex; flex: none; align-items: center; gap: 34px; height: 64px; padding: 0 24px 0 14px; background: var(--on-sand); clip-path: var(--corner); isolation: isolate; }
+/* O recorte dos cantos cortaria uma borda comum. O contorno é a cor de trás, que sobra em volta da areia. */
+[data-style="orla"] .home .bar::before { content: ""; position: absolute; z-index: -1; inset: 2px; background: var(--sand); clip-path: var(--corner); }
+[data-style="orla"] .home .logo { gap: 12px; font-size: 52px; }
+[data-style="orla"] .home .logo-mark { width: 48px; height: 48px; }
+[data-style="orla"] .home .menu { flex-wrap: nowrap; }
+
+/* Telas menores: nome na primeira linha, abas na segunda. */
+@media (max-width: 1100px) {
+  [data-style="orla"] .home .top { flex-wrap: wrap; gap: 8px 24px; padding: 16px 24px; }
+  [data-style="orla"] .home .bar { display: contents; }
+  [data-style="orla"] .home .logo { margin: 0 0 0 -3px; gap: 10px; font-size: 53px; }
+  [data-style="orla"] .home .menu { order: 1; flex: 1 0 100%; flex-wrap: wrap; padding: 8px 0 12px; }
+}
+@media (max-width: 640px) {
+  [data-style="orla"] .home .menu { gap: 8px 24px; }
+}

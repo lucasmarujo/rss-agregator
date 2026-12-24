@@ -11,6 +11,7 @@
   --button-on-water: #17171B;
   --pink: #FF7DB4;
   --menu-current: var(--pink);
+  --on-sand: light-dark(#0F2A66, #FFFFFF);
   --sand: light-dark(#EED6A6, #17171B);
   --back: var(--sand);
   --text: light-dark(#0F2A66, #FFFFFF);

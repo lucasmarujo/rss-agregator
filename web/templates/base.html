@@ -9,6 +9,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/header.css">
   <link rel="stylesheet" href="/static/css/forms.css">
   <link rel="stylesheet" href="/static/css/scene.css">
   <link rel="stylesheet" href="/static/css/orla.css">
@@ -22,8 +23,10 @@
   {% include "components/scene.html" %}
   <div class="shore" aria-hidden="true"></div>
   <header class="top">
-    {% include "components/logo.html" %}
-    {% include "components/menu.html" %}
+    <div class="bar">
+      {% include "components/logo.html" %}
+      {% include "components/menu.html" %}
+    </div>
   </header>
   <main class="sheet" id="content">
     {% block content %}{% endblock %}
