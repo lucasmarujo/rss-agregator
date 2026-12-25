@@ -181,7 +181,17 @@ fn ignores_a_source_deleted_during_the_fetch() {
         content_hash: "x".into(),
     };
 
-    assert_eq!(save(&mut connection, 9, &collected, NOW).unwrap(), 0);
+    let deleted = DueSource {
+        id: 9,
+        url: "https://example.com/feed".into(),
+        validators: Validators::default(),
+        content_hash: None,
+        failure_count: 0,
+        fetch_interval: None,
+        link_host: None,
+    };
+
+    assert_eq!(save(&mut connection, &deleted, &collected, NOW).unwrap(), 0);
 }
 
 #[test]
@@ -198,6 +208,51 @@ fn run_collects_without_waiting_for_the_first_tick() {
     assert!(ended.is_err());
     assert_eq!(field::<i64>(&connection, "failure_count"), 0);
     assert!(field::<i64>(&connection, "next_fetch_at") > 0);
+}
+
+#[test]
+fn follows_the_rules_of_each_source() {
+    let mut connection = database();
+    let url = serve(|_, _| {
+        reply(
+            "200 OK",
+            "",
+            &feed(&["/news.example/a", "/www.news.example/b", "/other.example/c"]),
+        )
+    });
+    add_source(&connection, url.as_str());
+    let settings = r#"{"version":1,"fetch_interval":86400,"link_host":"news.example"}"#;
+    connection
+        .execute("UPDATE source SET settings = ?1", [settings])
+        .unwrap();
+
+    assert_eq!(collect_at(&mut connection, NOW), report(1, 0, 2));
+
+    let next: i64 = field(&connection, "next_fetch_at");
+    assert!((NOW + DAY..=NOW + DAY + MAX_JITTER).contains(&next));
+}
+
+#[test]
+fn recognizes_links_of_the_allowed_site() {
+    let allowed = |link| points_to(link, "anthropic.com");
+
+    assert!(allowed("https://anthropic.com/news/a"));
+    assert!(allowed("https://www.anthropic.com/news/a"));
+    for link in [
+        "https://notanthropic.com/a",
+        "https://anthropic.com.evil.example/a",
+        "https://anthropic.com@evil.example/a",
+        "https://evil.example/anthropic.com",
+    ] {
+        assert!(!allowed(link), "{link}");
+    }
+}
+
+#[test]
+fn never_fetches_more_often_than_the_normal_interval() {
+    assert_eq!(success_delay(None, 0), INTERVAL);
+    assert_eq!(success_delay(Some(-5), 0), INTERVAL);
+    assert_eq!(success_delay(Some(DAY), 0), DAY);
 }
 
 #[test]

@@ -16,7 +16,7 @@ const MINUTE: i64 = 60;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
-/// Espera entre duas buscas da mesma fonte.
+/// Espera entre duas buscas da mesma fonte, se ela não pedir uma maior.
 const INTERVAL: i64 = 15 * MINUTE;
 /// Variação sorteada somada à espera, para as fontes não serem buscadas todas juntas.
 const MAX_JITTER: i64 = 3 * MINUTE;
@@ -86,7 +86,7 @@ pub async fn run_due(
         report.sources += 1;
         match result {
             Ok(collected) => {
-                report.new_articles += save(connection, source.id, &collected, now)?;
+                report.new_articles += save(connection, &source, &collected, now)?;
             }
             Err(failure) => {
                 report.failures += 1;
@@ -155,6 +155,10 @@ async fn collect(fetcher: Fetcher, source: DueSource, now: i64) -> Result<Collec
     let articles = rss::parse(&bytes, &url)?
         .into_iter()
         .filter_map(|item| Article::from_item(item, now))
+        .filter(|article| match &source.link_host {
+            Some(host) => points_to(&article.canonical_url, host),
+            None => true,
+        })
         .collect();
     Ok(Collected::Changed {
         articles,
@@ -163,17 +167,26 @@ async fn collect(fetcher: Fetcher, source: DueSource, now: i64) -> Result<Collec
     })
 }
 
+/// Diz se o link é do site `host` ou de um subdomínio dele.
+fn points_to(link: &str, host: &str) -> bool {
+    Url::parse(link).is_ok_and(|url| {
+        url.host_str()
+            .and_then(|found| found.strip_suffix(host))
+            .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    })
+}
+
 /// Grava o resultado de uma fonte, tudo ou nada, e devolve quantos artigos são novos.
 fn save(
     connection: &mut Connection,
-    source_id: i64,
+    source: &DueSource,
     collected: &Collected,
     now: i64,
 ) -> Result<usize, StorageError> {
-    let next_fetch_at = now + success_delay(random());
+    let next_fetch_at = now + success_delay(source.fetch_interval, random());
     match collected {
         Collected::Unchanged => {
-            storage::mark_unchanged(connection, source_id, next_fetch_at)?;
+            storage::mark_unchanged(connection, source.id, next_fetch_at)?;
             Ok(0)
         }
         Collected::Changed {
@@ -184,7 +197,7 @@ fn save(
             let transaction = connection.transaction()?;
             let exists = storage::mark_fetched(
                 &transaction,
-                source_id,
+                source.id,
                 validators,
                 content_hash,
                 next_fetch_at,
@@ -192,15 +205,16 @@ fn save(
             if !exists {
                 return Ok(0);
             }
-            let saved = storage::save_articles(&transaction, source_id, articles, now)?;
+            let saved = storage::save_articles(&transaction, source.id, articles, now)?;
             transaction.commit()?;
             Ok(saved)
         }
     }
 }
 
-fn success_delay(random: u64) -> i64 {
-    INTERVAL + jitter(random)
+/// Uma fonte pode pedir uma espera maior que a normal, nunca menor.
+fn success_delay(fetch_interval: Option<i64>, random: u64) -> i64 {
+    fetch_interval.unwrap_or(INTERVAL).max(INTERVAL) + jitter(random)
 }
 
 /// Dobra a espera a cada falha seguida. Se o site pedir mais tempo, respeita.

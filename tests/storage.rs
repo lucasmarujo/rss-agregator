@@ -411,6 +411,8 @@ fn returns_what_the_last_fetch_saved() {
             validators: validators.clone(),
             content_hash: Some("hash".into()),
             failure_count: 1,
+            fetch_interval: None,
+            link_host: None,
         }]
     );
     assert!(!storage::mark_fetched(&connection, 9, &validators, "hash", NOW).unwrap());
