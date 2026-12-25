@@ -3,8 +3,8 @@ import { test } from "node:test";
 
 let turn = 0;
 
-/** Abre a página num navegador de mentira, com os cookies dados. */
-async function open(cookies: string) {
+/** Abre a página num navegador de mentira, com os cookies dados e o computador no claro ou no escuro. */
+async function open(cookies: string, darkComputer = false) {
   const root = { dataset: {} as Record<string, string>, classList: { add() {} } };
   let saved = cookies;
   const page = {
@@ -12,23 +12,25 @@ async function open(cookies: string) {
     get cookie() { return saved; },
     set cookie(value: string) { saved = value.split("; ")[0]; },
   };
-  Object.assign(globalThis, { document: page, window: globalThis, addEventListener() {} });
+  Object.assign(globalThis, { document: page, window: globalThis, addEventListener() {}, matchMedia: () => ({ matches: darkComputer }) });
   await import(`./start.ts?${++turn}`);
   return { root, cookies: () => saved };
 }
 
-test("sem escolha, vale o modo do computador", async () => {
-  assert.equal((await open("")).root.dataset.mode, "system");
+test("sem escolha, começa com o modo do computador", async () => {
+  assert.equal((await open("")).root.dataset.mode, "light");
+  assert.equal((await open("", true)).root.dataset.mode, "dark");
 });
 
 test("a escolha salva vale antes de a página aparecer", async () => {
-  assert.equal((await open("outro=1; mode=light")).root.dataset.mode, "light");
+  assert.equal((await open("outro=1; mode=light", true)).root.dataset.mode, "light");
   assert.equal((await open("mode=dark")).root.dataset.mode, "dark");
 });
 
 test("valor desconhecido no cookie cai no padrão", async () => {
-  for (const cookie of ["mode=roxo", "mode=", "darkmode=dark"]) {
-    assert.equal((await open(cookie)).root.dataset.mode, "system", cookie);
+  for (const cookie of ["mode=roxo", "mode=", "darkmode=dark", "mode=system"]) {
+    assert.equal((await open(cookie)).root.dataset.mode, "light", cookie);
+    assert.equal((await open(cookie, true)).root.dataset.mode, "dark", cookie);
   }
 });
 

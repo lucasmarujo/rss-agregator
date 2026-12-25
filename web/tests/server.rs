@@ -325,13 +325,14 @@ async fn settings_offers_the_two_styles() {
 }
 
 #[tokio::test]
-async fn settings_offers_the_three_modes() {
+async fn settings_offers_light_and_dark() {
     let response = get("/settings").await;
     assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
-    for mode in ["light", "dark", "system"] {
+    for mode in ["light", "dark"] {
         let choice = format!("name=\"mode\" value=\"{mode}\"");
         assert!(response.contains(&choice), "faltou {choice} em {response}");
     }
+    assert_eq!(response.matches("name=\"mode\"").count(), 2, "{response}");
 }
 
 #[tokio::test]

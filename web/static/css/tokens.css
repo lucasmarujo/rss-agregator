@@ -38,7 +38,7 @@
   --font-title: "Jersey 25", monospace;
   --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
 }
-/* Sem data-mode, ou com "system", vale o modo do computador. */
+/* Sem JavaScript não há data-mode, e vale o modo do computador. */
 [data-mode="light"] { color-scheme: light; }
 [data-mode="dark"] { color-scheme: dark; }
 

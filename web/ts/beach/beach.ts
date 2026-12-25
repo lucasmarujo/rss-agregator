@@ -10,6 +10,8 @@ import { buildWorld } from "./world.ts";
 const FRAME = 1000 / 10;
 /** Coluna da arte em que a areia livre acaba e começa a parte que a espuma molha, em quadradinhos. */
 const SAND_END = 76;
+/** Até que coluna da arte a espuma chega, na altura das abas, quando a onda sobe. */
+const MENU_FOAM = 66;
 /** Instante em que a cena começa, e que fica para quem prefere a cena parada: espuma no alto. */
 const STILL_TIME = 8.2;
 /** O quadro dos personagens na cena parada: Octo lendo e ninguém cortado pela borda. */
@@ -27,14 +29,15 @@ export interface Layout { cell: number; columns: number; rows: number; offsetX: 
 /**
  * O quadradinho quase não cresce com a tela: quem tem mais espaço vê mais praia.
  * `floor` é a altura até onde a cena fica livre. No Jornal, a folha cobre o resto.
+ * A onda começa depois do texto da manchete e das abas, que terminam em `textRight` e `menuRight`.
  */
-export function layoutFor(width: number, height: number, textRight: number, floor = height): Layout {
+export function layoutFor(width: number, height: number, textRight: number, floor = height, menuRight = 0): Layout {
   const wide = width > 1100;
   const cell = width > 2600 ? 8 : width >= 1200 ? 6 : 4;
   const columns = Math.ceil(width / cell);
   const rows = Math.ceil(height / cell);
   const offsetX = wide
-    ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - SAND_END)
+    ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - SAND_END, Math.ceil(menuRight / cell) + 2 - MENU_FOAM)
     : Math.max(4 - SAND_END, Math.round(columns * 0.62) - 121);
   // Com a folha na frente, a arte sobe para a crista da onda ficar no espaço livre.
   const offsetY = floor < height ? Math.round((floor * 0.6) / cell) - 52 : 0;
@@ -45,9 +48,7 @@ export function layoutFor(width: number, height: number, textRight: number, floo
 export async function startBeach(scene: HTMLElement): Promise<() => void> {
   const root = document.documentElement;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const darkSystem = matchMedia("(prefers-color-scheme: dark)");
-  const modeNow = (): Mode =>
-    root.dataset.mode === "dark" || (root.dataset.mode !== "light" && darkSystem.matches) ? "dark" : "light";
+  const modeNow = (): Mode => root.dataset.mode === "dark" ? "dark" : "light";
   const canvas = document.createElement("canvas");
   canvas.className = "beach-sea";
   const crowd = document.createElement("canvas");
@@ -74,6 +75,8 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     return null;
   });
   let art = await artFor(mode);
+  // A largura das abas depende da letra.
+  await document.fonts.ready;
   const drawings = await figures;
   let layout: Layout;
   let cast: Cast;
@@ -104,7 +107,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     const free = Math.min(height, floor?.offsetTop ?? height);
     // No Jornal, a manchete fica na folha, então não disputa espaço com a cena.
     const inside = (selector: string) => (free < height ? 0 : document.querySelector(selector)?.getBoundingClientRect().right ?? 0);
-    layout = layoutFor(scene.clientWidth, height, inside(".lead"), free);
+    layout = layoutFor(scene.clientWidth, height, inside(".lead"), free, inside(".menu"));
     const { cell, columns, rows, offsetX } = layout;
     old = null;
     canvas.width = columns;
@@ -252,7 +255,6 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     pointer.force = Math.min(1, pointer.force + 0.12);
   }, { passive: true });
   new ResizeObserver(refresh).observe(scene);
-  darkSystem.addEventListener("change", changeMode);
   new MutationObserver(changeMode).observe(root, { attributeFilter: ["data-mode"] });
   // O modo pode ter mudado enquanto as imagens carregavam.
   void changeMode();
