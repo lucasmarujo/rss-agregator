@@ -1,0 +1,125 @@
+//! Artigo limpo, pronto para ir ao banco.
+
+use super::{link, text};
+use crate::feed::FeedItem;
+
+const TITLE_LIMIT: usize = 300;
+const SUMMARY_LIMIT: usize = 500;
+/// Título tirado do resumo, quando o feed não manda um.
+const BORROWED_TITLE_LIMIT: usize = 120;
+
+/// Um item de feed com o link limpo e os textos sem HTML.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Article {
+    pub external_id: String,
+    pub canonical_url: String,
+    pub title: String,
+    pub summary: Option<String>,
+    pub author: Option<String>,
+    pub image_url: Option<String>,
+    pub published_at: Option<i64>,
+}
+
+impl Article {
+    /// Limpa um item. Devolve `None` se não sobrar título nem resumo para mostrar.
+    ///
+    /// `now` é a hora atual, em segundos desde 1970: data no futuro vira agora, para a
+    /// notícia não ficar presa no topo da lista.
+    pub fn from_item(item: FeedItem, now: i64) -> Option<Self> {
+        let clean = |html: Option<String>, limit| {
+            let text = text::shorten(&text::from_html(&html?), limit);
+            (!text.is_empty()).then_some(text)
+        };
+
+        let summary = clean(item.summary, SUMMARY_LIMIT);
+        let title = clean(item.title, TITLE_LIMIT).or_else(|| {
+            let summary = summary.as_deref()?;
+            Some(text::shorten(summary, BORROWED_TITLE_LIMIT))
+        })?;
+
+        Some(Self {
+            external_id: item.external_id,
+            canonical_url: link::canonical(&item.url),
+            // Resumo igual ao título não acrescenta nada.
+            summary: summary.filter(|summary| *summary != title),
+            title,
+            author: clean(item.author, TITLE_LIMIT),
+            image_url: item.image_url,
+            published_at: item.published_at.map(|date| date.min(now)),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: i64 = 1_000;
+
+    fn item() -> FeedItem {
+        FeedItem {
+            external_id: "1".into(),
+            url: "https://example.com/a?utm_source=rss".into(),
+            title: Some("New <em>model</em> &amp; tools".into()),
+            summary: Some("<p>A short summary.</p>".into()),
+            author: Some(" Ana ".into()),
+            image_url: Some("https://example.com/a.jpg".into()),
+            published_at: Some(900),
+        }
+    }
+
+    #[test]
+    fn cleans_the_link_and_the_texts() {
+        assert_eq!(
+            Article::from_item(item(), NOW),
+            Some(Article {
+                external_id: "1".into(),
+                canonical_url: "https://example.com/a".into(),
+                title: "New model & tools".into(),
+                summary: Some("A short summary.".into()),
+                author: Some("Ana".into()),
+                image_url: Some("https://example.com/a.jpg".into()),
+                published_at: Some(900),
+            })
+        );
+    }
+
+    #[test]
+    fn uses_the_summary_when_there_is_no_title() {
+        let article = Article::from_item(
+            FeedItem {
+                title: Some("<br>".into()),
+                ..item()
+            },
+            NOW,
+        )
+        .unwrap();
+
+        assert_eq!(article.title, "A short summary.");
+        assert_eq!(article.summary, None);
+    }
+
+    #[test]
+    fn drops_items_without_any_text() {
+        let empty = FeedItem {
+            title: None,
+            summary: Some("<img src='a.png'>".into()),
+            ..item()
+        };
+
+        assert_eq!(Article::from_item(empty, NOW), None);
+    }
+
+    #[test]
+    fn future_dates_become_now() {
+        let future = FeedItem {
+            published_at: Some(NOW + 5),
+            ..item()
+        };
+
+        assert_eq!(
+            Article::from_item(future, NOW).unwrap().published_at,
+            Some(NOW)
+        );
+    }
+}
