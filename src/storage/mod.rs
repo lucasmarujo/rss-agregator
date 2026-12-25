@@ -1,6 +1,7 @@
 //! Banco SQLite e suas migrações.
 
 mod articles;
+mod catalog;
 mod error;
 mod migrations;
 mod sources;
@@ -10,6 +11,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 pub use articles::save_articles;
+pub use catalog::add_catalog;
 pub use error::StorageError;
 pub use sources::{DueSource, due_sources, mark_failed, mark_fetched, mark_unchanged};
 

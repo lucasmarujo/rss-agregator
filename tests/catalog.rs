@@ -1,0 +1,88 @@
+//! Fontes prontas num banco em memória.
+
+use std::path::Path;
+
+use rss_agregator::storage::{self, DueSource};
+use rusqlite::Connection;
+
+fn database() -> Connection {
+    storage::open(Path::new(":memory:")).unwrap()
+}
+
+fn due(connection: &Connection) -> Vec<DueSource> {
+    storage::due_sources(connection, 0).unwrap()
+}
+
+#[test]
+fn adds_the_sources_ready_to_fetch() {
+    let mut connection = database();
+
+    assert_eq!(storage::add_catalog(&mut connection).unwrap(), 10);
+
+    let sources = due(&connection);
+    assert_eq!(sources.len(), 9);
+    assert!(sources.iter().all(|s| s.url.starts_with("https://")));
+}
+
+#[test]
+fn accepts_only_anthropic_links_from_the_community_feed() {
+    let mut connection = database();
+    storage::add_catalog(&mut connection).unwrap();
+
+    let restricted: Vec<_> = due(&connection)
+        .into_iter()
+        .filter_map(|source| Some((source.url, source.link_host?)))
+        .collect();
+
+    assert_eq!(restricted.len(), 1);
+    assert!(restricted[0].0.ends_with("feed_anthropic_news.xml"));
+    assert_eq!(restricted[0].1, "anthropic.com");
+}
+
+#[test]
+fn arxiv_starts_off_and_is_fetched_once_a_day() {
+    let mut connection = database();
+    storage::add_catalog(&mut connection).unwrap();
+    let arxiv = |source: &DueSource| source.url.contains("arxiv.org");
+    assert!(!due(&connection).iter().any(arxiv));
+
+    let changed = connection
+        .execute(
+            "UPDATE source SET enabled = 1 WHERE name = 'arXiv cs.AI' AND notify_level = 'nunca'",
+            [],
+        )
+        .unwrap();
+
+    assert_eq!(changed, 1);
+    let source = due(&connection).into_iter().find(arxiv).unwrap();
+    assert_eq!(source.fetch_interval, Some(24 * 60 * 60));
+}
+
+#[test]
+fn keeps_what_the_person_changed() {
+    let mut connection = database();
+    // A pessoa já tinha adicionado por conta própria uma fonte que é do catálogo.
+    connection
+        .execute(
+            "INSERT INTO source (name, url, kind, origin)
+             VALUES ('Minha', 'https://openai.com/news/rss.xml', 'rss', 'usuario')",
+            [],
+        )
+        .unwrap();
+    assert_eq!(storage::add_catalog(&mut connection).unwrap(), 9);
+    connection
+        .execute("UPDATE source SET enabled = 0", [])
+        .unwrap();
+
+    assert_eq!(storage::add_catalog(&mut connection).unwrap(), 0);
+
+    assert!(due(&connection).is_empty());
+    let name: String = connection
+        .query_row(
+            "SELECT name FROM source WHERE url = 'https://openai.com/news/rss.xml'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(name, "Minha");
+}
