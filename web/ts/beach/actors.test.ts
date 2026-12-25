@@ -22,7 +22,9 @@ function stageFor(style: Style, width: number, height: number, floor: number, sc
   // As mesmas contas de orla.css.
   const t = wide ? Math.min(full, Math.max(0.78, (screen - 120) / 622)) : full;
   const rise = wide ? Math.max(0, 190 * t - Math.max(104, Math.min(190 * t, screen - 16 - 622 * t))) : 0;
-  const { cell, offsetX } = layoutFor(width, height, wide ? 72 * full + 530 * t : 0, floor);
+  // Onde as abas terminam, pelas contas de header.css.
+  const menuRight = 72 * full + 446 + 176 * Math.max(0, Math.min(1, (width - 1280) / 320));
+  const { cell, offsetX } = layoutFor(width, height, wide ? 72 * full + 530 * t : 0, floor, wide ? menuRight : 0);
   return { width, height: floor, shore: offsetX * cell, button: wide ? 72 * full + 139 : 0, pixel: castFor(style, width).pixel(t), rise, indent: 72 * (full - t) };
 }
 

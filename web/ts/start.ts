@@ -4,7 +4,8 @@
   /** O primeiro valor de cada lista é o que vale para quem nunca escolheu. */
   const options: Record<PrefKey, string[]> = {
     style: ["orla", "jornal"],
-    mode: ["system", "light", "dark"],
+    // Sem escolha, começa com as cores do computador.
+    mode: matchMedia("(prefers-color-scheme: dark)").matches ? ["dark", "light"] : ["light", "dark"],
     images: ["on", "off"],
     newtab: ["on", "off"],
   };

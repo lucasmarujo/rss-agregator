@@ -129,9 +129,9 @@ async fn unknown_page_answers_404() {
 
 #[tokio::test]
 async fn serves_static_files_only() {
-    let font = get("/static/fonts/Jersey10-Regular.ttf").await;
+    let font = get("/static/fonts/Jersey25-Regular.woff2").await;
     assert!(font.starts_with("HTTP/1.1 200 OK"), "fonte não encontrada");
-    assert!(font.contains("content-type: font/ttf"), "tipo errado");
+    assert!(font.contains("content-type: font/woff2"), "tipo errado");
     for path in ["/static/../Cargo.toml", "/static/%2e%2e/Cargo.toml"] {
         let response = get(path).await;
         assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
@@ -325,13 +325,14 @@ async fn settings_offers_the_two_styles() {
 }
 
 #[tokio::test]
-async fn settings_offers_the_three_modes() {
+async fn settings_offers_light_and_dark() {
     let response = get("/settings").await;
     assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
-    for mode in ["light", "dark", "system"] {
+    for mode in ["light", "dark"] {
         let choice = format!("name=\"mode\" value=\"{mode}\"");
         assert!(response.contains(&choice), "faltou {choice} em {response}");
     }
+    assert_eq!(response.matches("name=\"mode\"").count(), 2, "{response}");
 }
 
 #[tokio::test]
