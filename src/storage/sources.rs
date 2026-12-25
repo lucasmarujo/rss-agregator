@@ -1,0 +1,99 @@
+//! Estado da busca de cada fonte.
+
+use rusqlite::{Connection, params};
+
+use super::StorageError;
+use crate::feed::Validators;
+
+/// Uma fonte ligada que já passou da hora de ser buscada.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DueSource {
+    pub id: i64,
+    pub url: String,
+    pub validators: Validators,
+    pub content_hash: Option<String>,
+    /// Quantas buscas seguidas falharam.
+    pub failure_count: u32,
+}
+
+/// Lista as fontes vencidas, começando pela que espera há mais tempo.
+///
+/// Por enquanto, só as do adaptador `rss`, o único que existe.
+pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, StorageError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT id, url, etag, last_modified, content_hash, failure_count
+         FROM source
+         WHERE enabled = 1 AND next_fetch_at <= ?1 AND kind = 'rss'
+         ORDER BY next_fetch_at, id",
+    )?;
+    let sources = statement.query_map([now], |row| {
+        Ok(DueSource {
+            id: row.get(0)?,
+            url: row.get(1)?,
+            validators: Validators {
+                etag: row.get(2)?,
+                last_modified: row.get(3)?,
+            },
+            content_hash: row.get(4)?,
+            failure_count: row.get(5)?,
+        })
+    })?;
+    Ok(sources.collect::<Result<_, _>>()?)
+}
+
+/// Registra que a busca deu certo e nada mudou.
+pub fn mark_unchanged(
+    connection: &Connection,
+    source_id: i64,
+    next_fetch_at: i64,
+) -> Result<(), StorageError> {
+    connection.execute(
+        "UPDATE source
+         SET next_fetch_at = ?2, failure_count = 0, failing_since = NULL, last_error = NULL
+         WHERE id = ?1",
+        params![source_id, next_fetch_at],
+    )?;
+    Ok(())
+}
+
+/// Registra que chegou conteúdo novo. Devolve `false` se a fonte foi apagada nesse meio tempo.
+pub fn mark_fetched(
+    connection: &Connection,
+    source_id: i64,
+    validators: &Validators,
+    content_hash: &str,
+    next_fetch_at: i64,
+) -> Result<bool, StorageError> {
+    let changed = connection.execute(
+        "UPDATE source
+         SET etag = ?2, last_modified = ?3, content_hash = ?4, next_fetch_at = ?5,
+             failure_count = 0, failing_since = NULL, last_error = NULL
+         WHERE id = ?1",
+        params![
+            source_id,
+            validators.etag,
+            validators.last_modified,
+            content_hash,
+            next_fetch_at,
+        ],
+    )?;
+    Ok(changed == 1)
+}
+
+/// Registra uma falha. `failing_since` guarda só a primeira da sequência.
+pub fn mark_failed(
+    connection: &Connection,
+    source_id: i64,
+    error: &str,
+    now: i64,
+    next_fetch_at: i64,
+) -> Result<(), StorageError> {
+    connection.execute(
+        "UPDATE source
+         SET next_fetch_at = ?4, failure_count = failure_count + 1,
+             failing_since = coalesce(failing_since, ?3), last_error = ?2
+         WHERE id = ?1",
+        params![source_id, error, now, next_fetch_at],
+    )?;
+    Ok(())
+}

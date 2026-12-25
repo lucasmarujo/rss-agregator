@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Example News</title>
+    <link>https://news.example.com</link>
+    <description>Invented news for the tests</description>
+    <item>
+      <title>Lab&#8217;s new model &amp; tools</title>
+      <link>https://news.example.com/new-model?utm_source=rss</link>
+      <guid isPermaLink="false">news-1</guid>
+      <dc:creator><![CDATA[Ana Example]]></dc:creator>
+      <pubDate>Mon, 21 Dec 2026 18:12:39 GMT</pubDate>
+      <description><![CDATA[<p>A <b>short</b> summary.</p>]]></description>
+      <media:thumbnail url="https://news.example.com/thumb.jpg"/>
+      <enclosure url="https://news.example.com/cover.png" type="image/png" length="100"/>
+    </item>
+    <item>
+      <title>Relative link, image as attachment</title>
+      <link>/relative</link>
+      <guid isPermaLink="false">news-2</guid>
+      <pubDate>Mon, 21 Dec 2026 15:12:39 -0300</pubDate>
+      <enclosure url="https://news.example.com/cover.png" type="image/png" length="100"/>
+    </item>
+    <item>
+      <title>Only a guid</title>
+      <guid>https://news.example.com/only-guid</guid>
+      <enclosure url="https://news.example.com/episode.mp3" type="audio/mpeg" length="100"/>
+    </item>
+    <item>
+      <link>https://news.example.com/no-title</link>
+      <description>Post without a title</description>
+      <pubDate>not a date</pubDate>
+    </item>
+    <item>
+      <title>Unsafe link</title>
+      <link>javascript:alert(1)</link>
+      <guid isPermaLink="false">news-5</guid>
+    </item>
+    <item>
+      <title>No link at all</title>
+      <guid isPermaLink="false">news-6</guid>
+    </item>
+  </channel>
+</rss>
