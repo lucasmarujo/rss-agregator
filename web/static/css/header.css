@@ -1,13 +1,19 @@
 /* A barra do alto: nome, abas e busca. É a mesma em Hoje e em todas as páginas do Jornal, para nada pular na troca. As medidas são as de uma tela de 1440px. */
 :is(.home, [data-style="jornal"]) .top { --t: min(100cqw / 1440, 1.15px); position: relative; z-index: 2; align-self: start; flex-wrap: nowrap; gap: 0 26px; width: 100%; max-width: none; margin: 0; padding: 28px calc(72 * var(--t)) 0; color: var(--on-sand); }
-/* Nome e abas na mesma linha, dentro de um contorno só. Nas outras páginas da Orla, esta caixa não existe para o desenho. */
+/* Nome e abas na mesma linha, direto sobre a areia. Nas outras páginas da Orla, esta caixa não existe para o desenho. */
 .bar { display: contents; }
-:is(.home, [data-style="jornal"]) .bar { --s: 4px; position: relative; display: flex; flex: none; align-items: center; gap: 34px; height: 64px; padding: 0 24px 0 14px; background: var(--on-sand); clip-path: var(--corner); isolation: isolate; }
-/* O recorte dos cantos cortaria uma borda comum. O contorno é a cor de trás, que sobra em volta da areia. */
-:is(.home, [data-style="jornal"]) .bar::before { content: ""; position: absolute; z-index: -1; inset: 2px; background: var(--sand); clip-path: var(--corner); }
+:is(.home, [data-style="jornal"]) .bar { display: flex; flex: none; align-items: center; gap: 34px; height: 64px; }
 :is(.home, [data-style="jornal"]) .logo { gap: 12px; font-size: 52px; }
 :is(.home, [data-style="jornal"]) .logo-mark { width: 48px; height: 48px; }
 :is(.home, [data-style="jornal"]) .menu { flex-wrap: nowrap; }
+/* A onda chega perto. De 1600px a 1280px, --g vai de 1px a 0 e encolhe a barra aos poucos, para as letras não ficarem em cima da espuma. */
+@media (min-width: 1101px) {
+  :is(.home, [data-style="jornal"]) .bar { --g: clamp(0px, (100vw - 1280px) / 320, 1px); gap: calc(16px + 18 * var(--g)); }
+  :is(.home, [data-style="jornal"]) .logo { gap: calc(8px + 4 * var(--g)); font-size: calc(37px + 15 * var(--g)); }
+  :is(.home, [data-style="jornal"]) .logo-mark { width: calc(36px + 12 * var(--g)); height: calc(36px + 12 * var(--g)); }
+  :is(.home, [data-style="jornal"]) .menu { column-gap: calc(14px + 22 * var(--g)); }
+  :is(.home, [data-style="jornal"]) .menu a { font-size: calc(16px + 3 * var(--g)); }
+}
 
 .top-search { display: none; align-items: center; flex: 0 1 260px; min-width: 0; height: 46px; margin: 0 0 0 auto; border: 2px solid; background: light-dark(rgb(255 249 236 / .9), rgb(23 23 27 / .8)); color: var(--on-sand); }
 .js .home .top-search { display: flex; }
