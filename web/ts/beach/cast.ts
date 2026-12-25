@@ -36,11 +36,12 @@ const ORLA_WIDE: Cast = {
       ],
     },
     {
-      sprite: "crab", along: "left", enter: -50, from: [171, -7],
+      // Passa entre Octo e a água.
+      sprite: "crab", along: "shore", enter: -50, from: [146, -7],
       legs: [
-        { to: [249, 134], frames: 54 }, { rest: "look", frames: 24 },
-        { to: [308, 215], frames: 32 }, { rest: "news", frames: 35 },
-        { to: [407, 374], frames: 47 },
+        { to: [194, 134], frames: 54 }, { rest: "look", frames: 24 },
+        { to: [252, 215], frames: 32 }, { rest: "news", frames: 35 },
+        { to: [377, 374], frames: 47 },
       ],
     },
   ],
