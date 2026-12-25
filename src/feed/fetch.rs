@@ -36,7 +36,8 @@ pub enum Fetched {
     },
 }
 
-/// Cliente de rede da coleta. Crie um só e use em todas as fontes.
+/// Cliente de rede da coleta. Crie um só: as cópias dividem as mesmas conexões.
+#[derive(Clone)]
 pub struct Fetcher {
     client: Client,
     allowed: AddressRule,
@@ -162,6 +163,22 @@ impl From<reqwest::Error> for FeedError {
 
         // Sem o endereço, para os logs não guardarem o que a pessoa acompanha.
         Self::Network(error.without_url())
+    }
+}
+
+#[cfg(test)]
+const TEST_MAX_BYTES: usize = 64 * 1024;
+
+#[cfg(test)]
+fn only_loopback(address: std::net::IpAddr) -> bool {
+    address.is_loopback()
+}
+
+#[cfg(test)]
+impl Fetcher {
+    /// Só alcança o servidor falso, neste computador.
+    pub(crate) fn for_tests() -> Self {
+        Self::with_limits(only_loopback, Duration::from_secs(5), TEST_MAX_BYTES).unwrap()
     }
 }
 

@@ -1,0 +1,219 @@
+//! Coleta completa, do servidor falso até o banco em memória.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+
+use super::*;
+use crate::feed::fake_site::{block_on, reply, serve};
+
+const NOW: i64 = 1_800_000_000;
+
+fn database() -> Connection {
+    storage::open(Path::new(":memory:")).unwrap()
+}
+
+fn add_source(connection: &Connection, url: &str) {
+    connection
+        .execute(
+            "INSERT INTO source (name, url, kind, origin) VALUES ('x', ?1, 'rss', 'usuario')",
+            [url],
+        )
+        .unwrap();
+}
+
+fn feed(links: &[&str]) -> Vec<u8> {
+    let items: String = links
+        .iter()
+        .map(|link| format!("<item><title>News {link}</title><link>/{link}</link></item>"))
+        .collect();
+    format!("<rss version=\"2.0\"><channel><title>t</title>{items}</channel></rss>").into_bytes()
+}
+
+fn collect_at(connection: &mut Connection, now: i64) -> Report {
+    block_on(run_due(&Fetcher::for_tests(), connection, now)).unwrap()
+}
+
+fn report(sources: usize, failures: usize, new_articles: usize) -> Report {
+    Report {
+        sources,
+        failures,
+        new_articles,
+    }
+}
+
+/// Lê uma coluna da fonte de número 1.
+fn field<T: rusqlite::types::FromSql>(connection: &Connection, column: &str) -> T {
+    let sql = format!("SELECT {column} FROM source WHERE id = 1");
+    connection.query_row(&sql, [], |row| row.get(0)).unwrap()
+}
+
+#[test]
+fn collects_from_the_site_to_the_database() {
+    let mut connection = database();
+    let url = serve(|_, _| reply("200 OK", "ETag: \"v1\"\r\n", &feed(&["a", "b"])));
+    add_source(&connection, url.as_str());
+
+    assert_eq!(collect_at(&mut connection, NOW), report(1, 0, 2));
+
+    let link: String = connection
+        .query_row("SELECT canonical_url FROM article LIMIT 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(link, url.join("/a").unwrap().as_str());
+    assert_eq!(field::<String>(&connection, "etag"), "\"v1\"");
+    let next: i64 = field(&connection, "next_fetch_at");
+    assert!((NOW + 15 * MINUTE..=NOW + 18 * MINUTE).contains(&next));
+    // Ainda não chegou a hora de buscar de novo.
+    assert_eq!(collect_at(&mut connection, NOW + 60), report(0, 0, 0));
+}
+
+#[test]
+fn stops_early_when_nothing_changed() {
+    let mut connection = database();
+    let url = serve(|_, request| {
+        if request.contains("if-none-match: \"v1\"") {
+            reply("304 Not Modified", "", b"")
+        } else {
+            reply("200 OK", "ETag: \"v1\"\r\n", &feed(&["a"]))
+        }
+    });
+    add_source(&connection, url.as_str());
+
+    assert_eq!(collect_at(&mut connection, NOW), report(1, 0, 1));
+    assert_eq!(collect_at(&mut connection, NOW + HOUR), report(1, 0, 0));
+    assert_eq!(field::<String>(&connection, "etag"), "\"v1\"");
+    assert!(field::<i64>(&connection, "next_fetch_at") > NOW + HOUR);
+}
+
+#[test]
+fn does_not_read_again_a_feed_with_the_same_content() {
+    let mut connection = database();
+    let url = serve(|_, _| reply("200 OK", "", &feed(&["a"])));
+    add_source(&connection, url.as_str());
+    collect_at(&mut connection, NOW);
+    // Se o feed fosse lido de novo, a notícia apagada voltaria.
+    connection.execute("DELETE FROM story", []).unwrap();
+
+    assert_eq!(collect_at(&mut connection, NOW + HOUR), report(1, 0, 0));
+}
+
+#[test]
+fn a_broken_source_does_not_stop_the_others() {
+    let mut connection = database();
+    let broken = serve(|path, _| match path {
+        "/status" => reply("500 Internal Server Error", "", b""),
+        _ => reply("200 OK", "ETag: \"bad\"\r\n", b"<html></html>"),
+    });
+    let good = serve(|_, _| reply("200 OK", "", &feed(&["a"])));
+    add_source(&connection, broken.join("/page").unwrap().as_str());
+    add_source(&connection, broken.join("/status").unwrap().as_str());
+    add_source(&connection, "not a link");
+    add_source(&connection, good.as_str());
+
+    assert_eq!(collect_at(&mut connection, NOW), report(4, 3, 1));
+
+    assert_eq!(
+        field::<String>(&connection, "last_error"),
+        "o conteúdo não é um feed válido"
+    );
+    // Guardar o ETag de uma página errada faria o site responder "nada mudou" para sempre.
+    assert_eq!(field::<Option<String>>(&connection, "etag"), None);
+}
+
+#[test]
+fn counts_failures_and_forgets_them_after_a_success() {
+    let mut connection = database();
+    let calls = AtomicUsize::new(0);
+    let url = serve(move |_, _| match calls.fetch_add(1, Ordering::SeqCst) {
+        0 => reply("500 Internal Server Error", "", b""),
+        1 => reply("429 Too Many Requests", "Retry-After: 36000\r\n", b""),
+        _ => reply("200 OK", "", &feed(&["a"])),
+    });
+    add_source(&connection, url.as_str());
+
+    collect_at(&mut connection, NOW);
+    assert_eq!(field::<i64>(&connection, "failure_count"), 1);
+
+    let second = NOW + HOUR;
+    collect_at(&mut connection, second);
+    assert_eq!(field::<i64>(&connection, "failure_count"), 2);
+    assert_eq!(field::<i64>(&connection, "failing_since"), NOW);
+    assert_eq!(field::<i64>(&connection, "next_fetch_at"), second + 36000);
+
+    collect_at(&mut connection, second + 36000);
+    assert_eq!(field::<i64>(&connection, "failure_count"), 0);
+    assert_eq!(field::<Option<i64>>(&connection, "failing_since"), None);
+    assert_eq!(field::<Option<String>>(&connection, "last_error"), None);
+}
+
+#[test]
+fn never_fetches_more_than_four_at_the_same_time() {
+    let mut connection = database();
+    let active = AtomicUsize::new(0);
+    let peak = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&peak);
+    let url = serve(move |_, _| {
+        seen.fetch_max(active.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+        thread::sleep(Duration::from_millis(100));
+        active.fetch_sub(1, Ordering::SeqCst);
+        reply("200 OK", "", &feed(&[]))
+    });
+    for number in 0..10 {
+        add_source(
+            &connection,
+            url.join(&format!("/{number}")).unwrap().as_str(),
+        );
+    }
+
+    assert_eq!(collect_at(&mut connection, NOW), report(10, 0, 0));
+    assert!((2..=4).contains(&peak.load(Ordering::SeqCst)));
+}
+
+#[test]
+fn ignores_a_source_deleted_during_the_fetch() {
+    let mut connection = database();
+    let collected = Collected::Changed {
+        articles: Vec::new(),
+        validators: Validators::default(),
+        content_hash: "x".into(),
+    };
+
+    assert_eq!(save(&mut connection, 9, &collected, NOW).unwrap(), 0);
+}
+
+#[test]
+fn run_collects_without_waiting_for_the_first_tick() {
+    let mut connection = database();
+    let url = serve(|_, _| reply("200 OK", "", &feed(&["a"])));
+    add_source(&connection, url.as_str());
+
+    let fetcher = Fetcher::for_tests();
+    let ended = block_on(async {
+        tokio::time::timeout(Duration::from_secs(1), run(&fetcher, &mut connection)).await
+    });
+
+    assert!(ended.is_err());
+    assert_eq!(field::<i64>(&connection, "failure_count"), 0);
+    assert!(field::<i64>(&connection, "next_fetch_at") > 0);
+}
+
+#[test]
+fn waits_longer_after_each_failure() {
+    let minutes = |failures| failure_delay(failures, None, 0) / MINUTE;
+
+    assert_eq!([0, 1, 2, 3, 4].map(minutes), [15, 30, 60, 120, 240]);
+    assert_eq!([5, 50, u32::MAX].map(minutes), [360; 3]);
+    assert!(failure_delay(5, None, u64::MAX) <= MAX_BACKOFF);
+}
+
+#[test]
+fn respects_the_wait_the_site_asks_for() {
+    let wait = |seconds| failure_delay(0, Some(Duration::from_secs(seconds)), 0);
+
+    assert_eq!(wait(1), INTERVAL);
+    assert_eq!(wait(7200), 7200);
+    assert_eq!(wait(u64::MAX), DAY);
+}

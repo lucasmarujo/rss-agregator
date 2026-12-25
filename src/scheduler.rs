@@ -1,1 +1,239 @@
 //! Agendador: decide quando cada fonte deve ser buscada de novo.
+
+use std::collections::HashMap;
+use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use reqwest::Url;
+use rusqlite::Connection;
+use tokio::task::JoinSet;
+
+use crate::feed::{FeedError, Fetched, Fetcher, Validators, rss};
+use crate::pipeline::Article;
+use crate::storage::{self, DueSource, StorageError};
+
+const MINUTE: i64 = 60;
+const HOUR: i64 = 60 * MINUTE;
+const DAY: i64 = 24 * HOUR;
+
+/// Espera entre duas buscas da mesma fonte.
+const INTERVAL: i64 = 15 * MINUTE;
+/// Variação sorteada somada à espera, para as fontes não serem buscadas todas juntas.
+const MAX_JITTER: i64 = 3 * MINUTE;
+/// Maior espera depois de falhas seguidas.
+const MAX_BACKOFF: i64 = 6 * HOUR;
+/// Maior espera que aceitamos quando é o site que pede.
+const MAX_RETRY_AFTER: i64 = DAY;
+/// Quantas fontes são buscadas ao mesmo tempo.
+const MAX_FETCHES: usize = 4;
+/// De quanto em quanto tempo o agendador procura fontes vencidas.
+const TICK: Duration = Duration::from_secs(60);
+
+/// Resumo de uma rodada de buscas.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Report {
+    pub sources: usize,
+    pub failures: usize,
+    pub new_articles: usize,
+}
+
+/// Busca as fontes vencidas para sempre. Para encerrar, descarte o `Future`.
+pub async fn run(fetcher: &Fetcher, connection: &mut Connection) {
+    loop {
+        match run_due(fetcher, connection, unix_now()).await {
+            Ok(report) if report.sources > 0 => tracing::info!(?report, "fontes buscadas"),
+            Ok(_) => {}
+            Err(error) => tracing::error!(?error, "falha no banco durante a coleta"),
+        }
+        tokio::time::sleep(TICK).await;
+    }
+}
+
+/// Busca uma vez cada fonte vencida e grava o que chegou.
+///
+/// Erro de uma fonte fica registrado nela e não atrapalha as outras. Só um problema no
+/// banco interrompe a rodada.
+pub async fn run_due(
+    fetcher: &Fetcher,
+    connection: &mut Connection,
+    now: i64,
+) -> Result<Report, StorageError> {
+    let mut waiting = storage::due_sources(connection, now)?.into_iter();
+    let mut running = JoinSet::new();
+    let mut sources = HashMap::new();
+    let mut report = Report::default();
+
+    loop {
+        while running.len() < MAX_FETCHES
+            && let Some(source) = waiting.next()
+        {
+            let task = running.spawn(collect(fetcher.clone(), source.clone(), now));
+            sources.insert(task.id(), source);
+        }
+        let Some(finished) = running.join_next_with_id().await else {
+            return Ok(report);
+        };
+
+        let (task, result) = match finished {
+            Ok((task, result)) => (task, result.map_err(Failure::from)),
+            // Um defeito nosso ao ler o feed conta como falha só desta fonte.
+            Err(error) => (error.id(), Err(Failure::internal())),
+        };
+        let Some(source) = sources.remove(&task) else {
+            continue;
+        };
+
+        report.sources += 1;
+        match result {
+            Ok(collected) => {
+                report.new_articles += save(connection, source.id, &collected, now)?;
+            }
+            Err(failure) => {
+                report.failures += 1;
+                // Só o número da fonte: os logs não guardam o que a pessoa acompanha.
+                tracing::warn!(source = source.id, error = failure.message, "fonte falhou");
+                let wait = failure_delay(source.failure_count, failure.retry_after, random());
+                storage::mark_failed(connection, source.id, &failure.message, now, now + wait)?;
+            }
+        }
+    }
+}
+
+/// O que uma busca trouxe.
+enum Collected {
+    Unchanged,
+    Changed {
+        articles: Vec<Article>,
+        validators: Validators,
+        content_hash: String,
+    },
+}
+
+struct Failure {
+    message: String,
+    retry_after: Option<Duration>,
+}
+
+impl Failure {
+    fn internal() -> Self {
+        Self {
+            message: "erro interno ao ler a fonte".into(),
+            retry_after: None,
+        }
+    }
+}
+
+impl From<FeedError> for Failure {
+    fn from(error: FeedError) -> Self {
+        Self {
+            message: error.to_string(),
+            retry_after: match error {
+                FeedError::Status { retry_after, .. } => retry_after,
+                _ => None,
+            },
+        }
+    }
+}
+
+/// Busca, lê e limpa uma fonte. Não toca no banco.
+async fn collect(fetcher: Fetcher, source: DueSource, now: i64) -> Result<Collected, FeedError> {
+    let url = Url::parse(&source.url).map_err(|_| FeedError::BlockedAddress)?;
+    let (bytes, url, validators) = match fetcher.fetch(&url, &source.validators).await? {
+        Fetched::NotModified => return Ok(Collected::Unchanged),
+        Fetched::Content {
+            bytes,
+            url,
+            validators,
+        } => (bytes, url, validators),
+    };
+
+    let content_hash = hash(&bytes);
+    if source.content_hash.as_ref() == Some(&content_hash) {
+        return Ok(Collected::Unchanged);
+    }
+
+    let articles = rss::parse(&bytes, &url)?
+        .into_iter()
+        .filter_map(|item| Article::from_item(item, now))
+        .collect();
+    Ok(Collected::Changed {
+        articles,
+        validators,
+        content_hash,
+    })
+}
+
+/// Grava o resultado de uma fonte, tudo ou nada, e devolve quantos artigos são novos.
+fn save(
+    connection: &mut Connection,
+    source_id: i64,
+    collected: &Collected,
+    now: i64,
+) -> Result<usize, StorageError> {
+    let next_fetch_at = now + success_delay(random());
+    match collected {
+        Collected::Unchanged => {
+            storage::mark_unchanged(connection, source_id, next_fetch_at)?;
+            Ok(0)
+        }
+        Collected::Changed {
+            articles,
+            validators,
+            content_hash,
+        } => {
+            let transaction = connection.transaction()?;
+            let exists = storage::mark_fetched(
+                &transaction,
+                source_id,
+                validators,
+                content_hash,
+                next_fetch_at,
+            )?;
+            if !exists {
+                return Ok(0);
+            }
+            let saved = storage::save_articles(&transaction, source_id, articles, now)?;
+            transaction.commit()?;
+            Ok(saved)
+        }
+    }
+}
+
+fn success_delay(random: u64) -> i64 {
+    INTERVAL + jitter(random)
+}
+
+/// Dobra a espera a cada falha seguida. Se o site pedir mais tempo, respeita.
+fn failure_delay(previous_failures: u32, retry_after: Option<Duration>, random: u64) -> i64 {
+    let doubled = INTERVAL.saturating_mul(1 << previous_failures.min(10));
+    let backoff = (doubled + jitter(random)).min(MAX_BACKOFF);
+    let requested = retry_after.map_or(0, |wait| i64::try_from(wait.as_secs()).unwrap_or(i64::MAX));
+    backoff.max(requested.min(MAX_RETRY_AFTER))
+}
+
+fn jitter(random: u64) -> i64 {
+    (random % (MAX_JITTER as u64 + 1)) as i64
+}
+
+/// Um número qualquer, só para espalhar as buscas. Não serve para segurança.
+fn random() -> u64 {
+    RandomState::new().hash_one(())
+}
+
+/// Resumo do conteúdo, para parar cedo quando o site não avisa que nada mudou.
+///
+/// A conta pode mudar entre versões do Rust. Nesse caso o feed só é lido uma vez a mais.
+fn hash(bytes: &[u8]) -> String {
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs() as i64)
+}
+
+#[cfg(test)]
+mod tests;

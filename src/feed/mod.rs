@@ -2,6 +2,8 @@
 
 mod address;
 pub mod error;
+#[cfg(test)]
+pub(crate) mod fake_site;
 pub mod fetch;
 pub mod item;
 pub mod rss;

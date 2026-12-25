@@ -1,64 +1,17 @@
 //! Busca contra um servidor HTTP falso, neste computador.
 
-use std::io::{BufRead, BufReader, Write};
-use std::net::{IpAddr, TcpListener};
+use std::net::TcpListener;
 use std::thread;
 
 use super::*;
-
-const LIMIT: usize = 64 * 1024;
-
-/// Servidor que responde a cada pedido com o que `answer` devolver.
-/// `answer` recebe o caminho e o pedido inteiro, em letras minúsculas.
-fn serve(answer: impl Fn(&str, &str) -> Vec<u8> + Send + Sync + 'static) -> Url {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap();
-    thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut stream = stream.unwrap();
-            let request: String = BufReader::new(&stream)
-                .lines()
-                .map_while(Result::ok)
-                .take_while(|line| !line.is_empty())
-                .map(|line| line.to_lowercase() + "\n")
-                .collect();
-            let path = request.split(' ').nth(1).unwrap_or_default();
-            // O cliente pode desistir no meio, como no teste do arquivo grande.
-            let _ = stream.write_all(&answer(path, &request));
-        }
-    });
-    Url::parse(&format!("http://{address}/feed")).unwrap()
-}
-
-fn reply(status: &str, headers: &str, body: &[u8]) -> Vec<u8> {
-    let length = body.len();
-    let mut bytes = format!(
-        "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {length}\r\n{headers}\r\n"
-    )
-    .into_bytes();
-    bytes.extend_from_slice(body);
-    bytes
-}
+use crate::feed::fake_site::{block_on, reply, serve};
 
 fn redirect_to(location: &str) -> Vec<u8> {
     reply("302 Found", &format!("Location: {location}\r\n"), b"")
 }
 
-fn only_loopback(address: IpAddr) -> bool {
-    address.is_loopback()
-}
-
-fn block_on<T>(future: impl Future<Output = T>) -> T {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap()
-        .block_on(future)
-}
-
 fn fetch_with(url: &Url, validators: &Validators) -> Result<Fetched, FeedError> {
-    let fetcher = Fetcher::with_limits(only_loopback, Duration::from_secs(5), LIMIT)?;
-    block_on(fetcher.fetch(url, validators))
+    block_on(Fetcher::for_tests().fetch(url, validators))
 }
 
 fn fetch(url: &Url) -> Result<Fetched, FeedError> {
@@ -146,10 +99,10 @@ fn reads_retry_after_as_a_date() {
 
 #[test]
 fn stops_at_the_size_limit() {
-    let url = serve(|_, _| reply("200 OK", "", &vec![b'a'; LIMIT]));
+    let url = serve(|_, _| reply("200 OK", "", &vec![b'a'; TEST_MAX_BYTES]));
     assert!(fetch(&url).is_ok());
 
-    let url = serve(|_, _| reply("200 OK", "", &vec![b'a'; LIMIT + 1]));
+    let url = serve(|_, _| reply("200 OK", "", &vec![b'a'; TEST_MAX_BYTES + 1]));
     assert!(matches!(fetch(&url), Err(FeedError::TooLarge)));
 }
 
@@ -159,7 +112,8 @@ fn stops_when_the_site_takes_too_long() {
         thread::sleep(Duration::from_secs(2));
         reply("200 OK", "", b"<rss/>")
     });
-    let fetcher = Fetcher::with_limits(only_loopback, Duration::from_millis(200), LIMIT).unwrap();
+    let fetcher =
+        Fetcher::with_limits(only_loopback, Duration::from_millis(200), TEST_MAX_BYTES).unwrap();
 
     let result = block_on(fetcher.fetch(&url, &Validators::default()));
 
