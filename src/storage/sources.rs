@@ -14,6 +14,10 @@ pub struct DueSource {
     pub content_hash: Option<String>,
     /// Quantas buscas seguidas falharam.
     pub failure_count: u32,
+    /// Espera própria entre buscas, em segundos, para feeds que mudam pouco ou são enormes.
+    pub fetch_interval: Option<i64>,
+    /// Único site para onde os links podem apontar, para feeds feitos por terceiros.
+    pub link_host: Option<String>,
 }
 
 /// Lista as fontes vencidas, começando pela que espera há mais tempo.
@@ -21,7 +25,8 @@ pub struct DueSource {
 /// Por enquanto, só as do adaptador `rss`, o único que existe.
 pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, StorageError> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, url, etag, last_modified, content_hash, failure_count
+        "SELECT id, url, etag, last_modified, content_hash, failure_count,
+                settings ->> 'fetch_interval', settings ->> 'link_host'
          FROM source
          WHERE enabled = 1 AND next_fetch_at <= ?1 AND kind = 'rss'
          ORDER BY next_fetch_at, id",
@@ -36,6 +41,8 @@ pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, 
             },
             content_hash: row.get(4)?,
             failure_count: row.get(5)?,
+            fetch_interval: row.get(6)?,
+            link_host: row.get(7)?,
         })
     })?;
     Ok(sources.collect::<Result<_, _>>()?)
