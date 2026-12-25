@@ -1,1 +1,26 @@
 //! Banco SQLite e suas migrações.
+
+mod error;
+mod migrations;
+
+use std::path::Path;
+
+use rusqlite::Connection;
+
+pub use error::StorageError;
+
+/// Abre o banco em `path`, cria o arquivo se ele não existir e aplica as migrações.
+///
+/// Toda conexão do programa deve sair daqui: o SQLite só confere as chaves
+/// estrangeiras nas conexões que pedem isso.
+pub fn open(path: &Path) -> Result<Connection, StorageError> {
+    let mut connection = Connection::open(path)?;
+    connection.pragma_update(None, "foreign_keys", true)?;
+    // WAL deixa ler enquanto outra conexão grava.
+    connection.pragma_update(None, "journal_mode", "wal")?;
+    // Com WAL, uma queda de energia pode perder a última gravação, mas não estraga o banco.
+    connection.pragma_update(None, "synchronous", "normal")?;
+
+    migrations::apply(&mut connection)?;
+    Ok(connection)
+}
