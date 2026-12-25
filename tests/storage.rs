@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use rss_agregator::pipeline::Article;
 use rss_agregator::storage::{self, StorageError};
 use rusqlite::Connection;
 
@@ -219,4 +220,131 @@ fn common_queries_use_the_indexes() {
             "{plan}"
         );
     }
+}
+
+const NOW: i64 = 1_800_000_000;
+const DAY: i64 = 24 * 60 * 60;
+
+fn article(id: &str, published_at: Option<i64>) -> Article {
+    Article {
+        external_id: id.into(),
+        canonical_url: format!("https://example.com/{id}"),
+        title: format!("Title {id}"),
+        summary: Some("Summary".into()),
+        author: Some("Ana".into()),
+        image_url: Some("https://example.com/a.jpg".into()),
+        published_at,
+    }
+}
+
+/// Banco com duas fontes, de `id` 1 e 2.
+fn with_sources(dir: &TempDir) -> Connection {
+    let connection = storage::open(&dir.database()).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO source (name, url, kind, origin) VALUES
+                 ('One', 'https://one.example/feed', 'rss', 'catalogo'),
+                 ('Two', 'https://two.example/feed', 'rss', 'usuario')",
+        )
+        .unwrap();
+    connection
+}
+
+fn save(connection: &mut Connection, source_id: i64, articles: &[Article]) -> usize {
+    let transaction = connection.transaction().unwrap();
+    let saved = storage::save_articles(&transaction, source_id, articles, NOW).unwrap();
+    transaction.commit().unwrap();
+    saved
+}
+
+#[test]
+fn saves_every_field_of_an_article() {
+    let dir = TempDir::new("save");
+    let mut connection = with_sources(&dir);
+
+    assert_eq!(save(&mut connection, 1, &[article("a", Some(NOW - 5))]), 1);
+
+    let (saved, story_title, seen) = connection
+        .query_row(
+            "SELECT external_id, canonical_url, article.title, summary, author, image_url,
+                    published_at, story.title, first_seen_at
+             FROM article JOIN story ON story.id = story_id",
+            [],
+            |row| {
+                let saved = Article {
+                    external_id: row.get(0)?,
+                    canonical_url: row.get(1)?,
+                    title: row.get(2)?,
+                    summary: row.get(3)?,
+                    author: row.get(4)?,
+                    image_url: row.get(5)?,
+                    published_at: row.get(6)?,
+                };
+                Ok((saved, row.get::<_, String>(7)?, row.get::<_, i64>(8)?))
+            },
+        )
+        .unwrap();
+    assert_eq!(saved, article("a", Some(NOW - 5)));
+    assert_eq!((story_title.as_str(), seen), ("Title a", NOW));
+}
+
+#[test]
+fn does_not_save_the_same_article_again() {
+    let dir = TempDir::new("repeated");
+    let mut connection = with_sources(&dir);
+    let first = [article("a", None), article("b", None)];
+    assert_eq!(save(&mut connection, 1, &first), 2);
+
+    let same_id = Article {
+        canonical_url: "https://example.com/moved".into(),
+        ..article("a", None)
+    };
+    let same_link = Article {
+        external_id: "other".into(),
+        ..article("b", None)
+    };
+    let new = article("c", None);
+
+    assert_eq!(save(&mut connection, 1, &first), 0);
+    assert_eq!(save(&mut connection, 1, &[same_id]), 0);
+    assert_eq!(save(&mut connection, 2, &[same_link]), 0);
+    assert_eq!(save(&mut connection, 1, &[new.clone(), new]), 1);
+    // Nenhuma notícia fica sem artigo.
+    assert_eq!(count(&connection, "article"), 3);
+    assert_eq!(count(&connection, "story"), 3);
+}
+
+#[test]
+fn two_sources_can_use_the_same_id() {
+    let dir = TempDir::new("same-id");
+    let mut connection = with_sources(&dir);
+    let other = Article {
+        canonical_url: "https://two.example/1".into(),
+        ..article("1", None)
+    };
+
+    assert_eq!(save(&mut connection, 1, &[article("1", None)]), 1);
+    assert_eq!(save(&mut connection, 2, &[other]), 1);
+}
+
+#[test]
+fn skips_old_articles_and_leaves_the_newest_on_top() {
+    let dir = TempDir::new("dates");
+    let mut connection = with_sources(&dir);
+    let articles = [
+        article("newest", Some(NOW - DAY)),
+        article("recent", Some(NOW - 29 * DAY)),
+        article("old", Some(NOW - 31 * DAY)),
+    ];
+
+    assert_eq!(save(&mut connection, 1, &articles), 2);
+
+    let top: String = connection
+        .query_row(
+            "SELECT title FROM story ORDER BY first_seen_at DESC, id DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(top, "Title newest");
 }

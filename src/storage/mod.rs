@@ -1,5 +1,6 @@
 //! Banco SQLite e suas migrações.
 
+mod articles;
 mod error;
 mod migrations;
 
@@ -7,6 +8,7 @@ use std::path::Path;
 
 use rusqlite::Connection;
 
+pub use articles::save_articles;
 pub use error::StorageError;
 
 /// Abre o banco em `path`, cria o arquivo se ele não existir e aplica as migrações.
