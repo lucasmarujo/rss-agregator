@@ -3,6 +3,7 @@
 mod articles;
 mod error;
 mod migrations;
+mod sources;
 
 use std::path::Path;
 
@@ -10,6 +11,7 @@ use rusqlite::Connection;
 
 pub use articles::save_articles;
 pub use error::StorageError;
+pub use sources::{DueSource, due_sources, mark_failed, mark_fetched, mark_unchanged};
 
 /// Abre o banco em `path`, cria o arquivo se ele não existir e aplica as migrações.
 ///

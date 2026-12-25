@@ -5,7 +5,10 @@ use rusqlite::{Connection, TransactionBehavior};
 use super::StorageError;
 
 /// Para mudar as tabelas, acrescente um arquivo no fim. Nunca edite um já publicado.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/001_initial.sql"),
+    include_str!("migrations/002_source_error.sql"),
+];
 
 /// Aplica o que falta, tudo ou nada. O `user_version` guarda quantas já entraram.
 pub(super) fn apply(connection: &mut Connection) -> Result<(), StorageError> {

@@ -3,8 +3,9 @@
 use std::fs;
 use std::path::PathBuf;
 
+use rss_agregator::feed::Validators;
 use rss_agregator::pipeline::Article;
-use rss_agregator::storage::{self, StorageError};
+use rss_agregator::storage::{self, DueSource, StorageError};
 use rusqlite::Connection;
 
 /// Pasta temporária, apagada no fim do teste.
@@ -69,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "1");
+    assert_eq!(pragma(&connection, "user_version"), "2");
 }
 
 #[test]
@@ -347,4 +348,70 @@ fn skips_old_articles_and_leaves_the_newest_on_top() {
         )
         .unwrap();
     assert_eq!(top, "Title newest");
+}
+
+#[test]
+fn updates_an_old_database_without_losing_data() {
+    let dir = TempDir::new("update");
+    let old = Connection::open(dir.database()).unwrap();
+    old.execute_batch(include_str!("../src/storage/migrations/001_initial.sql"))
+        .unwrap();
+    old.execute_batch(SAMPLE).unwrap();
+    old.pragma_update(None, "user_version", 1).unwrap();
+    drop(old);
+
+    let connection = storage::open(&dir.database()).unwrap();
+
+    assert_eq!(count(&connection, "article"), 1);
+    storage::mark_failed(&connection, 1, "erro", NOW, NOW).unwrap();
+}
+
+#[test]
+fn lists_only_enabled_sources_that_are_due() {
+    let dir = TempDir::new("due");
+    let connection = storage::open(&dir.database()).unwrap();
+    connection
+        .execute_batch(&format!(
+            "INSERT INTO source (id, name, url, kind, origin, enabled, next_fetch_at) VALUES
+                 (1, 'now', 'https://1.example', 'rss', 'usuario', 1, {NOW}),
+                 (2, 'later', 'https://2.example', 'rss', 'usuario', 1, {NOW} + 1),
+                 (3, 'off', 'https://3.example', 'rss', 'usuario', 0, 0),
+                 (4, 'no reader yet', 'https://4.example', 'hackernews', 'catalogo', 1, 0),
+                 (5, 'new', 'https://5.example', 'rss', 'usuario', 1, 0)"
+        ))
+        .unwrap();
+
+    let ids: Vec<_> = storage::due_sources(&connection, NOW)
+        .unwrap()
+        .into_iter()
+        .map(|source| source.id)
+        .collect();
+
+    assert_eq!(ids, [5, 1]);
+}
+
+#[test]
+fn returns_what_the_last_fetch_saved() {
+    let dir = TempDir::new("fetched");
+    let connection = with_sources(&dir);
+    let validators = Validators {
+        etag: Some("\"v1\"".into()),
+        last_modified: Some("Mon, 21 Dec 2026 18:12:39 GMT".into()),
+    };
+
+    assert!(storage::mark_fetched(&connection, 1, &validators, "hash", NOW).unwrap());
+    storage::mark_failed(&connection, 1, "erro", NOW, NOW).unwrap();
+    storage::mark_unchanged(&connection, 2, NOW + 1).unwrap();
+
+    assert_eq!(
+        storage::due_sources(&connection, NOW).unwrap(),
+        [DueSource {
+            id: 1,
+            url: "https://one.example/feed".into(),
+            validators: validators.clone(),
+            content_hash: Some("hash".into()),
+            failure_count: 1,
+        }]
+    );
+    assert!(!storage::mark_fetched(&connection, 9, &validators, "hash", NOW).unwrap());
 }
