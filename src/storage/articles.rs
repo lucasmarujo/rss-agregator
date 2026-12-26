@@ -3,7 +3,7 @@
 use rusqlite::{Connection, Transaction, params};
 
 use super::{StorageError, topics};
-use crate::pipeline::Article;
+use crate::pipeline::{Article, SIMILAR_WINDOW, TitleIndex};
 
 /// Por quanto tempo uma notícia fica no banco: 30 dias, em segundos.
 const KEEP: i64 = 30 * 24 * 60 * 60;
@@ -12,6 +12,7 @@ const KEEP: i64 = 30 * 24 * 60 * 60;
 ///
 /// Fica de fora o que já está ou já esteve no banco, pelo link ou pelo identificador da
 /// fonte, e o que foi publicado há mais de 30 dias.
+/// Título parecido com o de outro artigo entra na mesma notícia.
 /// Recebe a transação para quem chama gravar tudo da fonte de uma vez só.
 pub fn save_articles(
     transaction: &Transaction<'_>,
@@ -42,6 +43,8 @@ pub fn save_articles(
     // A lista desempata pelo `id`: a mais nova entra por último para aparecer primeiro.
     recent.sort_by_key(|article| date(article));
 
+    // Só é montado se chegar algo novo, o que na maioria das buscas não acontece.
+    let mut titles = None;
     let mut saved = 0;
     for article in recent {
         let known: bool = is_known.query_row(
@@ -52,8 +55,17 @@ pub fn save_articles(
             continue;
         }
 
-        // Cada artigo começa como uma notícia própria. Juntar títulos parecidos vem depois.
-        let story_id = insert_story.insert(params![article.title, now])?;
+        let date = date(article);
+        let titles = match &mut titles {
+            Some(titles) => titles,
+            // O primeiro artigo novo é o mais antigo deles.
+            None => titles.insert(titles_since(transaction, date - SIMILAR_WINDOW)?),
+        };
+        let story_id = match titles.find(date, &article.title) {
+            Some(story_id) => story_id,
+            None => insert_story.insert(params![article.title, now])?,
+        };
+        titles.add(story_id, date, &article.title);
         insert_article.execute(params![
             source_id,
             story_id,
@@ -73,6 +85,22 @@ pub fn save_articles(
         saved += 1;
     }
     Ok(saved)
+}
+
+/// Títulos dos artigos publicados a partir de `oldest`. Sem data, vale a de chegada.
+fn titles_since(transaction: &Transaction<'_>, oldest: i64) -> Result<TitleIndex, StorageError> {
+    let mut statement = transaction.prepare_cached(
+        "SELECT story_id, coalesce(published_at, first_seen_at) AS date, article.title
+         FROM article JOIN story ON story.id = story_id
+         WHERE date >= ?1",
+    )?;
+    let mut rows = statement.query([oldest])?;
+    let mut titles = TitleIndex::default();
+    while let Some(row) = rows.next()? {
+        let title = row.get_ref(2)?.as_str().map_err(rusqlite::Error::from)?;
+        titles.add(row.get(0)?, row.get(1)?, title);
+    }
+    Ok(titles)
 }
 
 /// Apaga as notícias que chegaram há mais de 30 dias, menos as salvas, e devolve quantas foram.
