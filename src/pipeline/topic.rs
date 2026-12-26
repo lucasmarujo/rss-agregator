@@ -47,7 +47,7 @@ fn same(word: &str, term: &str) -> bool {
 }
 
 /// Separa as palavras, sem maiúsculas nem acentos. `C++` e `C#` contam como palavras.
-fn words(text: &str) -> Vec<String> {
+pub(super) fn words(text: &str) -> Vec<String> {
     text.split(|c: char| !(c.is_alphanumeric() || matches!(c, '+' | '#')))
         // O `#` do começo é de hashtag.
         .map(|word| word.trim_start_matches(['+', '#']))
