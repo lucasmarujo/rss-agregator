@@ -1,6 +1,6 @@
 //! Gravação dos artigos.
 
-use rusqlite::{Transaction, params};
+use rusqlite::{Connection, Transaction, params};
 
 use super::StorageError;
 use crate::pipeline::Article;
@@ -10,8 +10,8 @@ const KEEP: i64 = 30 * 24 * 60 * 60;
 
 /// Grava os artigos novos de uma fonte e devolve quantos entraram.
 ///
-/// Fica de fora o que já está no banco, pelo link ou pelo identificador da fonte, e o que
-/// foi publicado há mais de 30 dias, que a limpeza apagaria logo depois.
+/// Fica de fora o que já está ou já esteve no banco, pelo link ou pelo identificador da
+/// fonte, e o que foi publicado há mais de 30 dias.
 /// Recebe a transação para quem chama gravar tudo da fonte de uma vez só.
 pub fn save_articles(
     transaction: &Transaction<'_>,
@@ -21,7 +21,8 @@ pub fn save_articles(
 ) -> Result<usize, StorageError> {
     let mut is_known = transaction.prepare_cached(
         "SELECT EXISTS (SELECT 1 FROM article WHERE canonical_url = ?1)
-             OR EXISTS (SELECT 1 FROM article WHERE source_id = ?2 AND external_id = ?3)",
+             OR EXISTS (SELECT 1 FROM article WHERE source_id = ?2 AND external_id = ?3)
+             OR EXISTS (SELECT 1 FROM expired_link WHERE canonical_url = ?1)",
     )?;
     let mut insert_story =
         transaction.prepare_cached("INSERT INTO story (title, first_seen_at) VALUES (?1, ?2)")?;
@@ -65,4 +66,27 @@ pub fn save_articles(
         saved += 1;
     }
     Ok(saved)
+}
+
+/// Apaga as notícias que chegaram há mais de 30 dias, menos as salvas, e devolve quantas foram.
+pub fn delete_old_stories(connection: &mut Connection, now: i64) -> Result<usize, StorageError> {
+    let limit = now - KEEP;
+    let transaction = connection.transaction()?;
+    // Pela data, `save_articles` já recusa quem foi publicado antes de chegar aqui.
+    // Os outros voltariam enquanto o feed ainda os mandasse.
+    transaction.execute(
+        "INSERT OR IGNORE INTO expired_link (canonical_url)
+         SELECT canonical_url
+         FROM story JOIN article ON article.story_id = story.id
+         WHERE first_seen_at <= ?1 AND state <> 'salva'
+           AND (published_at IS NULL OR published_at >= first_seen_at)",
+        [limit],
+    )?;
+    // Os artigos, temas e avisos da notícia saem junto com ela.
+    let deleted = transaction.execute(
+        "DELETE FROM story WHERE first_seen_at <= ?1 AND state <> 'salva'",
+        [limit],
+    )?;
+    transaction.commit()?;
+    Ok(deleted)
 }

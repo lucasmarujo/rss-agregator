@@ -10,7 +10,7 @@ use std::path::Path;
 
 use rusqlite::Connection;
 
-pub use articles::save_articles;
+pub use articles::{delete_old_stories, save_articles};
 pub use catalog::add_catalog;
 pub use error::StorageError;
 pub use sources::{
