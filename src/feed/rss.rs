@@ -30,7 +30,12 @@ fn to_item(entry: Entry, feed_url: &Url) -> Option<FeedItem> {
     let summary = entry
         .summary
         .and_then(|text| filled(text.content))
-        .or_else(|| entry.content?.body.and_then(filled));
+        .or_else(|| entry.content?.body.and_then(filled))
+        // Feeds de vídeo só têm a descrição da mídia.
+        .or_else(|| {
+            let mut media = entry.media.into_iter();
+            media.find_map(|object| filled(object.description?.content))
+        });
 
     Some(FeedItem {
         external_id: entry.id,
