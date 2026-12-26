@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, Transaction, params};
 
-use super::StorageError;
+use super::{StorageError, topics};
 use crate::pipeline::Article;
 
 /// Por quanto tempo uma notícia fica no banco: 30 dias, em segundos.
@@ -31,6 +31,8 @@ pub fn save_articles(
                               summary, author, image_url, published_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
     )?;
+
+    let matcher = topics::matcher(transaction)?;
 
     let date = |article: &Article| article.published_at.unwrap_or(now);
     let mut recent: Vec<_> = articles
@@ -63,6 +65,11 @@ pub fn save_articles(
             article.image_url,
             article.published_at,
         ])?;
+        let texts = [
+            article.title.as_str(),
+            article.summary.as_deref().unwrap_or_default(),
+        ];
+        topics::tag(transaction, &matcher, story_id, &texts)?;
         saved += 1;
     }
     Ok(saved)

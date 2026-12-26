@@ -5,6 +5,7 @@ mod catalog;
 mod error;
 mod migrations;
 mod sources;
+mod topics;
 
 use std::path::Path;
 
@@ -16,6 +17,7 @@ pub use error::StorageError;
 pub use sources::{
     DueSource, NewSource, add_source, due_sources, mark_failed, mark_fetched, mark_unchanged,
 };
+pub use topics::retag_stories;
 
 /// Abre o banco em `path`, cria o arquivo se ele não existir e aplica as migrações.
 ///
