@@ -4,7 +4,9 @@ mod articles;
 mod catalog;
 mod error;
 mod migrations;
+mod scores;
 mod sources;
+mod topics;
 
 use std::path::Path;
 
@@ -13,9 +15,11 @@ use rusqlite::Connection;
 pub use articles::{delete_old_stories, save_articles};
 pub use catalog::add_catalog;
 pub use error::StorageError;
+pub use scores::update_scores;
 pub use sources::{
     DueSource, NewSource, add_source, due_sources, mark_failed, mark_fetched, mark_unchanged,
 };
+pub use topics::retag_stories;
 
 /// Abre o banco em `path`, cria o arquivo se ele não existir e aplica as migrações.
 ///

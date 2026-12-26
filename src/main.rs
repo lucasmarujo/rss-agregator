@@ -49,6 +49,7 @@ fn run(link: Option<&str>) -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&config.data_dir)?;
     let mut connection = storage::open(&config.database())?;
     storage::add_catalog(&mut connection)?;
+    storage::retag_stories(&mut connection)?;
     let fetcher = Fetcher::new()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

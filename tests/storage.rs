@@ -36,9 +36,9 @@ const SAMPLE: &str = "
     INSERT INTO story (id, title, first_seen_at) VALUES (1, 'Notícia', 100);
     INSERT INTO article (source_id, story_id, external_id, canonical_url, title)
         VALUES (1, 1, 'a', 'https://example.com/a', 'Notícia');
-    INSERT INTO topic (id, name, weight) VALUES (1, 'Modelos', 40);
-    INSERT INTO topic_keyword VALUES (1, 'claude');
-    INSERT INTO story_topic VALUES (1, 1);
+    INSERT INTO topic (id, name, weight) VALUES (100, 'Rust', 40);
+    INSERT INTO topic_keyword VALUES (100, 'rust');
+    INSERT INTO story_topic VALUES (1, 100);
     INSERT INTO notification (story_id, shown_at) VALUES (1, 100);
 ";
 
@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "3");
+    assert_eq!(pragma(&connection, "user_version"), "4");
 }
 
 #[test]
@@ -84,6 +84,29 @@ fn keeps_the_data_when_it_opens_again() {
     let connection = storage::open(&dir.database()).unwrap();
 
     assert_eq!(count(&connection, "article"), 1);
+}
+
+#[test]
+fn starts_with_six_topics_that_do_not_come_back() {
+    let dir = TempDir::new("topics");
+    let connection = storage::open(&dir.database()).unwrap();
+    assert_eq!(count(&connection, "topic"), 6);
+    let without_words: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM topic WHERE id NOT IN (SELECT topic_id FROM topic_keyword)",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(without_words, 0);
+    connection
+        .execute("DELETE FROM topic WHERE name = 'Negócios'", [])
+        .unwrap();
+    drop(connection);
+
+    let connection = storage::open(&dir.database()).unwrap();
+
+    assert_eq!(count(&connection, "topic"), 5);
 }
 
 #[test]
@@ -175,7 +198,7 @@ fn deleting_a_story_removes_what_depends_on_it() {
         assert_eq!(count(&connection, table), 0, "{table}");
     }
     assert_eq!(count(&connection, "source"), 1);
-    assert_eq!(count(&connection, "topic"), 1);
+    assert_eq!(count(&connection, "topic"), 7);
 }
 
 #[test]

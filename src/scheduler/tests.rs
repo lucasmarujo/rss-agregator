@@ -243,6 +243,11 @@ fn run_cleans_and_collects_without_waiting_for_the_first_tick() {
         })
         .unwrap();
     assert_eq!(titles, "News a");
+    let score: i64 = connection
+        .query_row("SELECT score FROM story", [], |row| row.get(0))
+        .unwrap();
+    // Confiança 10 e novidade 15.
+    assert_eq!(score, 25);
 }
 
 #[test]
