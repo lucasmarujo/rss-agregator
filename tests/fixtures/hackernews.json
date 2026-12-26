@@ -1,0 +1,27 @@
+{
+  "hits": [
+    {
+      "objectID": "101",
+      "title": "Show HN: Vec<T> & tools for AI",
+      "url": "https://news.example.com/vec?utm_source=hn",
+      "author": "ana",
+      "created_at_i": 1797876759,
+      "points": 77,
+      "_tags": ["story", "author_ana", "story_101"]
+    },
+    {
+      "objectID": "102",
+      "title": "Ask HN: Which LLM do you use?",
+      "author": "bia",
+      "story_text": "I&#x27;m curious.<p>Tell me more.",
+      "created_at_i": 1797870000
+    },
+    { "objectID": "103", "title": "Bad link", "url": "javascript:alert(1)" },
+    { "objectID": "104&x=1", "title": "Bad id" },
+    { "title": "No id", "url": "https://news.example.com/no-id" },
+    "not a story",
+    { "objectID": "105", "title": null, "url": "https://news.example.com/last", "created_at_i": "soon" }
+  ],
+  "nbHits": 7,
+  "hitsPerPage": 50
+}
