@@ -21,6 +21,8 @@ pub enum FeedError {
         status: u16,
         retry_after: Option<Duration>,
     },
+    /// O link parece ser do YouTube, mas não leva a um canal.
+    ChannelNotFound,
     Network(reqwest::Error),
 }
 
@@ -33,6 +35,7 @@ impl fmt::Display for FeedError {
             Self::TooLarge => f.write_str("o conteúdo passa do tamanho permitido"),
             Self::TooManyRedirects => f.write_str("o site redirecionou vezes demais"),
             Self::Status { status, .. } => write!(f, "o site respondeu com o erro {status}"),
+            Self::ChannelNotFound => f.write_str("não achei este canal no YouTube"),
             Self::Network(_) => f.write_str("não foi possível conectar ao site"),
         }
     }
