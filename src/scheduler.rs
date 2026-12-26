@@ -246,7 +246,8 @@ fn hash(bytes: &[u8]) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-fn unix_now() -> i64 {
+/// Hora atual, em segundos desde 1970 (UTC).
+pub fn unix_now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs() as i64)
