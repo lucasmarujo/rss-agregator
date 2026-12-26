@@ -19,6 +19,8 @@ pub struct DueSource {
     pub fetch_interval: Option<i64>,
     /// Único site para onde os links podem apontar, para feeds feitos por terceiros.
     pub link_host: Option<String>,
+    /// Deixa de fora os vídeos curtos do YouTube.
+    pub hide_shorts: bool,
 }
 
 /// Lista as fontes vencidas, começando pela que espera há mais tempo.
@@ -27,7 +29,8 @@ pub struct DueSource {
 pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, StorageError> {
     let mut statement = connection.prepare_cached(
         "SELECT id, url, etag, last_modified, content_hash, failure_count,
-                settings ->> 'fetch_interval', settings ->> 'link_host', kind
+                settings ->> 'fetch_interval', settings ->> 'link_host', kind,
+                coalesce(settings ->> 'hide_shorts', 0)
          FROM source
          WHERE enabled = 1 AND next_fetch_at <= ?1
          ORDER BY next_fetch_at, id",
@@ -48,6 +51,7 @@ pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, 
             failure_count: row.get(5)?,
             fetch_interval: row.get(6)?,
             link_host: row.get(7)?,
+            hide_shorts: row.get(9)?,
         }))
     })?;
     Ok(sources

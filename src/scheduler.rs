@@ -8,7 +8,7 @@ use reqwest::Url;
 use rusqlite::Connection;
 use tokio::task::JoinSet;
 
-use crate::feed::{FeedError, Fetched, Fetcher, Validators};
+use crate::feed::{FeedError, Fetched, Fetcher, Validators, youtube};
 use crate::pipeline::Article;
 use crate::storage::{self, DueSource, StorageError};
 
@@ -161,6 +161,7 @@ async fn collect(fetcher: Fetcher, source: DueSource, now: i64) -> Result<Collec
             Some(host) => points_to(&article.canonical_url, host),
             None => true,
         })
+        .filter(|article| !(source.hide_shorts && youtube::is_short(&article.canonical_url)))
         .collect();
     Ok(Collected::Changed {
         articles,
