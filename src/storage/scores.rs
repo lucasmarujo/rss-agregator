@@ -1,0 +1,50 @@
+//! Nota de cada notícia no banco.
+
+use rusqlite::{Connection, TransactionBehavior, params};
+
+use super::StorageError;
+use crate::pipeline::{Score, Signals};
+
+/// Refaz as notas e devolve quantas mudaram.
+///
+/// Chame de tempos em tempos, porque a novidade diminui, e também depois de mudar o peso
+/// de um tema ou a confiança de uma fonte.
+pub fn update_scores(connection: &mut Connection, now: i64) -> Result<usize, StorageError> {
+    // Reserva a escrita antes de ler, para outro programa não mudar o banco no meio.
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut changed = Vec::new();
+    {
+        let mut statement = transaction.prepare_cached(
+            "SELECT story.id, story.score,
+                    (SELECT coalesce(max(weight), 0)
+                     FROM story_topic JOIN topic ON topic.id = topic_id
+                     WHERE story_id = story.id AND topic.enabled = 1),
+                    max(source.trust), count(DISTINCT source.id),
+                    max(coalesce(published_at, first_seen_at))
+             FROM story
+             JOIN article ON article.story_id = story.id
+             JOIN source ON source.id = source_id
+             GROUP BY story.id",
+        )?;
+        let mut rows = statement.query([])?;
+        while let Some(row) = rows.next()? {
+            let signals = Signals {
+                topic_weight: row.get(2)?,
+                trust: row.get(3)?,
+                sources: row.get(4)?,
+                newest: row.get(5)?,
+            };
+            let score = Score::new(signals, now).total();
+            if score != row.get::<_, i64>(1)? {
+                changed.push((row.get::<_, i64>(0)?, score));
+            }
+        }
+
+        let mut update = transaction.prepare_cached("UPDATE story SET score = ?2 WHERE id = ?1")?;
+        for (story_id, score) in &changed {
+            update.execute(params![story_id, score])?;
+        }
+    }
+    transaction.commit()?;
+    Ok(changed.len())
+}

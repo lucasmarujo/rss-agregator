@@ -37,7 +37,7 @@ pub struct Report {
     pub new_articles: usize,
 }
 
-/// Apaga as notícias antigas e busca as fontes vencidas, para sempre. Para encerrar, descarte o `Future`.
+/// Apaga as notícias antigas, busca as fontes vencidas e refaz as notas, para sempre. Para encerrar, descarte o `Future`.
 pub async fn run(fetcher: &Fetcher, connection: &mut Connection) {
     loop {
         let now = unix_now();
@@ -51,6 +51,10 @@ pub async fn run(fetcher: &Fetcher, connection: &mut Connection) {
             Ok(report) if report.sources > 0 => tracing::info!(?report, "fontes buscadas"),
             Ok(_) => {}
             Err(error) => tracing::error!(?error, "falha no banco durante a coleta"),
+        }
+        // Toda volta, mesmo sem busca: a novidade diminui com o tempo.
+        if let Err(error) = storage::update_scores(connection, now) {
+            tracing::error!(?error, "falha ao refazer as notas");
         }
         tokio::time::sleep(TICK).await;
     }
