@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use super::*;
+use crate::feed::Adapter;
 use crate::feed::fake_site::{block_on, reply, serve};
 
 const NOW: i64 = 1_800_000_000;
@@ -68,6 +69,26 @@ fn collects_from_the_site_to_the_database() {
     assert!((NOW + 15 * MINUTE..=NOW + 18 * MINUTE).contains(&next));
     // Ainda não chegou a hora de buscar de novo.
     assert_eq!(collect_at(&mut connection, NOW + 60), report(0, 0, 0));
+}
+
+#[test]
+fn reads_each_source_with_its_own_adapter() {
+    let mut connection = database();
+    let url = serve(|path, _| match path {
+        "/rss" => reply("200 OK", "", &feed(&["a"])),
+        _ => reply(
+            "200 OK",
+            "",
+            br#"{"hits":[{"objectID":"1","title":"Ask HN: a question"}]}"#,
+        ),
+    });
+    add_source(&connection, url.join("/rss").unwrap().as_str());
+    add_source(&connection, url.join("/search").unwrap().as_str());
+    connection
+        .execute("UPDATE source SET kind = 'hackernews' WHERE id = 2", [])
+        .unwrap();
+
+    assert_eq!(collect_at(&mut connection, NOW), report(2, 0, 2));
 }
 
 #[test]
@@ -184,6 +205,7 @@ fn ignores_a_source_deleted_during_the_fetch() {
     let deleted = DueSource {
         id: 9,
         url: "https://example.com/feed".into(),
+        adapter: Adapter::Rss,
         validators: Validators::default(),
         content_hash: None,
         failure_count: 0,

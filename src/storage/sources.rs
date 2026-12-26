@@ -3,13 +3,14 @@
 use rusqlite::{Connection, params};
 
 use super::StorageError;
-use crate::feed::Validators;
+use crate::feed::{Adapter, Validators};
 
 /// Uma fonte ligada que já passou da hora de ser buscada.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DueSource {
     pub id: i64,
     pub url: String,
+    pub adapter: Adapter,
     pub validators: Validators,
     pub content_hash: Option<String>,
     /// Quantas buscas seguidas falharam.
@@ -22,19 +23,23 @@ pub struct DueSource {
 
 /// Lista as fontes vencidas, começando pela que espera há mais tempo.
 ///
-/// Por enquanto, só as do adaptador `rss`, o único que existe.
+/// Fonte de uma plataforma que ainda não sabemos ler fica de fora.
 pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, StorageError> {
     let mut statement = connection.prepare_cached(
         "SELECT id, url, etag, last_modified, content_hash, failure_count,
-                settings ->> 'fetch_interval', settings ->> 'link_host'
+                settings ->> 'fetch_interval', settings ->> 'link_host', kind
          FROM source
-         WHERE enabled = 1 AND next_fetch_at <= ?1 AND kind = 'rss'
+         WHERE enabled = 1 AND next_fetch_at <= ?1
          ORDER BY next_fetch_at, id",
     )?;
     let sources = statement.query_map([now], |row| {
-        Ok(DueSource {
+        let Some(adapter) = Adapter::from_kind(row.get_ref(8)?.as_str()?) else {
+            return Ok(None);
+        };
+        Ok(Some(DueSource {
             id: row.get(0)?,
             url: row.get(1)?,
+            adapter,
             validators: Validators {
                 etag: row.get(2)?,
                 last_modified: row.get(3)?,
@@ -43,9 +48,11 @@ pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, 
             failure_count: row.get(5)?,
             fetch_interval: row.get(6)?,
             link_host: row.get(7)?,
-        })
+        }))
     })?;
-    Ok(sources.collect::<Result<_, _>>()?)
+    Ok(sources
+        .filter_map(Result::transpose)
+        .collect::<Result<_, _>>()?)
 }
 
 /// Registra que a busca deu certo e nada mudou.
