@@ -22,7 +22,6 @@ WITH word (topic, keyword) AS (VALUES
     ('Modelos', 'DeepSeek'),
     ('Modelos', 'Qwen'),
     ('Modelos', 'Mistral'),
-    ('Modelos', 'release'),
     ('Agentes', 'agent'),
     ('Agentes', 'agente'),
     ('Agentes', 'agentic'),
