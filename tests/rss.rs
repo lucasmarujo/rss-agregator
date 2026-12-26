@@ -30,6 +30,17 @@ fn reads_every_field_of_an_rss_item() {
 }
 
 #[test]
+fn reads_the_name_of_the_feed() {
+    let feed_url = Url::parse("https://news.example.com/feed.xml").unwrap();
+    let feed = b"<rss version=\"2.0\"><channel><title> My blog </title></channel></rss>";
+    let unnamed = b"<rss version=\"2.0\"><channel></channel></rss>";
+
+    let title = |bytes| rss::read(bytes, &feed_url).unwrap().title;
+    assert_eq!(title(&feed[..]).as_deref(), Some("My blog"));
+    assert_eq!(title(&unnamed[..]), None);
+}
+
+#[test]
 fn completes_relative_links_and_converts_time_zones() {
     let item = &read(RSS).unwrap()[1];
 

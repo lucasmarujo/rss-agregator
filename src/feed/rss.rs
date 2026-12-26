@@ -6,22 +6,37 @@ use reqwest::Url;
 
 use super::{FeedError, FeedItem};
 
-/// Lê os itens de um feed.
+/// Um feed lido, com o nome que ele dá a si mesmo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Feed {
+    pub title: Option<String>,
+    pub items: Vec<FeedItem>,
+}
+
+/// Lê um feed.
 ///
 /// `bytes` é a resposta sem conversão de texto, porque o próprio XML diz em que
 /// codificação está. `feed_url` completa os links relativos.
 /// Item sem um link que dê para abrir fica de fora, sem derrubar os outros.
-pub fn parse(bytes: &[u8], feed_url: &Url) -> Result<Vec<FeedItem>, FeedError> {
+pub fn read(bytes: &[u8], feed_url: &Url) -> Result<Feed, FeedError> {
     let feed = parser::Builder::new()
         .base_uri(Some(feed_url))
         .build()
         .parse(bytes)?;
 
-    Ok(feed
-        .entries
-        .into_iter()
-        .filter_map(|entry| to_item(entry, feed_url))
-        .collect())
+    Ok(Feed {
+        title: feed.title.and_then(|text| filled(text.content)),
+        items: feed
+            .entries
+            .into_iter()
+            .filter_map(|entry| to_item(entry, feed_url))
+            .collect(),
+    })
+}
+
+/// Lê só os itens de um feed.
+pub fn parse(bytes: &[u8], feed_url: &Url) -> Result<Vec<FeedItem>, FeedError> {
+    Ok(read(bytes, feed_url)?.items)
 }
 
 fn to_item(entry: Entry, feed_url: &Url) -> Option<FeedItem> {
