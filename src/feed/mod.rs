@@ -2,6 +2,7 @@
 
 mod adapter;
 mod address;
+pub mod discover;
 pub mod error;
 #[cfg(test)]
 pub(crate) mod fake_site;
