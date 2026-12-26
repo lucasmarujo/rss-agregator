@@ -21,6 +21,12 @@ pub enum FeedError {
         status: u16,
         retry_after: Option<Duration>,
     },
+    /// O que a pessoa escreveu não é um link.
+    InvalidLink,
+    /// A página abriu, mas não anuncia nenhum feed.
+    FeedNotFound,
+    /// O feed funciona, mas não tem nada para mostrar.
+    EmptyFeed,
     /// O link parece ser do YouTube, mas não leva a um canal.
     ChannelNotFound,
     Network(reqwest::Error),
@@ -35,6 +41,9 @@ impl fmt::Display for FeedError {
             Self::TooLarge => f.write_str("o conteúdo passa do tamanho permitido"),
             Self::TooManyRedirects => f.write_str("o site redirecionou vezes demais"),
             Self::Status { status, .. } => write!(f, "o site respondeu com o erro {status}"),
+            Self::InvalidLink => f.write_str("isto não parece um link"),
+            Self::FeedNotFound => f.write_str("não achei um feed neste endereço"),
+            Self::EmptyFeed => f.write_str("este feed está vazio"),
             Self::ChannelNotFound => f.write_str("não achei este canal no YouTube"),
             Self::Network(_) => f.write_str("não foi possível conectar ao site"),
         }
