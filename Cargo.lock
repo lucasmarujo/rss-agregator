@@ -1119,6 +1119,7 @@ dependencies = [
  "httpdate",
  "reqwest",
  "rusqlite",
+ "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",

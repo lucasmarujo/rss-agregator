@@ -7,6 +7,8 @@ use super::StorageError;
 struct CatalogSource {
     name: &'static str,
     url: &'static str,
+    /// Adaptador que lê a fonte.
+    kind: &'static str,
     enabled: bool,
     notify_level: &'static str,
     /// Regras próprias da fonte, no formato da coluna `settings`.
@@ -18,6 +20,7 @@ impl CatalogSource {
         Self {
             name,
             url,
+            kind: "rss",
             enabled: true,
             notify_level: "importante",
             settings: r#"{"version":1}"#,
@@ -25,8 +28,17 @@ impl CatalogSource {
     }
 }
 
-/// As fontes da seção 6 do planejamento que são RSS ou Atom.
-const CATALOG: [CatalogSource; 10] = [
+/// Histórias com pelo menos 50 pontos e um destes termos de IA no título.
+const HACKER_NEWS: &str = concat!(
+    "https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=50",
+    "&numericFilters=points%3E%3D50&restrictSearchableAttributes=title&typoTolerance=false",
+    "&query=AI+LLM+OpenAI+Anthropic+Claude+ChatGPT+Gemini+DeepMind",
+    // Sem isto, a busca exigiria todos os termos no mesmo título.
+    "&optionalWords=AI+LLM+OpenAI+Anthropic+Claude+ChatGPT+Gemini+DeepMind",
+);
+
+/// As fontes da seção 6 do planejamento.
+const CATALOG: [CatalogSource; 11] = [
     CatalogSource::new("OpenAI", "https://openai.com/news/rss.xml"),
     CatalogSource {
         // Feito por terceiros: só valem os links que levam ao site da Anthropic.
@@ -56,6 +68,10 @@ const CATALOG: [CatalogSource; 10] = [
         "https://github.com/anthropics/claude-code/releases.atom",
     ),
     CatalogSource {
+        kind: "hackernews",
+        ..CatalogSource::new("Hacker News", HACKER_NEWS)
+    },
+    CatalogSource {
         // São centenas de artigos por dia: desligada, sem avisos e buscada uma vez por dia.
         enabled: false,
         notify_level: "nunca",
@@ -73,13 +89,14 @@ pub fn add_catalog(connection: &mut Connection) -> Result<usize, StorageError> {
     {
         let mut insert = transaction.prepare(
             "INSERT INTO source (name, url, kind, origin, enabled, notify_level, settings)
-             VALUES (?1, ?2, 'rss', 'catalogo', ?3, ?4, ?5)
+             VALUES (?1, ?2, ?3, 'catalogo', ?4, ?5, ?6)
              ON CONFLICT (url) DO NOTHING",
         )?;
         for source in &CATALOG {
             added += insert.execute(params![
                 source.name,
                 source.url,
+                source.kind,
                 source.enabled,
                 source.notify_level,
                 source.settings,

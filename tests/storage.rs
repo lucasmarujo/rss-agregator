@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rss_agregator::feed::Validators;
+use rss_agregator::feed::{Adapter, Validators};
 use rss_agregator::pipeline::Article;
 use rss_agregator::storage::{self, DueSource, StorageError};
 use rusqlite::Connection;
@@ -376,7 +376,7 @@ fn lists_only_enabled_sources_that_are_due() {
                  (1, 'now', 'https://1.example', 'rss', 'usuario', 1, {NOW}),
                  (2, 'later', 'https://2.example', 'rss', 'usuario', 1, {NOW} + 1),
                  (3, 'off', 'https://3.example', 'rss', 'usuario', 0, 0),
-                 (4, 'no reader yet', 'https://4.example', 'hackernews', 'catalogo', 1, 0),
+                 (4, 'no reader yet', 'https://4.example', 'x', 'usuario', 1, 0),
                  (5, 'new', 'https://5.example', 'rss', 'usuario', 1, 0)"
         ))
         .unwrap();
@@ -408,6 +408,7 @@ fn returns_what_the_last_fetch_saved() {
         [DueSource {
             id: 1,
             url: "https://one.example/feed".into(),
+            adapter: Adapter::Rss,
             validators: validators.clone(),
             content_hash: Some("hash".into()),
             failure_count: 1,

@@ -8,7 +8,7 @@ use reqwest::Url;
 use rusqlite::Connection;
 use tokio::task::JoinSet;
 
-use crate::feed::{FeedError, Fetched, Fetcher, Validators, rss};
+use crate::feed::{FeedError, Fetched, Fetcher, Validators};
 use crate::pipeline::Article;
 use crate::storage::{self, DueSource, StorageError};
 
@@ -152,7 +152,9 @@ async fn collect(fetcher: Fetcher, source: DueSource, now: i64) -> Result<Collec
         return Ok(Collected::Unchanged);
     }
 
-    let articles = rss::parse(&bytes, &url)?
+    let articles = source
+        .adapter
+        .parse(&bytes, &url)?
         .into_iter()
         .filter_map(|item| Article::from_item(item, now))
         .filter(|article| match &source.link_host {

@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use rss_agregator::feed::Adapter;
 use rss_agregator::storage::{self, DueSource};
 use rusqlite::Connection;
 
@@ -17,10 +18,10 @@ fn due(connection: &Connection) -> Vec<DueSource> {
 fn adds_the_sources_ready_to_fetch() {
     let mut connection = database();
 
-    assert_eq!(storage::add_catalog(&mut connection).unwrap(), 10);
+    assert_eq!(storage::add_catalog(&mut connection).unwrap(), 11);
 
     let sources = due(&connection);
-    assert_eq!(sources.len(), 9);
+    assert_eq!(sources.len(), 10);
     assert!(sources.iter().all(|s| s.url.starts_with("https://")));
 }
 
@@ -37,6 +38,21 @@ fn accepts_only_anthropic_links_from_the_community_feed() {
     assert_eq!(restricted.len(), 1);
     assert!(restricted[0].0.ends_with("feed_anthropic_news.xml"));
     assert_eq!(restricted[0].1, "anthropic.com");
+}
+
+#[test]
+fn only_hacker_news_has_its_own_reader() {
+    let mut connection = database();
+    storage::add_catalog(&mut connection).unwrap();
+
+    for source in due(&connection) {
+        let expected = if source.url.starts_with("https://hn.algolia.com/") {
+            Adapter::HackerNews
+        } else {
+            Adapter::Rss
+        };
+        assert_eq!(source.adapter, expected, "{}", source.url);
+    }
 }
 
 #[test]
@@ -69,7 +85,7 @@ fn keeps_what_the_person_changed() {
             [],
         )
         .unwrap();
-    assert_eq!(storage::add_catalog(&mut connection).unwrap(), 9);
+    assert_eq!(storage::add_catalog(&mut connection).unwrap(), 10);
     connection
         .execute("UPDATE source SET enabled = 0", [])
         .unwrap();
