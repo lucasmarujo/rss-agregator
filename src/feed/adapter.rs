@@ -9,6 +9,7 @@ use super::{FeedError, FeedItem, hackernews, rss};
 pub enum Adapter {
     Rss,
     HackerNews,
+    YouTube,
 }
 
 impl Adapter {
@@ -17,14 +18,24 @@ impl Adapter {
         match kind {
             "rss" => Some(Self::Rss),
             "hackernews" => Some(Self::HackerNews),
+            "youtube" => Some(Self::YouTube),
             _ => None,
+        }
+    }
+
+    /// Nome para guardar no banco, na coluna `kind`.
+    pub fn kind(self) -> &'static str {
+        match self {
+            Self::Rss => "rss",
+            Self::HackerNews => "hackernews",
+            Self::YouTube => "youtube",
         }
     }
 
     /// Lê os itens de uma resposta. `url` é o endereço de onde ela veio.
     pub fn parse(self, bytes: &[u8], url: &Url) -> Result<Vec<FeedItem>, FeedError> {
         match self {
-            Self::Rss => rss::parse(bytes, url),
+            Self::Rss | Self::YouTube => rss::parse(bytes, url),
             Self::HackerNews => hackernews::parse(bytes),
         }
     }

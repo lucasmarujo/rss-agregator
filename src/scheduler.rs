@@ -8,7 +8,7 @@ use reqwest::Url;
 use rusqlite::Connection;
 use tokio::task::JoinSet;
 
-use crate::feed::{FeedError, Fetched, Fetcher, Validators};
+use crate::feed::{FeedError, Fetched, Fetcher, Validators, youtube};
 use crate::pipeline::Article;
 use crate::storage::{self, DueSource, StorageError};
 
@@ -161,6 +161,7 @@ async fn collect(fetcher: Fetcher, source: DueSource, now: i64) -> Result<Collec
             Some(host) => points_to(&article.canonical_url, host),
             None => true,
         })
+        .filter(|article| !(source.hide_shorts && youtube::is_short(&article.canonical_url)))
         .collect();
     Ok(Collected::Changed {
         articles,
@@ -245,7 +246,8 @@ fn hash(bytes: &[u8]) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-fn unix_now() -> i64 {
+/// Hora atual, em segundos desde 1970 (UTC).
+pub fn unix_now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs() as i64)

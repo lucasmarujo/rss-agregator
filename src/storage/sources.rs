@@ -19,6 +19,34 @@ pub struct DueSource {
     pub fetch_interval: Option<i64>,
     /// Único site para onde os links podem apontar, para feeds feitos por terceiros.
     pub link_host: Option<String>,
+    /// Deixa de fora os vídeos curtos do YouTube.
+    pub hide_shorts: bool,
+}
+
+/// Uma fonte escolhida pela pessoa, ainda fora do banco.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewSource {
+    pub name: String,
+    pub url: String,
+    pub adapter: Adapter,
+    /// Código do canal ou da playlist na plataforma.
+    pub external_ref: Option<String>,
+}
+
+/// Salva a fonte, para ser buscada logo. Devolve `false` se ela já estava na lista.
+pub fn add_source(connection: &Connection, source: &NewSource) -> Result<bool, StorageError> {
+    let added = connection.execute(
+        "INSERT INTO source (name, url, kind, origin, external_ref)
+         VALUES (?1, ?2, ?3, 'usuario', ?4)
+         ON CONFLICT (url) DO NOTHING",
+        params![
+            source.name,
+            source.url,
+            source.adapter.kind(),
+            source.external_ref,
+        ],
+    )?;
+    Ok(added == 1)
 }
 
 /// Lista as fontes vencidas, começando pela que espera há mais tempo.
@@ -27,7 +55,8 @@ pub struct DueSource {
 pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, StorageError> {
     let mut statement = connection.prepare_cached(
         "SELECT id, url, etag, last_modified, content_hash, failure_count,
-                settings ->> 'fetch_interval', settings ->> 'link_host', kind
+                settings ->> 'fetch_interval', settings ->> 'link_host', kind,
+                coalesce(settings ->> 'hide_shorts', 0)
          FROM source
          WHERE enabled = 1 AND next_fetch_at <= ?1
          ORDER BY next_fetch_at, id",
@@ -48,6 +77,7 @@ pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, 
             failure_count: row.get(5)?,
             fetch_interval: row.get(6)?,
             link_host: row.get(7)?,
+            hide_shorts: row.get(9)?,
         }))
     })?;
     Ok(sources

@@ -30,6 +30,17 @@ fn reads_every_field_of_an_rss_item() {
 }
 
 #[test]
+fn reads_the_name_of_the_feed() {
+    let feed_url = Url::parse("https://news.example.com/feed.xml").unwrap();
+    let feed = b"<rss version=\"2.0\"><channel><title> My blog </title></channel></rss>";
+    let unnamed = b"<rss version=\"2.0\"><channel></channel></rss>";
+
+    let title = |bytes| rss::read(bytes, &feed_url).unwrap().title;
+    assert_eq!(title(&feed[..]).as_deref(), Some("My blog"));
+    assert_eq!(title(&unnamed[..]), None);
+}
+
+#[test]
 fn completes_relative_links_and_converts_time_zones() {
     let item = &read(RSS).unwrap()[1];
 
@@ -46,6 +57,33 @@ fn uses_only_image_attachments_as_image() {
         Some("https://news.example.com/cover.png")
     );
     assert_eq!(items[2].image_url, None);
+}
+
+#[test]
+fn uses_the_media_description_when_there_is_no_summary() {
+    let feed = r#"<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+        <title>Channel</title>
+        <entry>
+            <id>yt:video:abc</id>
+            <title>New video</title>
+            <link rel="alternate" href="https://www.youtube.com/watch?v=abc"/>
+            <media:group>
+                <media:title>New video</media:title>
+                <media:content url="https://www.youtube.com/v/abc" type="application/x-shockwave-flash"/>
+                <media:thumbnail url="https://i1.ytimg.com/vi/abc/hqdefault.jpg"/>
+                <media:description>About the video.</media:description>
+            </media:group>
+        </entry>
+    </feed>"#;
+
+    let item = &read(feed.as_bytes()).unwrap()[0];
+
+    assert_eq!(item.summary.as_deref(), Some("About the video."));
+    assert_eq!(item.url, "https://www.youtube.com/watch?v=abc");
+    assert_eq!(
+        item.image_url.as_deref(),
+        Some("https://i1.ytimg.com/vi/abc/hqdefault.jpg")
+    );
 }
 
 #[test]

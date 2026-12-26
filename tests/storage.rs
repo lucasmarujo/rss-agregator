@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use rss_agregator::feed::{Adapter, Validators};
 use rss_agregator::pipeline::Article;
-use rss_agregator::storage::{self, DueSource, StorageError};
+use rss_agregator::storage::{self, DueSource, NewSource, StorageError};
 use rusqlite::Connection;
 
 /// Pasta temporária, apagada no fim do teste.
@@ -391,6 +391,38 @@ fn lists_only_enabled_sources_that_are_due() {
 }
 
 #[test]
+fn a_new_source_is_ready_to_fetch() {
+    let dir = TempDir::new("add-source");
+    let connection = storage::open(&dir.database()).unwrap();
+    for adapter in [Adapter::Rss, Adapter::HackerNews, Adapter::YouTube] {
+        let source = NewSource {
+            name: "Channel".into(),
+            url: format!("https://example.com/{adapter:?}"),
+            adapter,
+            external_ref: Some("UC1".into()),
+        };
+
+        assert!(storage::add_source(&connection, &source).unwrap());
+        assert!(!storage::add_source(&connection, &source).unwrap());
+    }
+
+    let due = storage::due_sources(&connection, 0).unwrap();
+    let adapters: Vec<_> = due.iter().map(|source| source.adapter).collect();
+    assert_eq!(
+        adapters,
+        [Adapter::Rss, Adapter::HackerNews, Adapter::YouTube]
+    );
+    let saved: (String, String, String) = connection
+        .query_row(
+            "SELECT name, origin, external_ref FROM source WHERE id = 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(saved, ("Channel".into(), "usuario".into(), "UC1".into()));
+}
+
+#[test]
 fn returns_what_the_last_fetch_saved() {
     let dir = TempDir::new("fetched");
     let connection = with_sources(&dir);
@@ -414,6 +446,7 @@ fn returns_what_the_last_fetch_saved() {
             failure_count: 1,
             fetch_interval: None,
             link_host: None,
+            hide_shorts: false,
         }]
     );
     assert!(!storage::mark_fetched(&connection, 9, &validators, "hash", NOW).unwrap());

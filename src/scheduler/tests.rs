@@ -211,6 +211,7 @@ fn ignores_a_source_deleted_during_the_fetch() {
         failure_count: 0,
         fetch_interval: None,
         link_host: None,
+        hide_shorts: false,
     };
 
     assert_eq!(save(&mut connection, &deleted, &collected, NOW).unwrap(), 0);
@@ -252,6 +253,37 @@ fn follows_the_rules_of_each_source() {
 
     let next: i64 = field(&connection, "next_fetch_at");
     assert!((NOW + DAY..=NOW + DAY + MAX_JITTER).contains(&next));
+}
+
+#[test]
+fn hides_shorts_only_when_the_source_asks() {
+    let videos = br#"<feed xmlns="http://www.w3.org/2005/Atom"><title>Channel</title>
+        <entry><id>1</id><title>Video</title>
+            <link rel="alternate" href="https://www.youtube.com/watch?v=1"/></entry>
+        <entry><id>2</id><title>Short</title>
+            <link rel="alternate" href="https://www.youtube.com/shorts/2"/></entry>
+    </feed>"#;
+    for (settings, expected) in [
+        (r#"{"version":1}"#, 2),
+        (r#"{"version":1,"hide_shorts":false}"#, 2),
+        (r#"{"version":1,"hide_shorts":true}"#, 1),
+    ] {
+        let mut connection = database();
+        let url = serve(|_, _| reply("200 OK", "", videos));
+        add_source(&connection, url.as_str());
+        connection
+            .execute(
+                "UPDATE source SET kind = 'youtube', settings = ?1",
+                [settings],
+            )
+            .unwrap();
+
+        assert_eq!(
+            collect_at(&mut connection, NOW),
+            report(1, 0, expected),
+            "{settings}"
+        );
+    }
 }
 
 #[test]

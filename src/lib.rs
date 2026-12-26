@@ -8,3 +8,4 @@ pub mod pipeline;
 pub mod platform;
 pub mod scheduler;
 pub mod storage;
+pub mod terminal;
