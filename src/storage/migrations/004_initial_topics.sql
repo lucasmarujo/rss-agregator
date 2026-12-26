@@ -2,12 +2,12 @@
 -- Entram uma vez só: depois disso, a pessoa pode mudar ou apagar.
 
 INSERT OR IGNORE INTO topic (name, weight) VALUES
-    ('Modelos', 20),
-    ('Agentes', 20),
-    ('Ferramentas de código', 20),
-    ('Pesquisa', 20),
-    ('Negócios', 20),
-    ('Segurança e leis', 20);
+    ('Modelos', 30),
+    ('Agentes', 30),
+    ('Ferramentas de código', 30),
+    ('Pesquisa', 30),
+    ('Negócios', 30),
+    ('Segurança e leis', 30);
 
 WITH word (topic, keyword) AS (VALUES
     ('Modelos', 'model'),
