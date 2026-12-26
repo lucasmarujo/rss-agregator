@@ -8,6 +8,7 @@ use super::StorageError;
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/001_initial.sql"),
     include_str!("migrations/002_source_error.sql"),
+    include_str!("migrations/003_expired_link.sql"),
 ];
 
 /// Aplica o que falta, tudo ou nada. O `user_version` guarda quantas já entraram.

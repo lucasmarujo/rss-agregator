@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "2");
+    assert_eq!(pragma(&connection, "user_version"), "3");
 }
 
 #[test]
@@ -348,6 +348,68 @@ fn skips_old_articles_and_leaves_the_newest_on_top() {
         )
         .unwrap();
     assert_eq!(top, "Title newest");
+}
+
+fn titles(connection: &Connection) -> Vec<String> {
+    connection
+        .prepare("SELECT title FROM story ORDER BY title")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn deletes_stories_after_thirty_days_except_the_saved_ones() {
+    let dir = TempDir::new("cleanup");
+    let mut connection = with_sources(&dir);
+    let articles = ["new", "opened", "saved"].map(|id| article(id, Some(NOW - DAY)));
+    save(&mut connection, 1, &articles);
+    connection
+        .execute_batch(
+            "UPDATE story SET state = 'aberta' WHERE title = 'Title opened';
+             UPDATE story SET state = 'salva' WHERE title = 'Title saved'",
+        )
+        .unwrap();
+
+    let limit = NOW + 30 * DAY;
+    assert_eq!(
+        storage::delete_old_stories(&mut connection, limit - 1).unwrap(),
+        0
+    );
+    assert_eq!(
+        storage::delete_old_stories(&mut connection, limit).unwrap(),
+        2
+    );
+
+    assert_eq!(titles(&connection), ["Title saved"]);
+    assert_eq!(count(&connection, "article"), 1);
+    // A data já impede que elas voltem.
+    assert_eq!(count(&connection, "expired_link"), 0);
+}
+
+#[test]
+fn a_deleted_story_does_not_come_back() {
+    let dir = TempDir::new("comes-back");
+    let mut connection = with_sources(&dir);
+    // A segunda veio com data no futuro, que a limpeza dos itens troca por agora.
+    let at = |now| [article("undated", None), article("future", Some(now))];
+    save(&mut connection, 1, &at(NOW));
+    let later = NOW + 30 * DAY;
+    assert_eq!(
+        storage::delete_old_stories(&mut connection, later).unwrap(),
+        2
+    );
+
+    let transaction = connection.transaction().unwrap();
+    let mut feed = at(later).to_vec();
+    feed.push(article("new", None));
+    let saved = storage::save_articles(&transaction, 1, &feed, later).unwrap();
+    transaction.commit().unwrap();
+
+    assert_eq!(saved, 1);
+    assert_eq!(titles(&connection), ["Title new"]);
 }
 
 #[test]
