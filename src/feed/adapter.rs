@@ -23,6 +23,15 @@ impl Adapter {
         }
     }
 
+    /// Nome para guardar no banco, na coluna `kind`.
+    pub fn kind(self) -> &'static str {
+        match self {
+            Self::Rss => "rss",
+            Self::HackerNews => "hackernews",
+            Self::YouTube => "youtube",
+        }
+    }
+
     /// Lê os itens de uma resposta. `url` é o endereço de onde ela veio.
     pub fn parse(self, bytes: &[u8], url: &Url) -> Result<Vec<FeedItem>, FeedError> {
         match self {

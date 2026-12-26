@@ -23,6 +23,32 @@ pub struct DueSource {
     pub hide_shorts: bool,
 }
 
+/// Uma fonte escolhida pela pessoa, ainda fora do banco.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewSource {
+    pub name: String,
+    pub url: String,
+    pub adapter: Adapter,
+    /// Código do canal ou da playlist na plataforma.
+    pub external_ref: Option<String>,
+}
+
+/// Salva a fonte, para ser buscada logo. Devolve `false` se ela já estava na lista.
+pub fn add_source(connection: &Connection, source: &NewSource) -> Result<bool, StorageError> {
+    let added = connection.execute(
+        "INSERT INTO source (name, url, kind, origin, external_ref)
+         VALUES (?1, ?2, ?3, 'usuario', ?4)
+         ON CONFLICT (url) DO NOTHING",
+        params![
+            source.name,
+            source.url,
+            source.adapter.kind(),
+            source.external_ref,
+        ],
+    )?;
+    Ok(added == 1)
+}
+
 /// Lista as fontes vencidas, começando pela que espera há mais tempo.
 ///
 /// Fonte de uma plataforma que ainda não sabemos ler fica de fora.
