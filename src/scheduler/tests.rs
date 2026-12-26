@@ -218,10 +218,16 @@ fn ignores_a_source_deleted_during_the_fetch() {
 }
 
 #[test]
-fn run_collects_without_waiting_for_the_first_tick() {
+fn run_cleans_and_collects_without_waiting_for_the_first_tick() {
     let mut connection = database();
     let url = serve(|_, _| reply("200 OK", "", &feed(&["a"])));
     add_source(&connection, url.as_str());
+    connection
+        .execute(
+            "INSERT INTO story (title, first_seen_at) VALUES ('Old', 0)",
+            [],
+        )
+        .unwrap();
 
     let fetcher = Fetcher::for_tests();
     let ended = block_on(async {
@@ -231,6 +237,12 @@ fn run_collects_without_waiting_for_the_first_tick() {
     assert!(ended.is_err());
     assert_eq!(field::<i64>(&connection, "failure_count"), 0);
     assert!(field::<i64>(&connection, "next_fetch_at") > 0);
+    let titles: String = connection
+        .query_row("SELECT group_concat(title) FROM story", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(titles, "News a");
 }
 
 #[test]

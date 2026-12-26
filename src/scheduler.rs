@@ -37,10 +37,17 @@ pub struct Report {
     pub new_articles: usize,
 }
 
-/// Busca as fontes vencidas para sempre. Para encerrar, descarte o `Future`.
+/// Apaga as notícias antigas e busca as fontes vencidas, para sempre. Para encerrar, descarte o `Future`.
 pub async fn run(fetcher: &Fetcher, connection: &mut Connection) {
     loop {
-        match run_due(fetcher, connection, unix_now()).await {
+        let now = unix_now();
+        // Pode rodar a cada volta: com o índice por data, quase não custa nada.
+        match storage::delete_old_stories(connection, now) {
+            Ok(0) => {}
+            Ok(stories) => tracing::info!(stories, "notícias antigas apagadas"),
+            Err(error) => tracing::error!(?error, "falha ao apagar notícias antigas"),
+        }
+        match run_due(fetcher, connection, now).await {
             Ok(report) if report.sources > 0 => tracing::info!(?report, "fontes buscadas"),
             Ok(_) => {}
             Err(error) => tracing::error!(?error, "falha no banco durante a coleta"),
