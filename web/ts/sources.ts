@@ -1,20 +1,13 @@
 import { $, all } from "./dom.ts";
 import { type Link, readLink } from "./link.ts";
 import { go } from "./navigate.ts";
+import { leaveNotice, say, showNotice } from "./notice.ts";
 import { isOwn, type SourceChange, sourceStore } from "./store.ts";
 
 const { add, change, changes } = sourceStore;
 
-/** Recado para a próxima lista, como "Tecnoblog saiu da sua lista". */
-let notice: { text: string; removed?: string } | null = null;
-
 const YOUTUBE = "Canal do YouTube";
 const notifyLabels: Record<string, string> = { all: "Avisa de tudo", important: "Avisa só o importante", never: "Só na lista" };
-
-function say(place: HTMLElement, text: string): void {
-  place.textContent = text;
-  place.hidden = !text;
-}
 
 /** Junta as fontes do servidor com o que foi mudado neste navegador. */
 export function setUpSourceList(): void {
@@ -55,21 +48,10 @@ export function setUpSourceList(): void {
     $(".no-sources")!.hidden = rows.length > 0;
   }
 
-  function showNotice(): void {
-    say(place, notice?.text ?? "");
-    const removed = notice?.removed;
-    notice = null;
-    if (!removed) return;
-    const undo = document.createElement("button");
-    undo.type = "button";
-    undo.textContent = "Desfazer";
-    undo.addEventListener("click", () => {
-      change(removed, { removed: false });
-      show();
-      say(place, "");
-      $(`[data-id="${removed}"] .edit`)?.focus();
-    });
-    place.append(undo);
+  function undo(removed: string): void {
+    change(removed, { removed: false });
+    show();
+    $(`[data-id="${removed}"] .edit`)?.focus();
   }
 
   list.addEventListener("click", (event) => {
@@ -85,18 +67,18 @@ export function setUpSourceList(): void {
     }
     remove(id, $("h2", source)!.textContent!);
     show();
-    showNotice();
+    showNotice(place, undo);
     $("button", place)!.focus();
   });
 
   show();
-  showNotice();
+  showNotice(place, undo);
 }
 
 /** Tira a fonte da lista e deixa o recado com "Desfazer". */
 function remove(id: string, name: string): void {
   change(id, { removed: true });
-  notice = { text: `${name} saiu da sua lista.`, removed: id };
+  leaveNotice({ text: `${name} saiu da sua lista.`, removed: id });
 }
 
 /** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". */
@@ -184,7 +166,7 @@ export function setUpNewSource(): void {
     if (!found || !values) return;
     if (known) change(known, { ...values, paused: false, removed: false });
     else add({ ...values, kind: found.kind, link: found.address });
-    notice = { text: `${values.name} está na sua lista.` };
+    leaveNotice({ text: `${values.name} está na sua lista.` });
     // Um segundo clique em "Salvar" não adiciona de novo.
     found = null;
     go("/sources");
@@ -238,7 +220,7 @@ export function setUpEditSource(): void {
       values.lives = box(form, "lives")!.checked;
     }
     change(id, { ...values, removed: false });
-    notice = { text: `Mudanças em ${values.name} salvas.` };
+    leaveNotice({ text: `Mudanças em ${values.name} salvas.` });
     go("/sources");
   });
 }
