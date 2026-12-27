@@ -29,6 +29,7 @@ pub fn router(feed: Feed, static_dir: &Path) -> Router {
         .route("/articles/{id}", get(article::show))
         .route("/topics", get(topics::show))
         .route("/topics/{id}", get(topic::show))
+        .route("/topics/{id}/edit", get(topics::edit))
         .route("/sources", get(sources::show))
         .route("/sources/new", get(sources::add))
         .route("/sources/{id}/edit", get(sources::edit))

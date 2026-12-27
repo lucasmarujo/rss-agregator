@@ -4,21 +4,27 @@
 <h1 tabindex="-1">Temas</h1>
 <p class="intro">A onda que chega mais longe pesa mais na escolha das notícias.</p>
 <noscript><p class="message">Ligue o JavaScript para mudar os temas.</p></noscript>
+<p class="notice" id="topics-notice" role="status" hidden></p>
 <ul class="topic-list"{% if topics.is_empty() %} hidden{% endif %}>
   {% for topic in topics %}
-  <li class="topic-row" data-id="{{ topic.id }}">
+  <li class="topic-row" data-id="{{ topic.id }}" data-name="{{ topic.name }}">
     <div class="topic-about">
       <h2><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></h2>
-      <p class="keywords">{{ topic.keywords.join(", ") }}</p>
+      <p><span class="keywords">{{ topic.keywords.join(", ") }}</span> <a class="edit" href="/topics/{{ topic.id }}/edit" aria-label="Editar {{ topic.name }}">Editar</a></p>
     </div>
-    <div class="weight" style="--weight: {{ topic.weight }}"><span class="weight-wave"></span><span class="weight-number">{{ topic.weight }}</span><input type="range" min="0" max="{{ crate::domain::Topic::MAX_WEIGHT }}" value="{{ topic.weight }}"></div>
-    <div class="weight-buttons"><button class="less" type="button"></button><button class="more" type="button"></button></div>
+    {% let weight = topic.weight %}
+    {% include "components/weight.html" %}
     <input class="switch" type="checkbox" role="switch" checked>
   </li>
   {% endfor %}
 </ul>
 <p class="message no-topics"{% if !topics.is_empty() %} hidden{% endif %}>Nenhum tema por enquanto.</p>
-<template id="topic-row"><li class="topic-row"><div class="topic-about"><h2></h2><p class="keywords"></p></div><div class="weight" style="--weight: {{ crate::domain::Topic::INITIAL_WEIGHT }}"><span class="weight-wave"></span><span class="weight-number">{{ crate::domain::Topic::INITIAL_WEIGHT }}</span><input type="range" min="0" max="{{ crate::domain::Topic::MAX_WEIGHT }}" value="{{ crate::domain::Topic::INITIAL_WEIGHT }}"></div><div class="weight-buttons"><button class="less" type="button"></button><button class="more" type="button"></button></div><input class="switch" type="checkbox" role="switch" checked></li></template>
+<template id="topic-row"><li class="topic-row">
+  <div class="topic-about"><h2></h2><p><span class="keywords"></span> <a class="edit">Editar</a></p></div>
+  {% let weight = crate::domain::Topic::INITIAL_WEIGHT %}
+  {% include "components/weight.html" %}
+  <input class="switch" type="checkbox" role="switch" checked>
+</li></template>
 <form id="new-topic" data-weight="{{ crate::domain::Topic::INITIAL_WEIGHT }}" autocomplete="off">
   <h2 class="form-title">Criar tema</h2>
   <div class="topic-fields">

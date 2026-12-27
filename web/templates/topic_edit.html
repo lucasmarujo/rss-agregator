@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Editar tema{% endblock %}
+{% block content %}
+<h1 tabindex="-1">Editar tema</h1>
+<p class="intro" id="topic-state" role="status">{% if let Some(topic) = topic %}As notícias com estas palavras entram em {{ topic.name }}.{% else %}Este tema não está salvo neste navegador.{% endif %}</p>
+<noscript><p class="message">Ligue o JavaScript para editar um tema.</p></noscript>
+<form id="edit-topic" data-id="{{ id }}" autocomplete="off" hidden>
+  <label class="field-label" for="topic-name">Nome</label>
+  <input class="field short" id="topic-name" maxlength="80" required value="{% if let Some(topic) = topic %}{{ topic.name }}{% endif %}">
+  <label class="field-label" for="topic-keywords">Palavras que o tema procura</label>
+  <input class="field" id="topic-keywords" maxlength="300" required aria-describedby="keywords-help" value="{% if let Some(topic) = topic %}{{ topic.keywords.join(", ") }}{% endif %}">
+  <p class="help" id="keywords-help">Separe as palavras com vírgulas.</p>
+  <p class="field-label">Peso na escolha das notícias</p>
+  <div class="weight-line">
+    {% let weight = self.weight() %}
+    {% include "components/weight.html" %}
+  </div>
+  <p class="notice" id="topic-result" role="status" hidden></p>
+  <p class="actions save"><button class="button" type="submit">Salvar mudanças</button><a class="button soft" href="/topics">Cancelar</a><button class="button soft" id="remove-topic" type="button">Apagar tema</button></p>
+</form>
+{% for topic in topics %}
+<template data-id="{{ topic.id }}" data-name="{{ topic.name }}"></template>
+{% endfor %}
+{% endblock %}

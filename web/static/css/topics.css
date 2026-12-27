@@ -3,7 +3,9 @@
 .topic-row { display: grid; grid-template-columns: 276px minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px; min-height: 102px; padding: 16px 0; border-top: 2px solid var(--line); }
 .topic-row h2 { font-size: 32px; line-height: 35px; }
 .topic-row h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.keywords { margin-top: 5px; font-size: 17px; line-height: 21px; color: var(--text-muted); overflow-wrap: anywhere; }
+.topic-about p { margin-top: 5px; font-size: 17px; line-height: 21px; color: var(--text-muted); overflow-wrap: anywhere; }
+.topic-about .edit { margin-left: 8px; font-weight: 600; color: var(--link); }
+.topic-about .edit:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .topic-row .switch { margin-left: 24px; }
 .topic-row.off :is(.topic-about, .weight, .weight-buttons) { opacity: .55; }
 
@@ -25,11 +27,15 @@
 .weight-buttons button { width: 44px; height: 44px; padding: 0; border: 0; background: linear-gradient(currentColor 0 0) center / 18px 3px no-repeat; color: var(--text); cursor: pointer; }
 .weight-buttons .more { background: linear-gradient(currentColor 0 0) center / 18px 3px no-repeat, linear-gradient(currentColor 0 0) center / 3px 18px no-repeat; }
 .weight-buttons [aria-disabled="true"] { opacity: .35; cursor: default; }
-html:not(.js) :is(.topic-row :is(.switch, .weight-buttons, input), #new-topic) { display: none; }
+html:not(.js) :is(.topic-row :is(.switch, .weight-buttons, input, .edit), #new-topic) { display: none; }
 
 .topic-fields { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px 30px; }
 #new-topic .form-title { margin-top: 34px; margin-bottom: 15px; }
 #new-topic .save { margin-top: 26px; }
+
+/* Editar tema: as medidas são as da tela 08. */
+#edit-topic .field-label:not(:first-child) { margin-top: 26px; }
+.weight-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 28px; }
 
 @media (max-width: 860px) {
   .topic-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 14px; }

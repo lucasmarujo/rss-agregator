@@ -6,7 +6,7 @@ import { setUpSearch } from "./search.ts";
 import { setUpSettings } from "./settings.ts";
 import { setUpEditSource, setUpNewSource, setUpSourceList } from "./sources.ts";
 import { longDate } from "./today.ts";
-import { setUpTopicList } from "./topics.ts";
+import { setUpEditTopic, setUpTopicList } from "./topics.ts";
 
 const refreshScenery = setUpScenery();
 const refreshSearch = setUpSearch();
@@ -20,6 +20,7 @@ function setUpPage(): void {
   if ($("#test-source")) setUpNewSource();
   if ($("#edit-source")) setUpEditSource();
   if ($(".topic-list")) setUpTopicList();
+  if ($("#edit-topic")) setUpEditTopic();
   if ($("#settings")) setUpSettings();
   if ($("#install")) setUpInstall();
 }
