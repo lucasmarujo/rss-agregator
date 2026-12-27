@@ -1,7 +1,9 @@
 import { $, all } from "./dom.ts";
 import { type Link, readLink } from "./link.ts";
 import { go } from "./navigate.ts";
-import { add, change, changes, isOwn, type SourceChange } from "./store.ts";
+import { isOwn, type SourceChange, sourceStore } from "./store.ts";
+
+const { add, change, changes } = sourceStore;
 
 /** Recado para a próxima lista, como "Tecnoblog saiu da sua lista". */
 let notice: { text: string; removed?: string } | null = null;

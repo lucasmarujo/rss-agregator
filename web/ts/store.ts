@@ -11,32 +11,40 @@ export interface SourceChange {
   /** Fora da lista. Os dados ficam, para dar para desfazer. */
   removed?: boolean;
 }
-export type Changes = Record<string, SourceChange>;
 
-const KEY = "sources";
-let memory: Changes = {};
-
-/** O "n" separa as fontes adicionadas aqui das que vêm do servidor. */
+/** O "n" separa o que foi criado aqui do que vem do servidor. */
 export const isOwn = (id: string) => /^n\d+$/.test(id);
 
-export function changes(): Changes {
-  try {
-    const text = localStorage.getItem(KEY);
-    const saved: unknown = text === null ? null : JSON.parse(text);
-    if (saved && typeof saved === "object" && !Array.isArray(saved)) memory = saved as Changes;
-  } catch { /* sem armazenamento, vale o que está na memória */ }
-  return memory;
+/** Guarda neste navegador o que mudou em cada item de uma lista. */
+export function keep<T extends object>(key: string) {
+  type Changes = Record<string, T>;
+  let memory: Changes = {};
+
+  function changes(): Changes {
+    try {
+      const text = localStorage.getItem(key);
+      const saved: unknown = text === null ? null : JSON.parse(text);
+      if (saved && typeof saved === "object" && !Array.isArray(saved)) memory = saved as Changes;
+    } catch { /* sem armazenamento, vale o que está na memória */ }
+    return memory;
+  }
+
+  function change(id: string, values: T): void {
+    const all = changes();
+    memory = { ...all, [id]: { ...all[id], ...values } };
+    try { localStorage.setItem(key, JSON.stringify(memory)); } catch { /* vale só nesta visita */ }
+  }
+
+  /** Devolve o número do item novo. */
+  function add(values: T): string {
+    const all = changes();
+    let number = 1;
+    while (all[`n${number}`]) number++;
+    change(`n${number}`, values);
+    return `n${number}`;
+  }
+
+  return { changes, change, add };
 }
 
-export function change(id: string, values: SourceChange): void {
-  const all = changes();
-  memory = { ...all, [id]: { ...all[id], ...values } };
-  try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch { /* vale só nesta visita */ }
-}
-
-export function add(values: SourceChange): void {
-  const all = changes();
-  let number = 1;
-  while (all[`n${number}`]) number++;
-  change(`n${number}`, values);
-}
+export const sourceStore = keep<SourceChange>("sources");
