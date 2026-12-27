@@ -226,6 +226,7 @@ fn topic(id: u64, name: &str, keywords: &[&str]) -> Topic {
         id,
         name: name.into(),
         keywords: keywords.iter().map(|word| word.to_string()).collect(),
+        weight: Topic::INITIAL_WEIGHT,
     }
 }
 

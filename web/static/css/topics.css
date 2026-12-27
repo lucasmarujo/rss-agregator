@@ -1,0 +1,38 @@
+/* Temas. As medidas são as da tela 07 da V7. */
+.topic-list { border-bottom: 2px solid var(--line); }
+.topic-row { display: grid; grid-template-columns: 276px minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px; min-height: 102px; padding: 16px 0; border-top: 2px solid var(--line); }
+.topic-row h2 { font-size: 32px; line-height: 35px; }
+.topic-row h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.keywords { margin-top: 5px; font-size: 17px; line-height: 21px; color: var(--text-muted); overflow-wrap: anywhere; }
+.topic-row .switch { margin-left: 24px; }
+.topic-row.off :is(.topic-about, .weight, .weight-buttons) { opacity: .55; }
+
+/* A espuma vai de 72px, no peso 0, até quase o fim da barra, no peso 40. */
+.weight { position: relative; height: 56px; overflow: hidden; background: var(--switch-back); }
+.weight:has(:focus-visible) { outline: 3px solid var(--pink); outline-offset: 3px; }
+.weight-wave { position: absolute; inset: 0 auto 0 0; width: calc(102px + (100% - 86px) * var(--weight) / 40); background: url("/static/img/wave-weight.svg") right 0 top var(--from, 0px) / 84px 336px repeat-y, linear-gradient(var(--water) 0 0) 0 0 / calc(100% - 83px) 100% no-repeat; }
+.weight-number { position: absolute; left: 16px; top: 10px; font: 400 32px/36px var(--font-title); color: var(--on-water); }
+/* O controle de verdade fica invisível por cima, com o puxador no lugar da espuma. */
+.weight input { position: absolute; left: 58px; top: 0; width: calc(100% - 58px); height: 100%; margin: 0; appearance: none; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.weight input::-webkit-slider-thumb { appearance: none; width: 28px; height: 56px; }
+.weight input::-moz-range-thumb { width: 28px; height: 56px; border: 0; }
+/* Cada linha mostra outro pedaço da onda. */
+.topic-row:nth-child(4n + 2) { --from: -84px; }
+.topic-row:nth-child(4n + 3) { --from: -168px; }
+.topic-row:nth-child(4n) { --from: -252px; }
+
+.weight-buttons { display: flex; }
+.weight-buttons button { width: 44px; height: 44px; padding: 0; border: 0; background: linear-gradient(currentColor 0 0) center / 18px 3px no-repeat; color: var(--text); cursor: pointer; }
+.weight-buttons .more { background: linear-gradient(currentColor 0 0) center / 18px 3px no-repeat, linear-gradient(currentColor 0 0) center / 3px 18px no-repeat; }
+.weight-buttons [aria-disabled="true"] { opacity: .35; cursor: default; }
+html:not(.js) :is(.topic-row :is(.switch, .weight-buttons, input), #new-topic) { display: none; }
+
+.topic-fields { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px 30px; }
+#new-topic .form-title { margin-top: 34px; margin-bottom: 15px; }
+#new-topic .save { margin-top: 26px; }
+
+@media (max-width: 860px) {
+  .topic-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 14px; }
+  .topic-row .switch { grid-area: 1 / 2; }
+  .topic-fields { grid-template-columns: minmax(0, 1fr); }
+}
