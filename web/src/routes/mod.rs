@@ -6,6 +6,7 @@ mod manifest;
 mod settings;
 mod sources;
 mod topic;
+mod topics;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -26,7 +27,9 @@ pub fn router(feed: Feed, static_dir: &Path) -> Router {
     Router::new()
         .route("/", get(home::show))
         .route("/articles/{id}", get(article::show))
+        .route("/topics", get(topics::show))
         .route("/topics/{id}", get(topic::show))
+        .route("/topics/{id}/edit", get(topics::edit))
         .route("/sources", get(sources::show))
         .route("/sources/new", get(sources::add))
         .route("/sources/{id}/edit", get(sources::edit))

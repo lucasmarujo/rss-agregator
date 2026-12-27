@@ -69,8 +69,8 @@ pub async fn edit(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
     })
 }
 
-/// Fontes adicionadas no navegador têm um "n" antes do número, como em `ts/store.ts`.
-fn is_browser_id(id: &str) -> bool {
+/// Fontes e temas criados no navegador têm um "n" antes do número, como em `ts/store.ts`.
+pub(super) fn is_browser_id(id: &str) -> bool {
     id.strip_prefix('n').is_some_and(|number| {
         !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
     })

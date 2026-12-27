@@ -117,6 +117,9 @@ async fn unknown_page_answers_404() {
         "/articles/abc",
         "/topics/999",
         "/topics/abc",
+        "/topics/999/edit",
+        "/topics/abc/edit",
+        "/topics/n/edit",
         "/sources/999/edit",
         "/sources/abc/edit",
         "/sources/n/edit",
@@ -237,6 +240,53 @@ async fn topic_names_link_to_their_page() {
 }
 
 #[tokio::test]
+async fn topics_lists_every_topic_with_its_weight() {
+    let response = get("/topics").await;
+    for topic in SampleFeed::new().topics().unwrap() {
+        let link = format!("<a href=\"/topics/{}\">{}</a>", topic.id, topic.name);
+        assert!(response.contains(&link), "faltou {link} em {response}");
+    }
+    for text in [
+        "<span class=\"keywords\">agent, MCP, tool use</span>",
+        "href=\"/topics/2/edit\"",
+        "min=\"0\" max=\"40\" value=\"30\"",
+        "<label class=\"field-label\" for=\"topic-keywords\">Palavras que o tema procura</label>",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+}
+
+#[tokio::test]
+async fn topics_says_when_the_list_is_empty() {
+    let message = "class=\"message no-topics\">Nenhum tema por enquanto.";
+    let empty = get_from(Arc::new(FakeFeed(Ok(()))), "/topics").await;
+    assert!(empty.contains(message), "{empty}");
+    assert!(!get("/topics").await.contains(message));
+}
+
+#[tokio::test]
+async fn edit_topic_page_fills_the_form() {
+    let response = get("/topics/2/edit").await;
+    for text in [
+        "As notícias com estas palavras entram em Agentes.",
+        "value=\"Agentes\"",
+        "value=\"agent, MCP, tool use\"",
+        "min=\"0\" max=\"40\" value=\"30\"",
+        "data-name=\"Modelos\"",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+}
+
+#[tokio::test]
+async fn edit_page_waits_for_the_browser_when_the_topic_is_there() {
+    let response = get("/topics/n1/edit").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    assert!(response.contains("Este tema não está salvo neste navegador."));
+    assert!(response.contains("data-id=\"n1\""), "{response}");
+}
+
+#[tokio::test]
 async fn sources_lists_every_source() {
     let response = get("/sources").await;
     for source in SampleFeed::new().sources().unwrap() {
@@ -306,7 +356,9 @@ async fn data_error_hides_the_details() {
         "/sources/new",
         "/sources/1/edit",
         "/articles/1",
+        "/topics",
         "/topics/2",
+        "/topics/2/edit",
     ] {
         let response = get_from(Arc::new(FakeFeed(Err("segredo interno"))), path).await;
         assert!(response.starts_with("HTTP/1.1 500"), "{response}");
@@ -348,6 +400,8 @@ async fn settings_offers_the_reading_choices() {
 async fn menu_marks_only_the_current_page() {
     for (path, name) in [
         ("/", "Hoje"),
+        ("/topics", "Temas"),
+        ("/topics/2/edit", "Temas"),
         ("/sources", "Suas fontes"),
         ("/sources/new", "Suas fontes"),
         ("/sources/3/edit", "Suas fontes"),

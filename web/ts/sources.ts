@@ -1,18 +1,14 @@
 import { $, all } from "./dom.ts";
 import { type Link, readLink } from "./link.ts";
 import { go } from "./navigate.ts";
-import { add, change, changes, isOwn, type SourceChange } from "./store.ts";
+import { leaveNotice, say, showNotice } from "./notice.ts";
+import { isOwn, type SourceChange, sourceStore } from "./store.ts";
+import { refreshTopicOptions } from "./topics.ts";
 
-/** Recado para a próxima lista, como "Tecnoblog saiu da sua lista". */
-let notice: { text: string; removed?: string } | null = null;
+const { add, change, changes } = sourceStore;
 
 const YOUTUBE = "Canal do YouTube";
 const notifyLabels: Record<string, string> = { all: "Avisa de tudo", important: "Avisa só o importante", never: "Só na lista" };
-
-function say(place: HTMLElement, text: string): void {
-  place.textContent = text;
-  place.hidden = !text;
-}
 
 /** Junta as fontes do servidor com o que foi mudado neste navegador. */
 export function setUpSourceList(): void {
@@ -53,21 +49,10 @@ export function setUpSourceList(): void {
     $(".no-sources")!.hidden = rows.length > 0;
   }
 
-  function showNotice(): void {
-    say(place, notice?.text ?? "");
-    const removed = notice?.removed;
-    notice = null;
-    if (!removed) return;
-    const undo = document.createElement("button");
-    undo.type = "button";
-    undo.textContent = "Desfazer";
-    undo.addEventListener("click", () => {
-      change(removed, { removed: false });
-      show();
-      say(place, "");
-      $(`[data-id="${removed}"] .edit`)?.focus();
-    });
-    place.append(undo);
+  function undo(removed: string): void {
+    change(removed, { removed: false });
+    show();
+    $(`[data-id="${removed}"] .edit`)?.focus();
   }
 
   list.addEventListener("click", (event) => {
@@ -83,24 +68,28 @@ export function setUpSourceList(): void {
     }
     remove(id, $("h2", source)!.textContent!);
     show();
-    showNotice();
+    showNotice(place, undo);
     $("button", place)!.focus();
   });
 
   show();
-  showNotice();
+  showNotice(place, undo);
 }
 
 /** Tira a fonte da lista e deixa o recado com "Desfazer". */
 function remove(id: string, name: string): void {
   change(id, { removed: true });
-  notice = { text: `${name} saiu da sua lista.`, removed: id };
+  leaveNotice({ text: `${name} saiu da sua lista.`, removed: id });
 }
 
-/** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". */
+/** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". Vem antes de `fill`, que marca os temas. */
 function setUpTopics(form: HTMLFormElement): () => void {
-  const others = all(".other", form);
   const more = $("#other-topics", form)!;
+  const options = more.parentElement!;
+  refreshTopicOptions(options);
+  const others = all(".other", options);
+  // Quem apagou todos os temas não vê um título sem opções.
+  options.closest<HTMLElement>(".choice")!.hidden = !$(".option", options);
   more.addEventListener("click", () => {
     const hidden = others.filter((label) => label.hidden);
     for (const label of hidden) label.hidden = false;
@@ -182,7 +171,7 @@ export function setUpNewSource(): void {
     if (!found || !values) return;
     if (known) change(known, { ...values, paused: false, removed: false });
     else add({ ...values, kind: found.kind, link: found.address });
-    notice = { text: `${values.name} está na sua lista.` };
+    leaveNotice({ text: `${values.name} está na sua lista.` });
     // Um segundo clique em "Salvar" não adiciona de novo.
     found = null;
     go("/sources");
@@ -212,8 +201,9 @@ export function setUpEditSource(): void {
     $(".actions.first", form)!.hidden = Boolean(now.removed);
   };
 
+  const foldTopics = setUpTopics(form);
   fill(form, saved ?? {});
-  setUpTopics(form)();
+  foldTopics();
   $("#channel-options")!.hidden = !isChannel;
   show();
   document.title = document.title.replace("Editar fonte", `Editar ${title.textContent}`);
@@ -236,7 +226,7 @@ export function setUpEditSource(): void {
       values.lives = box(form, "lives")!.checked;
     }
     change(id, { ...values, removed: false });
-    notice = { text: `Mudanças em ${values.name} salvas.` };
+    leaveNotice({ text: `Mudanças em ${values.name} salvas.` });
     go("/sources");
   });
 }

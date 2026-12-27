@@ -4,9 +4,15 @@ pub struct Topic {
     pub id: u64,
     pub name: String,
     pub keywords: Vec<String>,
+    /// Quanto o tema conta na escolha das notícias, de 0 a [`Topic::MAX_WEIGHT`].
+    pub weight: u8,
 }
 
 impl Topic {
+    pub const MAX_WEIGHT: u8 = 40;
+    /// Peso de um tema que a pessoa ainda não ajustou, igual ao da coleta.
+    pub const INITIAL_WEIGHT: u8 = 30;
+
     /// Junta as palavras numa frase: "agent, MCP ou tool use".
     pub fn keywords_text(&self) -> String {
         match self.keywords.as_slice() {
@@ -28,6 +34,7 @@ mod tests {
                 id: 1,
                 name: "Tema".into(),
                 keywords: words.iter().map(|word| word.to_string()).collect(),
+                weight: Topic::INITIAL_WEIGHT,
             }
             .keywords_text()
         };
