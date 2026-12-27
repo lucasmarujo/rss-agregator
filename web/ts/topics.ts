@@ -61,6 +61,32 @@ function setUpWeights(area: HTMLElement, save: (id: string, weight: number) => v
   });
 }
 
+/** Deixa as opções de tema de uma fonte iguais à lista de temas: com os criados, sem os apagados e com os nomes novos. */
+export function refreshTopicOptions(options: HTMLElement): void {
+  const saved = changes();
+  for (const input of all<HTMLInputElement>('[name="topic"]', options)) {
+    const label = input.closest<HTMLElement>(".option")!;
+    const values = saved[input.value];
+    if (values?.removed) label.remove();
+    else if (values?.name) $("span", label)!.textContent = values.name;
+  }
+  for (const [id, values] of Object.entries(saved)) {
+    if (!isOwn(id) || values.removed || !values.name) continue;
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    const name = document.createElement("span");
+    label.className = "option";
+    input.type = "checkbox";
+    input.name = "topic";
+    input.value = id;
+    name.textContent = values.name;
+    label.append(input, name);
+    $("#other-topics", options)!.before(label);
+  }
+  // Os três primeiros ficam sempre à vista, como no servidor.
+  all(".option", options).forEach((label, index) => label.classList.toggle("other", index > 2));
+}
+
 /** Diz se outro tema da lista já usa este nome. */
 function isTaken(name: string, id?: string): boolean {
   const saved = changes();

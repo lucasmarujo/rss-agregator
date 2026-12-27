@@ -3,6 +3,7 @@ import { type Link, readLink } from "./link.ts";
 import { go } from "./navigate.ts";
 import { leaveNotice, say, showNotice } from "./notice.ts";
 import { isOwn, type SourceChange, sourceStore } from "./store.ts";
+import { refreshTopicOptions } from "./topics.ts";
 
 const { add, change, changes } = sourceStore;
 
@@ -81,10 +82,14 @@ function remove(id: string, name: string): void {
   leaveNotice({ text: `${name} saiu da sua lista.`, removed: id });
 }
 
-/** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". */
+/** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". Vem antes de `fill`, que marca os temas. */
 function setUpTopics(form: HTMLFormElement): () => void {
-  const others = all(".other", form);
   const more = $("#other-topics", form)!;
+  const options = more.parentElement!;
+  refreshTopicOptions(options);
+  const others = all(".other", options);
+  // Quem apagou todos os temas não vê um título sem opções.
+  options.closest<HTMLElement>(".choice")!.hidden = !$(".option", options);
   more.addEventListener("click", () => {
     const hidden = others.filter((label) => label.hidden);
     for (const label of hidden) label.hidden = false;
@@ -196,8 +201,9 @@ export function setUpEditSource(): void {
     $(".actions.first", form)!.hidden = Boolean(now.removed);
   };
 
+  const foldTopics = setUpTopics(form);
   fill(form, saved ?? {});
-  setUpTopics(form)();
+  foldTopics();
   $("#channel-options")!.hidden = !isChannel;
   show();
   document.title = document.title.replace("Editar fonte", `Editar ${title.textContent}`);
