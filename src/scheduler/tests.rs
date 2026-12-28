@@ -1,6 +1,7 @@
 //! Coleta completa, do servidor falso até o banco em memória.
 
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
@@ -8,6 +9,7 @@ use std::thread;
 use super::*;
 use crate::feed::Adapter;
 use crate::feed::fake_site::{block_on, reply, serve};
+use crate::notify::QuietHours;
 
 const NOW: i64 = 1_800_000_000;
 
@@ -33,7 +35,17 @@ fn feed(links: &[&str]) -> Vec<u8> {
 }
 
 fn collect_at(connection: &mut Connection, now: i64) -> Report {
-    block_on(run_due(&Fetcher::for_tests(), connection, now)).unwrap()
+    with_cell(connection, |cell| {
+        block_on(run_due(&Fetcher::for_tests(), cell, now)).unwrap()
+    })
+}
+
+/// Empresta o banco no formato que a coleta usa e depois devolve.
+fn with_cell<T>(connection: &mut Connection, use_it: impl FnOnce(&RefCell<Connection>) -> T) -> T {
+    let cell = RefCell::new(std::mem::replace(connection, database()));
+    let result = use_it(&cell);
+    *connection = cell.into_inner();
+    result
 }
 
 fn report(sources: usize, failures: usize, new_articles: usize) -> Report {
@@ -194,6 +206,63 @@ fn never_fetches_more_than_four_at_the_same_time() {
 }
 
 #[test]
+fn only_what_comes_after_the_first_fetch_can_become_a_card() {
+    let always_on = QuietHours { from: 0, to: 0 };
+    let mut connection = database();
+    let calls = AtomicUsize::new(0);
+    let url = serve(move |_, _| match calls.fetch_add(1, Ordering::SeqCst) {
+        0 => reply("200 OK", "", &feed(&["old"])),
+        _ => reply("200 OK", "", &feed(&["new", "old"])),
+    });
+    add_source(&connection, url.as_str());
+    connection
+        .execute("UPDATE source SET notify_level = 'tudo'", [])
+        .unwrap();
+
+    collect_at(&mut connection, NOW);
+    assert_eq!(
+        storage::next_card(&connection, NOW, always_on).unwrap(),
+        None
+    );
+
+    collect_at(&mut connection, NOW + HOUR);
+    assert_eq!(field::<i64>(&connection, "first_fetch_at"), NOW);
+    let card = storage::next_card(&connection, NOW + HOUR, always_on)
+        .unwrap()
+        .unwrap();
+    assert_eq!(card.story.title, "News new");
+}
+
+#[test]
+fn leaves_the_database_free_during_a_fetch() {
+    let connection = Rc::new(RefCell::new(database()));
+    let url = serve(|_, _| {
+        thread::sleep(Duration::from_millis(300));
+        reply("200 OK", "", &feed(&["a"]))
+    });
+    add_source(&connection.borrow(), url.as_str());
+    let fetcher = Fetcher::for_tests();
+    let tasks = tokio::task::LocalSet::new();
+    let shared = Rc::clone(&connection);
+    let other_task = tasks.spawn_local(async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        // Ainda sem artigo: a busca não terminou.
+        let connection = shared.try_borrow_mut().unwrap();
+        let sql = "SELECT count(*) FROM article";
+        connection
+            .query_row(sql, [], |row| row.get::<_, i64>(0))
+            .unwrap()
+    });
+
+    let result = block_on(tasks.run_until(async {
+        let result = run_due(&fetcher, &connection, NOW).await.unwrap();
+        (result, other_task.await.unwrap())
+    }));
+
+    assert_eq!(result, (report(1, 0, 1), 0));
+}
+
+#[test]
 fn ignores_a_source_deleted_during_the_fetch() {
     let mut connection = database();
     let collected = Collected::Changed {
@@ -232,11 +301,16 @@ fn run_cleans_and_collects_without_waiting_for_the_first_tick() {
         .unwrap();
 
     let fetcher = Fetcher::for_tests();
-    let ended = block_on(async {
-        tokio::time::timeout(Duration::from_secs(1), run(&fetcher, &mut connection)).await
+    let mut rounds = 0;
+    let ended = with_cell(&mut connection, |cell| {
+        block_on(async {
+            let round = |_: &Connection, _| rounds += 1;
+            tokio::time::timeout(Duration::from_secs(1), run(&fetcher, cell, round)).await
+        })
     });
 
     assert!(ended.is_err());
+    assert_eq!(rounds, 1);
     assert_eq!(field::<i64>(&connection, "failure_count"), 0);
     assert!(field::<i64>(&connection, "next_fetch_at") > 0);
     let titles: String = connection

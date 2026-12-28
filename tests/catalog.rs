@@ -3,6 +3,8 @@
 use std::path::Path;
 
 use rss_agregator::feed::Adapter;
+use rss_agregator::notify::MIN_CARD_SCORE;
+use rss_agregator::pipeline::{Score, Signals};
 use rss_agregator::storage::{self, DueSource};
 use rusqlite::Connection;
 
@@ -52,6 +54,39 @@ fn only_the_mixed_blog_is_filtered_by_subject() {
         .collect();
 
     assert_eq!(filtered, ["https://simonwillison.net/atom/everything/"]);
+}
+
+#[test]
+fn an_official_story_about_models_reaches_the_card() {
+    let mut connection = database();
+    storage::add_catalog(&mut connection).unwrap();
+    let official: Vec<String> = connection
+        .prepare("SELECT name FROM source WHERE trust = 20 ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        official,
+        ["OpenAI", "Anthropic", "Google DeepMind", "Google AI"]
+    );
+    let weight = connection
+        .query_row(
+            "SELECT weight FROM topic WHERE name = 'Modelos'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+
+    let signals = Signals {
+        topic_weight: weight,
+        trust: 20,
+        sources: 1,
+        newest: 0,
+    };
+
+    assert_eq!(Score::new(signals, 0).total(), MIN_CARD_SCORE);
 }
 
 #[test]

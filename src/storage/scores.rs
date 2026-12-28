@@ -3,7 +3,7 @@
 use rusqlite::{Connection, TransactionBehavior, params};
 
 use super::StorageError;
-use crate::pipeline::{Score, Signals};
+use crate::pipeline::{SUMMARY_PENALTY, Score, Signals};
 
 /// Refaz as notas e devolve quantas mudaram.
 ///
@@ -16,7 +16,7 @@ pub fn update_scores(connection: &mut Connection, now: i64) -> Result<usize, Sto
     {
         let mut statement = transaction.prepare_cached(
             "SELECT story.id, story.score,
-                    (SELECT coalesce(max(weight), 0)
+                    (SELECT coalesce(max(weight - iif(in_title, 0, ?1)), 0)
                      FROM story_topic JOIN topic ON topic.id = topic_id
                      WHERE story_id = story.id AND topic.enabled = 1),
                     max(source.trust), count(DISTINCT source.id),
@@ -26,7 +26,7 @@ pub fn update_scores(connection: &mut Connection, now: i64) -> Result<usize, Sto
              JOIN source ON source.id = source_id
              GROUP BY story.id",
         )?;
-        let mut rows = statement.query([])?;
+        let mut rows = statement.query([SUMMARY_PENALTY])?;
         while let Some(row) = rows.next()? {
             let signals = Signals {
                 topic_weight: row.get(2)?,

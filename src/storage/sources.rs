@@ -105,16 +105,20 @@ pub fn mark_unchanged(
 }
 
 /// Registra que chegou conteúdo novo. Devolve `false` se a fonte foi apagada nesse meio tempo.
+///
+/// `first_fetch_at` guarda só a primeira vez.
 pub fn mark_fetched(
     connection: &Connection,
     source_id: i64,
     validators: &Validators,
     content_hash: &str,
+    now: i64,
     next_fetch_at: i64,
 ) -> Result<bool, StorageError> {
     let changed = connection.execute(
         "UPDATE source
          SET etag = ?2, last_modified = ?3, content_hash = ?4, next_fetch_at = ?5,
+             first_fetch_at = coalesce(first_fetch_at, ?6),
              failure_count = 0, failing_since = NULL, last_error = NULL
          WHERE id = ?1",
         params![
@@ -123,6 +127,7 @@ pub fn mark_fetched(
             validators.last_modified,
             content_hash,
             next_fetch_at,
+            now,
         ],
     )?;
     Ok(changed == 1)

@@ -1,0 +1,142 @@
+import { ListView, Palette } from "std-widgets.slint";
+import { PixelBox } from "pixel-box.slint";
+import { Theme } from "theme.slint";
+
+export struct Story {
+    title: string,
+    details: string,
+    link: string,
+    is-new: bool,
+}
+
+component Line inherits Rectangle {
+    height: 2px;
+    background: Theme.line;
+}
+
+component StoryRow {
+    in property <Story> story;
+    callback clicked <=> touch.clicked;
+
+    height: 78px;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+    }
+
+    Rectangle {
+        x: 0;
+        y: 18px;
+        width: 8px;
+        height: 8px;
+        background: root.story.is-new ? Theme.new-mark : Theme.read-mark;
+    }
+
+    VerticalLayout {
+        x: 22px;
+        y: 7px;
+        width: root.width - 36px;
+        alignment: start;
+
+        title := Text {
+            text: root.story.title;
+            color: root.story.is-new ? Theme.text : Theme.text-muted;
+            font-family: Theme.font;
+            font-size: 15px;
+            font-weight: root.story.is-new ? 600 : 400;
+            wrap: word-wrap;
+            max-height: 40px;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.story.details;
+            color: Theme.text-muted;
+            font-family: Theme.font;
+            font-size: 13px;
+            overflow: elide;
+        }
+    }
+
+    Line {
+        x: 0;
+        y: root.height - self.height;
+        width: root.width - 14px;
+    }
+}
+
+// Lista que abre ao clicar na pílula.
+export component StoryList inherits Window {
+    in property <[Story]> stories;
+    // O site abriu no navegador.
+    callback opened(link: string);
+
+    title: "Wave Tech: Hoje";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 400px;
+    height: 508px + Theme.shadow-height;
+
+    // A barra de rolagem também fica clara, mesmo com o Windows no modo escuro.
+    init => {
+        Palette.color-scheme = ColorScheme.light;
+    }
+
+    PixelBox {
+        step: 6px;
+
+        Image {
+            x: 20px;
+            y: 20px;
+            width: 32px;
+            height: 32px;
+            source: @image-url("../web/static/img/hat-32.png");
+            image-rendering: pixelated;
+        }
+
+        Text {
+            x: 62px;
+            y: 0;
+            height: 70px;
+            text: "Hoje";
+            color: Theme.text;
+            font-family: Theme.font;
+            font-size: 28px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+
+        Line {
+            x: 20px;
+            y: 70px;
+            width: 360px;
+        }
+
+        if root.stories.length == 0: Text {
+            x: 20px;
+            y: 92px;
+            text: "Nenhuma notícia ainda.";
+            color: Theme.text-muted;
+            font-family: Theme.font;
+            font-size: 15px;
+        }
+
+        ListView {
+            x: 20px;
+            y: 72px;
+            // Mais larga que as linhas, para a barra de rolagem ficar na margem.
+            width: 374px;
+            height: 424px;
+
+            for story in root.stories: StoryRow {
+                story: story;
+                clicked => {
+                    if (Platform.open-url(story.link)) {
+                        root.opened(story.link);
+                    }
+                }
+            }
+        }
+    }
+}

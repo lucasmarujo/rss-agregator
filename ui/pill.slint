@@ -1,0 +1,73 @@
+import { PixelBox } from "pixel-box.slint";
+import { Theme } from "theme.slint";
+
+// Pílula: fica sempre visível, por cima das outras janelas.
+export component Pill inherits Window {
+    in property <int> new-stories;
+    callback clicked;
+    // Pede para esconder a pílula. Ela volta pelo ícone perto do relógio.
+    callback dismissed;
+
+    title: "Wave Tech";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: label.x + label.width + 26px;
+    height: 48px + Theme.shadow-height;
+
+    WindowMoveArea {
+        PixelBox {
+            Image {
+                x: 15px;
+                y: 8px;
+                width: 32px;
+                height: 32px;
+                source: @image-url("../web/static/img/hat-32.png");
+                image-rendering: pixelated;
+            }
+
+            label := Text {
+                x: 60px;
+                y: 0;
+                height: 48px;
+                text: root.new-stories == 0 ? "Nada novo" : root.new-stories == 1 ? "1 nova" : "\{root.new-stories} novas";
+                color: Theme.text;
+                font-family: Theme.font;
+                font-size: 17px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+
+        // Arrastar move a janela; só o clique parado abre a lista.
+        touch := TouchArea {
+            clicked => {
+                root.clicked();
+            }
+        }
+
+        // Só aparece com o mouse em cima, no canto, e não muda o tamanho da pílula.
+        close := TouchArea {
+            x: root.width - self.width;
+            y: 0;
+            width: 28px;
+            height: 28px;
+            mouse-cursor: pointer;
+            clicked => {
+                root.dismissed();
+            }
+
+            if touch.has-hover || close.has-hover: Path {
+                x: 9px;
+                y: 10px;
+                width: 8px;
+                height: 8px;
+                viewbox-width: 8;
+                viewbox-height: 8;
+                commands: "M0 0L8 8M8 0L0 8";
+                stroke: close.has-hover ? Theme.text : Theme.text-muted;
+                stroke-width: 2px;
+            }
+        }
+    }
+}

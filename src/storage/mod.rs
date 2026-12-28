@@ -1,11 +1,14 @@
 //! Banco SQLite e suas migrações.
 
 mod articles;
+mod cards;
 mod catalog;
 mod error;
 mod migrations;
+mod preferences;
 mod scores;
 mod sources;
+mod stories;
 mod topics;
 
 use std::path::Path;
@@ -13,12 +16,15 @@ use std::path::Path;
 use rusqlite::Connection;
 
 pub use articles::{delete_old_stories, save_articles, save_filtered};
+pub use cards::{CardAction, CardStory, act_on_card, mark_shown, next_card};
 pub use catalog::add_catalog;
 pub use error::StorageError;
+pub use preferences::{pill_position, save_pill_position};
 pub use scores::update_scores;
 pub use sources::{
     DueSource, NewSource, add_source, due_sources, mark_failed, mark_fetched, mark_unchanged,
 };
+pub use stories::{ListedStory, count_new_stories, latest_stories, mark_opened};
 pub use topics::retag_stories;
 
 /// Abre o banco em `path`, cria o arquivo se ele não existir e aplica as migrações.

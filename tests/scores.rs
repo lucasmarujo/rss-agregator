@@ -24,7 +24,7 @@ fn database() -> Connection {
                  (2, 1, 'c', 'https://example.com/c', 'A', {NOW}),
                  (1, 2, 'd', 'https://example.com/d', 'B', NULL);
              INSERT INTO topic (id, name, weight) VALUES (50, 'High', 38), (51, 'Low', 5);
-             INSERT INTO story_topic VALUES (1, 50), (1, 51)"
+             INSERT INTO story_topic (story_id, topic_id) VALUES (1, 50), (1, 51)"
         ))
         .unwrap();
     connection
@@ -67,4 +67,56 @@ fn follows_the_time_and_the_choices_of_the_person() {
         1
     );
     assert_eq!(scores(&connection), [34, 10]);
+}
+
+#[test]
+fn counts_only_new_stories_with_enough_score() {
+    let mut connection = database();
+    let count = |connection: &Connection, now| storage::count_new_stories(connection, now).unwrap();
+    // Sem nota ainda, nada entra na conta.
+    assert_eq!(count(&connection, NOW), 0);
+
+    storage::update_scores(&mut connection, NOW).unwrap();
+
+    // A segunda tem nota 25. A primeira tem três artigos, mas é uma notícia só.
+    assert_eq!(count(&connection, NOW), 1);
+    assert_eq!(count(&connection, NOW + DAY - 1), 1);
+    assert_eq!(count(&connection, NOW + DAY), 0);
+
+    // Sem data de publicação, vale a de chegada.
+    connection
+        .execute("UPDATE story SET score = 40 WHERE id = 2", [])
+        .unwrap();
+    assert_eq!(count(&connection, NOW), 2);
+
+    connection
+        .execute("UPDATE story SET state = 'aberta' WHERE id = 1", [])
+        .unwrap();
+    assert_eq!(count(&connection, NOW), 1);
+}
+
+#[test]
+fn a_word_only_in_the_summary_is_worth_less() {
+    let mut connection = database();
+    storage::update_scores(&mut connection, NOW).unwrap();
+    assert_eq!(scores(&connection)[0], 82);
+
+    connection
+        .execute(
+            "UPDATE story_topic SET in_title = 0 WHERE topic_id = 50",
+            [],
+        )
+        .unwrap();
+    storage::update_scores(&mut connection, NOW).unwrap();
+    // Tema 38 menos 10.
+    assert_eq!(scores(&connection)[0], 72);
+
+    // Um tema de peso 5 não fica negativo.
+    connection
+        .execute_batch(
+            "DELETE FROM story_topic WHERE topic_id = 50; UPDATE story_topic SET in_title = 0",
+        )
+        .unwrap();
+    storage::update_scores(&mut connection, NOW).unwrap();
+    assert_eq!(scores(&connection)[0], 44);
 }
