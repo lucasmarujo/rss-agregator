@@ -1,0 +1,30 @@
+// Ícone perto do relógio. É por ele que a pílula volta e que o programa fecha.
+export component Tray inherits SystemTrayIcon {
+    in property <bool> pill-visible: true;
+    callback toggle-pill;
+    callback quit;
+
+    icon: @image-url("../web/static/img/hat-32.png");
+    tooltip: "Wave Tech";
+    clicked => {
+        root.toggle-pill();
+    }
+
+    Menu {
+        MenuItem {
+            title: root.pill-visible ? "Esconder pílula" : "Mostrar pílula";
+            activated => {
+                root.toggle-pill();
+            }
+        }
+
+        MenuSeparator { }
+
+        MenuItem {
+            title: "Sair";
+            activated => {
+                root.quit();
+            }
+        }
+    }
+}

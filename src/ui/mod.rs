@@ -27,7 +27,7 @@ mod windows {
     slint::include_modules!();
 }
 
-use windows::{App, Pill, Story, StoryList};
+use windows::{Pill, Story, StoryList, Tray};
 
 /// Onde a pílula abre, a partir do canto de cima, à esquerda.
 const START: LogicalPosition = LogicalPosition { x: 56.0, y: 56.0 };
@@ -39,7 +39,8 @@ const LIST_SIZE: LogicalSize = LogicalSize {
 /// Espaço entre a sombra da pílula e a lista.
 const LIST_GAP: f32 = 6.0;
 
-/// Abre a pílula e busca as notícias por trás, até a janela fechar.
+/// Abre a pílula e busca as notícias por trás, até a pessoa sair pelo ícone
+/// perto do relógio.
 pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error>> {
     let backend = BackendSelector::new()
         .backend_name("winit".into())
@@ -58,7 +59,8 @@ pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error
     list.set_stories(ModelRc::new(VecModel::<Story>::default()));
     connect_list(&pill, &list);
 
-    pill.global::<App>().on_quit(quit);
+    let tray = Tray::new()?;
+    connect_tray(&tray, &pill, &list);
 
     let card = CardWindow::new()?;
     let (events, mut waiting) = mpsc::unbounded_channel();
@@ -94,7 +96,10 @@ pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error
         }
     })?;
 
-    pill.run()?;
+    tray.show()?;
+    pill.show()?;
+    // Continua mesmo com a pílula escondida.
+    slint::run_event_loop_until_quit()?;
     Ok(())
 }
 
@@ -126,7 +131,39 @@ fn connect_list(pill: &Pill, list: &StoryList) {
     });
 }
 
-/// Encerra o programa todo: sem a pílula, não haveria como voltar.
+/// O ícone esconde e mostra a pílula. O "x" dela só esconde: a coleta e os cartões continuam.
+fn connect_tray(tray: &Tray, pill: &Pill, list: &StoryList) {
+    let weak = (tray.as_weak(), pill.as_weak(), list.as_weak());
+    let toggle = move || {
+        let (tray, pill, list) = &weak;
+        if let (Some(tray), Some(pill), Some(list)) =
+            (tray.upgrade(), pill.upgrade(), list.upgrade())
+        {
+            toggle_pill(&tray, &pill, &list);
+        }
+    };
+    // O "x" só existe com a pílula na tela, então aqui ele sempre esconde.
+    pill.on_dismissed(toggle.clone());
+    tray.on_toggle_pill(toggle);
+    tray.on_quit(quit);
+}
+
+fn toggle_pill(tray: &Tray, pill: &Pill, list: &StoryList) {
+    let visible = pill.window().is_visible();
+    let result = if visible {
+        // Sem a pílula, a lista ficaria solta na tela.
+        hide(list);
+        pill.hide()
+    } else {
+        pill.show()
+    };
+    match result {
+        Ok(()) => tray.set_pill_visible(!visible),
+        Err(error) => tracing::error!(%error, "a pílula não mudou"),
+    }
+}
+
+/// Encerra o programa todo.
 fn quit() {
     if let Err(error) = slint::quit_event_loop() {
         tracing::error!(%error, "o programa não fechou");
