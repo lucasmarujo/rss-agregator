@@ -4,7 +4,8 @@ export component Tray inherits SystemTrayIcon {
     callback toggle-pill;
     callback quit;
 
-    icon: @image-url("../web/static/img/hat-32.png");
+    // O desenho de 16 ocupa o quadro todo; o de 32 tem margem e ficaria pequeno aqui.
+    icon: @image-url("../web/static/img/hat-16.png");
     tooltip: "Wave Tech";
     clicked => {
         root.toggle-pill();
