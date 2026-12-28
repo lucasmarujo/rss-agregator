@@ -232,11 +232,18 @@ fn run_cleans_and_collects_without_waiting_for_the_first_tick() {
         .unwrap();
 
     let fetcher = Fetcher::for_tests();
+    let mut rounds = 0;
     let ended = block_on(async {
-        tokio::time::timeout(Duration::from_secs(1), run(&fetcher, &mut connection)).await
+        let round = |_: &Connection, _| rounds += 1;
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            run(&fetcher, &mut connection, round),
+        )
+        .await
     });
 
     assert!(ended.is_err());
+    assert_eq!(rounds, 1);
     assert_eq!(field::<i64>(&connection, "failure_count"), 0);
     assert!(field::<i64>(&connection, "next_fetch_at") > 0);
     let titles: String = connection

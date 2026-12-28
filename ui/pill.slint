@@ -1,0 +1,40 @@
+import { PixelBox } from "pixel-box.slint";
+import { Theme } from "theme.slint";
+
+// Pílula: fica sempre visível, por cima das outras janelas.
+export component Pill inherits Window {
+    in property <int> new-stories;
+
+    title: "Wave Tech";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: label.x + label.width + 26px;
+    height: 48px + Theme.shadow-height;
+
+    // Arrastar qualquer parte move a janela.
+    WindowMoveArea {
+        PixelBox {
+            Image {
+                x: 15px;
+                y: 8px;
+                width: 32px;
+                height: 32px;
+                source: @image-url("../web/static/img/hat-32.png");
+                image-rendering: pixelated;
+            }
+
+            label := Text {
+                x: 60px;
+                y: 0;
+                height: 48px;
+                text: root.new-stories == 0 ? "Nada novo" : root.new-stories == 1 ? "1 nova" : "\{root.new-stories} novas";
+                color: Theme.text;
+                font-family: Theme.font;
+                font-size: 17px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

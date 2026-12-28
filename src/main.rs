@@ -8,10 +8,10 @@ use std::process::ExitCode;
 
 use rss_agregator::config::Config;
 use rss_agregator::feed::Fetcher;
-use rss_agregator::{scheduler, storage, terminal};
+use rss_agregator::{scheduler, storage, terminal, ui};
 
 const USAGE: &str = "Uso:
-  rss-agregator                    busca as notícias
+  rss-agregator                    abre a pílula e busca as notícias
   rss-agregator adicionar <link>   adiciona um feed, um site ou um canal do YouTube";
 
 fn main() -> ExitCode {
@@ -51,11 +51,11 @@ fn run(link: Option<&str>) -> Result<(), Box<dyn Error>> {
     storage::add_catalog(&mut connection)?;
     storage::retag_stories(&mut connection)?;
     let fetcher = Fetcher::new()?;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
 
     if let Some(link) = link {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
         return runtime.block_on(terminal::add_source(
             &fetcher,
             &connection,
@@ -68,6 +68,5 @@ fn run(link: Option<&str>) -> Result<(), Box<dyn Error>> {
 
     println!("Banco em {}", config.database().display());
     println!("Buscando notícias. Para parar, aperte Ctrl+C.");
-    runtime.block_on(scheduler::run(&fetcher, &mut connection));
-    Ok(())
+    ui::run(fetcher, connection)
 }

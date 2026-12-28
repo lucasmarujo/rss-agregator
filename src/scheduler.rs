@@ -38,7 +38,13 @@ pub struct Report {
 }
 
 /// Apaga as notícias antigas, busca as fontes vencidas e refaz as notas, para sempre. Para encerrar, descarte o `Future`.
-pub async fn run(fetcher: &Fetcher, connection: &mut Connection) {
+///
+/// Chama `after_round` com a hora no fim de cada volta, para as telas se atualizarem.
+pub async fn run(
+    fetcher: &Fetcher,
+    connection: &mut Connection,
+    mut after_round: impl FnMut(&Connection, i64),
+) {
     loop {
         let now = unix_now();
         // Pode rodar a cada volta: com o índice por data, quase não custa nada.
@@ -56,6 +62,7 @@ pub async fn run(fetcher: &Fetcher, connection: &mut Connection) {
         if let Err(error) = storage::update_scores(connection, now) {
             tracing::error!(?error, "falha ao refazer as notas");
         }
+        after_round(connection, now);
         tokio::time::sleep(TICK).await;
     }
 }
