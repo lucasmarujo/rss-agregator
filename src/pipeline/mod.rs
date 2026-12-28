@@ -11,7 +11,7 @@ mod topic;
 
 pub use article::Article;
 pub use preview::{Preview, preview};
-pub use score::{Score, Signals};
+pub use score::{MIN_COUNTED_SCORE, Score, Signals};
 pub use similar::{TitleIndex, WINDOW as SIMILAR_WINDOW};
 pub use subject::is_about_ai;
 pub use topic::TopicMatcher;

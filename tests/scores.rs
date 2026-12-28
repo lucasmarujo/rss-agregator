@@ -68,3 +68,29 @@ fn follows_the_time_and_the_choices_of_the_person() {
     );
     assert_eq!(scores(&connection), [34, 10]);
 }
+
+#[test]
+fn counts_only_new_stories_with_enough_score() {
+    let mut connection = database();
+    let count = |connection: &Connection, now| storage::count_new_stories(connection, now).unwrap();
+    // Sem nota ainda, nada entra na conta.
+    assert_eq!(count(&connection, NOW), 0);
+
+    storage::update_scores(&mut connection, NOW).unwrap();
+
+    // A segunda tem nota 25. A primeira tem três artigos, mas é uma notícia só.
+    assert_eq!(count(&connection, NOW), 1);
+    assert_eq!(count(&connection, NOW + DAY - 1), 1);
+    assert_eq!(count(&connection, NOW + DAY), 0);
+
+    // Sem data de publicação, vale a de chegada.
+    connection
+        .execute("UPDATE story SET score = 40 WHERE id = 2", [])
+        .unwrap();
+    assert_eq!(count(&connection, NOW), 2);
+
+    connection
+        .execute("UPDATE story SET state = 'aberta' WHERE id = 1", [])
+        .unwrap();
+    assert_eq!(count(&connection, NOW), 1);
+}

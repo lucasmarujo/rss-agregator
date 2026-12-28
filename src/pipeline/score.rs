@@ -2,6 +2,9 @@
 
 const HOUR: i64 = 60 * 60;
 
+/// A partir desta nota, a notícia entra no contador da pílula.
+pub const MIN_COUNTED_SCORE: i64 = 40;
+
 const MAX_TOPIC: i64 = 40;
 const MAX_TRUST: i64 = 20;
 const MAX_NOVELTY: i64 = 15;
