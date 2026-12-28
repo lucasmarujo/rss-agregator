@@ -1,0 +1,146 @@
+import { ListView } from "std-widgets.slint";
+import { PixelBox } from "pixel-box.slint";
+import { Theme } from "theme.slint";
+
+export struct Story {
+    title: string,
+    details: string,
+    is-new: bool,
+}
+
+component Line inherits Rectangle {
+    height: 2px;
+    background: Theme.line;
+}
+
+component Label inherits Text {
+    color: Theme.text-muted;
+    font-family: Theme.font;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+component StoryRow {
+    in property <Story> story;
+
+    height: 78px;
+
+    Rectangle {
+        x: 0;
+        y: 18px;
+        width: 8px;
+        height: 8px;
+        background: root.story.is-new ? Theme.new-mark : Theme.read-mark;
+    }
+
+    VerticalLayout {
+        x: 22px;
+        y: 7px;
+        width: root.width - 36px;
+        alignment: start;
+
+        title := Text {
+            text: root.story.title;
+            color: root.story.is-new ? Theme.text : Theme.text-muted;
+            font-family: Theme.font;
+            font-size: 15px;
+            font-weight: root.story.is-new ? 600 : 400;
+            wrap: word-wrap;
+            max-height: 40px;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.story.details;
+            color: Theme.text-muted;
+            font-family: Theme.font;
+            font-size: 13px;
+        }
+    }
+
+    Line {
+        x: 0;
+        y: root.height - self.height;
+        width: root.width - 14px;
+    }
+}
+
+// Lista que abre ao clicar na pílula.
+export component StoryList inherits Window {
+    in property <[Story]> stories;
+
+    title: "Wave Tech: Hoje";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 400px;
+    height: 508px + Theme.shadow-height;
+
+    PixelBox {
+        step: 6px;
+
+        Image {
+            x: 20px;
+            y: 20px;
+            width: 32px;
+            height: 32px;
+            source: @image-url("../../../web/static/img/hat-32.png");
+            image-rendering: pixelated;
+        }
+
+        Label {
+            x: 62px;
+            y: 0;
+            height: 70px;
+            text: "Hoje";
+            color: Theme.text;
+            font-size: 28px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+
+        Label {
+            x: parent.width - self.width - 20px;
+            y: 0;
+            height: 70px;
+            text: "Todos os temas";
+            vertical-alignment: center;
+        }
+
+        Line {
+            x: 20px;
+            y: 70px;
+            width: 360px;
+        }
+
+        ListView {
+            x: 20px;
+            y: 72px;
+            // Mais larga que as linhas, para a barra de rolagem ficar na margem.
+            width: 374px;
+            height: 390px;
+
+            for story in root.stories: StoryRow {
+                story: story;
+            }
+        }
+
+        // Fica parada enquanto as notícias rolam.
+        Line {
+            x: 20px;
+            y: 460px;
+            width: 360px;
+        }
+
+        HorizontalLayout {
+            x: 20px;
+            y: 472px;
+            alignment: start;
+            spacing: 26px;
+
+            Label { text: "Temas"; color: Theme.link; }
+            Label { text: "Fontes"; }
+            Label { text: "Configurações"; }
+        }
+    }
+}

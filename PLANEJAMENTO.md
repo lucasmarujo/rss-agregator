@@ -215,6 +215,62 @@ flowchart TB
     UI -->|"abrir notícia"| WEB
 ```
 
+### Arquitetura atual e próximos passos
+
+Situação em 27/12/2026. Verde já funciona, amarelo é proposta e cinza tracejado ainda vai ser feito.
+
+```mermaid
+flowchart TB
+    subgraph FONTES["Fontes"]
+        CAT["Catálogo: 11 fontes prontas"]
+        CUS["Fontes do usuário:<br/>RSS, site ou YouTube"]
+        FUT["GitHub e X"]
+    end
+
+    subgraph NUCLEO["Núcleo em Rust"]
+        SCH["Agendador<br/>a cada 15 min"]
+        COL["Coletor com adaptadores<br/>RSS, YouTube e Hacker News"]
+        LIM["Limpeza de link e texto"]
+        FIL{"Filtro de assunto<br/>a fonte é mista?"}
+        DED["Junta repetidas"]
+        TEM["Temas por palavras"]
+        NOTA["Nota de 0 a 100"]
+        DB[("SQLite")]
+        AVI["Regras de aviso<br/>máx. 3 cartões por hora"]
+    end
+
+    subgraph SAIDAS["Onde a notícia chega"]
+        DESK["Desktop em Slint<br/>pílula, lista e cartão"]
+        SITE["Site<br/>pronto, com dados de exemplo"]
+        MCP["Servidor MCP"]
+        BOT["Bots de Telegram<br/>e WhatsApp"]
+    end
+
+    SCH -->|"fontes vencidas"| COL
+    CAT --> COL
+    CUS --> COL
+    FUT -.-> COL
+    COL --> LIM --> FIL
+    FIL -->|"não, ou fala de IA"| DED
+    FIL -.->|"mista e sem IA"| FORA["Fora do feed"]
+    DED --> TEM --> NOTA --> DB
+    DB -.-> AVI
+    AVI -.->|"nota 70 ou mais"| DESK
+    AVI -.->|"nota alta ou resumo do dia"| BOT
+    DB -.->|"lista"| DESK
+    DB -.->|"etapa 7"| SITE
+    DB -.->|"etapa 6"| MCP
+
+    classDef pronto fill:#d7f0dc,stroke:#2e7d46,color:#12351d
+    classDef proposta fill:#ffe9a8,stroke:#a67c00,color:#3d2e00
+    classDef futuro fill:#eeeeee,stroke:#777777,color:#333333,stroke-dasharray:5 4
+    class CAT,CUS,SCH,COL,LIM,DED,TEM,NOTA,DB,SITE pronto
+    class FIL,FORA proposta
+    class FUT,AVI,DESK,MCP,BOT futuro
+```
+
+Os bots ficam no fim do caminho: eles **entregam** notícias já escolhidas. Quem filtra é o núcleo, uma vez só, e o resultado vale para desktop, site, MCP e bots.
+
 ### Por que não ter servidor
 
 - Não tem custo mensal.
@@ -473,6 +529,31 @@ O usuário pode criar temas com as próprias palavras.
 3. Título muito parecido nas últimas 48 horas: vai para o mesmo grupo.
 
 A comparação de títulos usa um índice de palavras para achar poucos candidatos. Não compara cada notícia com todas as outras.
+
+### Filtro de assunto (proposta, ainda não construído)
+
+Pergunta avaliada: faz sentido um bot filtrar as notícias para não entrar nada que não seja de IA? **O filtro faz sentido; um bot de IA para isso, por enquanto, não.** Uma regra simples no núcleo resolve quase tudo.
+
+O teste usou 250 notícias reais, coletadas em 27/12/2026 das 10 fontes ligadas, com classificação feita à mão:
+
+- Os casos claros fora do assunto, 17, vieram todos de **Simon Willison**, um blog que também fala de banco de dados e Python. São 17 dos 30 itens dele. Nas outras fontes há só casos discutíveis, como óculos da Meta ou notas institucionais.
+- Nenhum dos 17 chegou à nota de cartão (70), mas 4 passaram de 40 e entrariam no contador da pílula.
+
+| Opção | Resultado no teste |
+|---|---|
+| Esconder tudo que não tem tema | Ruim: 95 das 250 não têm tema, e só 13 delas são desses 17 casos |
+| Exigir termo de IA em todas as fontes | Ruim: atingiria 52 dos 146 artigos de OpenAI, Anthropic, Google, Hugging Face e Claude Code |
+| **Exigir termo de IA só em fonte mista** | **Barrou 15 dos 17 e não perdeu nenhum dos 10 itens claramente de IA. Os 3 duvidosos passaram** |
+| Modelo de IA lendo cada notícia | Não testado. Traz custo ou memória e pode enviar dados para fora |
+
+Como funcionaria:
+
+1. Cada fonte tem uma opção "só notícias de IA". No catálogo, ela vem ligada só em Simon Willison.
+2. Com a opção ligada, título ou resumo precisa ter um termo de IA, como AI, LLM, OpenAI, Claude ou Gemini.
+3. Na fonte do usuário, a opção vem desligada: ele pode querer acompanhar outros assuntos.
+4. O que for barrado fica fora do feed e dos avisos, mas pode ser conferido, para achar erros da regra.
+
+O teste é pequeno: um dia de coleta e uma única fonte mista, usada também para escolher os termos. Vale repetir com outras fontes mistas. Um modelo de IA só volta à conversa se a regra errar muito, e apenas para os casos duvidosos. Nesse caso, o texto da notícia continua sendo dado, nunca instrução.
 
 ### Sem IA na primeira versão
 

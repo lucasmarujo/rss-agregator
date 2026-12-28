@@ -1,0 +1,50 @@
+Novo modelo de linguagem roda inteiro no celular | Tech de Exemplo | há 3 min
+Equipe publica guia para testar agentes de código antes de confiar neles | Blog de Código | há 20 min
+Editor de código ganha revisão automática | Ferramentas em Dia | há 1 h
+Pesquisadores reduzem pela metade o custo de treinar modelos pequenos | Laboratório Aberto | há 1 h
+Biblioteca de gráficos chega à versão 2 com suporte a temas | Blog de Código | há 2 h
+Startup de robótica recebe investimento para abrir a primeira fábrica | Negócios de Exemplo | há 2 h
+Falha em roteadores antigos permite acesso sem senha | Segurança Diária | há 3 h
+Navegador passa a bloquear rastreadores por padrão | Tech de Exemplo | há 3 h
+Nova linguagem promete compilar projetos grandes em segundos | Blog de Código | há 4 h
+Estudo compara dez assistentes de programação em tarefas reais | Laboratório Aberto | há 4 h
+Banco de dados embutido ganha busca por texto mais rápida | Ferramentas em Dia | há 5 h
+Governo abre consulta pública sobre uso de IA em escolas | Leis e Tecnologia | há 5 h
+Projeto de código aberto troca de licença e divide a comunidade | Blog de Código | há 6 h
+Fabricante mostra notebook com bateria para dois dias | Tech de Exemplo | há 6 h
+Modelo de voz entende sotaques brasileiros com menos erros | Laboratório Aberto | há 7 h
+Empresa de pagamentos compra concorrente menor | Negócios de Exemplo | há 7 h
+Como uma equipe de três pessoas mantém um site com milhões de visitas | Blog de Código | há 8 h
+Extensões falsas roubavam senhas de usuários | Segurança Diária | há 8 h
+Ferramenta de linha de comando organiza fotos sem internet | Ferramentas em Dia | há 9 h
+Novo teste mede se um modelo sabe dizer que não sabe | Laboratório Aberto | há 9 h
+Relógio inteligente ganha versão mais barata | Tech de Exemplo | há 10 h
+Tribunal decide que resumo automático precisa citar a fonte | Leis e Tecnologia | há 10 h
+Sistema operacional recebe atualização com foco em acessibilidade | Tech de Exemplo | há 11 h
+Agente de IA aprende a pedir ajuda quando a tarefa é arriscada | Laboratório Aberto | há 12 h
+Guia mostra como diminuir a memória usada por um programa | Blog de Código | há 13 h
+Plataforma de cursos fecha parceria com universidades | Negócios de Exemplo | há 14 h
+Atualização corrige erro que apagava arquivos recentes | Segurança Diária | há 15 h
+Teclado feito em casa vira produto depois de dois anos | Tech de Exemplo | há 16 h
+Formato de imagem novo ocupa um terço do espaço | Ferramentas em Dia | há 17 h
+Cidade usa sensores baratos para prever enchentes | Laboratório Aberto | há 18 h
+Lista reúne projetos bons para a primeira contribuição | Blog de Código | há 19 h
+Loja de aplicativos muda a taxa cobrada de pequenos desenvolvedores | Negócios de Exemplo | há 20 h
+Chaves de acesso substituem senhas em mais um serviço | Segurança Diária | há 21 h
+Console portátil roda jogos antigos sem adaptação | Tech de Exemplo | há 22 h
+Pesquisa explica por que modelos grandes repetem frases | Laboratório Aberto | há 23 h
+Servidor caseiro gasta menos energia que uma lâmpada | Ferramentas em Dia | ontem
+Proposta de lei exige aviso em imagens geradas por IA | Leis e Tecnologia | ontem
+Time reescreve o serviço mais lento e corta metade das máquinas | Blog de Código | ontem
+Fones novos traduzem conversas em tempo real | Tech de Exemplo | ontem
+Golpe usa voz clonada para pedir dinheiro a parentes | Segurança Diária | ontem
+Ferramenta gratuita transforma planilhas em painéis | Ferramentas em Dia | ontem
+Fundo anuncia programa para empresas de chips | Negócios de Exemplo | ontem
+Conjunto de dados aberto reúne livros em domínio público | Laboratório Aberto | ontem
+O que aprendemos depois de um ano escrevendo testes primeiro | Blog de Código | há 2 dias
+Câmera pequena reconhece aves sem enviar fotos para a internet | Tech de Exemplo | há 2 dias
+Órgão de defesa do consumidor questiona assinatura difícil de cancelar | Leis e Tecnologia | há 2 dias
+Cópia de segurança automática chega ao plano gratuito | Ferramentas em Dia | há 2 dias
+Relatório mostra aumento de ataques a lojas virtuais | Segurança Diária | há 3 dias
+Modelo aberto escreve legendas para vídeos longos | Laboratório Aberto | há 3 dias
+Empresa de software adota semana de quatro dias | Negócios de Exemplo | há 3 dias

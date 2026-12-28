@@ -1,0 +1,37 @@
+import { Theme } from "theme.slint";
+
+// Bloco com os cantos em degraus.
+component Shape inherits Path {
+    in property <length> step;
+    // Medidas em números, sem unidade, porque é o que o desenho aceita.
+    property <float> s: root.step / 1px;
+    property <float> w: root.width / 1px;
+    property <float> h: root.height / 1px;
+
+    viewbox-width: self.w;
+    viewbox-height: self.h;
+    commands: "M\{2 * s} 0H\{w - 2 * s}V\{s}H\{w - s}V\{2 * s}H\{w}V\{h - 2 * s}H\{w - s}V\{h - s}H\{w - 2 * s}V\{h}H\{2 * s}V\{h - s}H\{s}V\{h - 2 * s}H0V\{2 * s}H\{s}V\{s}H\{2 * s}Z";
+}
+
+// O bloco e a sombra embaixo dele. A sombra entra na altura.
+export component PixelBox inherits Rectangle {
+    in property <length> step: 4px;
+
+    Shape {
+        y: Theme.shadow-height;
+        width: 100%;
+        height: root.height - Theme.shadow-height;
+        step: root.step;
+        fill: Theme.shadow;
+    }
+
+    Shape {
+        y: 0;
+        width: 100%;
+        height: root.height - Theme.shadow-height;
+        step: root.step;
+        fill: Theme.card;
+    }
+
+    @children
+}
