@@ -217,7 +217,7 @@ flowchart TB
 
 ### Arquitetura atual e próximos passos
 
-Situação em 27/12/2026. Verde já funciona, amarelo é proposta e cinza tracejado ainda vai ser feito.
+Situação em 28/12/2026. Verde já funciona e cinza tracejado ainda vai ser feito.
 
 ```mermaid
 flowchart TB
@@ -252,7 +252,7 @@ flowchart TB
     FUT -.-> COL
     COL --> LIM --> FIL
     FIL -->|"não, ou fala de IA"| DED
-    FIL -.->|"mista e sem IA"| FORA["Fora do feed"]
+    FIL -->|"mista e sem IA"| FORA["Fora do feed,<br/>guardada 30 dias para conferir"]
     DED --> TEM --> NOTA --> DB
     DB -.-> AVI
     AVI -.->|"nota 70 ou mais"| DESK
@@ -262,10 +262,8 @@ flowchart TB
     DB -.->|"etapa 6"| MCP
 
     classDef pronto fill:#d7f0dc,stroke:#2e7d46,color:#12351d
-    classDef proposta fill:#ffe9a8,stroke:#a67c00,color:#3d2e00
     classDef futuro fill:#eeeeee,stroke:#777777,color:#333333,stroke-dasharray:5 4
-    class CAT,CUS,SCH,COL,LIM,DED,TEM,NOTA,DB,SITE pronto
-    class FIL,FORA proposta
+    class CAT,CUS,SCH,COL,LIM,FIL,FORA,DED,TEM,NOTA,DB,SITE pronto
     class FUT,AVI,DESK,MCP,BOT futuro
 ```
 
@@ -530,11 +528,11 @@ O usuário pode criar temas com as próprias palavras.
 
 A comparação de títulos usa um índice de palavras para achar poucos candidatos. Não compara cada notícia com todas as outras.
 
-### Filtro de assunto (proposta, ainda não construído)
+### Filtro de assunto
 
-Pergunta avaliada: faz sentido um bot filtrar as notícias para não entrar nada que não seja de IA? **O filtro faz sentido; um bot de IA para isso, por enquanto, não.** Uma regra simples no núcleo resolve quase tudo.
+Pergunta avaliada: faz sentido um bot filtrar as notícias para não entrar nada que não seja de IA? **O filtro faz sentido; um bot de IA para isso, por enquanto, não.** Uma regra simples no núcleo resolve quase tudo, e ela já está construída.
 
-O teste usou 250 notícias reais, coletadas em 27/12/2026 das 10 fontes ligadas, com classificação feita à mão:
+O teste que decidiu a regra usou 250 notícias reais, coletadas em 27/12/2026 das 10 fontes ligadas, com classificação feita à mão:
 
 - Os casos claros fora do assunto, 17, vieram todos de **Simon Willison**, um blog que também fala de banco de dados e Python. São 17 dos 30 itens dele. Nas outras fontes há só casos discutíveis, como óculos da Meta ou notas institucionais.
 - Nenhum dos 17 chegou à nota de cartão (70), mas 4 passaram de 40 e entrariam no contador da pílula.
@@ -546,14 +544,18 @@ O teste usou 250 notícias reais, coletadas em 27/12/2026 das 10 fontes ligadas,
 | **Exigir termo de IA só em fonte mista** | **Barrou 15 dos 17 e não perdeu nenhum dos 10 itens claramente de IA. Os 3 duvidosos passaram** |
 | Modelo de IA lendo cada notícia | Não testado. Traz custo ou memória e pode enviar dados para fora |
 
-Como funcionaria:
+Como funciona:
 
 1. Cada fonte tem uma opção "só notícias de IA". No catálogo, ela vem ligada só em Simon Willison.
-2. Com a opção ligada, título ou resumo precisa ter um termo de IA, como AI, LLM, OpenAI, Claude ou Gemini.
+2. Com a opção ligada, título ou resumo precisa ter um termo de IA, como AI, LLM, OpenAI, Claude ou Gemini. A lista fica em `src/pipeline/subject.rs`.
 3. Na fonte do usuário, a opção vem desligada: ele pode querer acompanhar outros assuntos.
-4. O que for barrado fica fora do feed e dos avisos, mas pode ser conferido, para achar erros da regra.
+4. O que é barrado fica fora do feed e dos avisos. Fonte, link e título ficam guardados por 30 dias, para achar erros da regra.
 
-O teste é pequeno: um dia de coleta e uma única fonte mista, usada também para escolher os termos. Vale repetir com outras fontes mistas. Um modelo de IA só volta à conversa se a regra errar muito, e apenas para os casos duvidosos. Nesse caso, o texto da notícia continua sendo dado, nunca instrução.
+Ainda falta a tela para ligar e desligar a opção e para ver o que foi barrado.
+
+Na coleta de 28/12/2026, a primeira lista de termos barrou dois textos que falavam de IA, com "agentic engineering" e "coding agents". Os termos `agentic` e `coding agent` entraram na lista e os dois passaram. No fim, 13 dos 30 itens de Simon Willison foram barrados, nenhum com sinal de ser de IA pelo título.
+
+Os testes são pequenos: dois dias seguidos de coleta e uma única fonte mista, usada também para escolher os termos. Vale repetir com outras fontes mistas. Um modelo de IA só volta à conversa se a regra errar muito, e apenas para os casos duvidosos. Nesse caso, o texto da notícia continua sendo dado, nunca instrução.
 
 ### Sem IA na primeira versão
 
@@ -569,6 +571,7 @@ erDiagram
     TOPIC ||--o{ STORY_TOPIC : marca
     TOPIC ||--o{ TOPIC_KEYWORD : usa
     STORY ||--o{ NOTIFICATION : gera
+    SOURCE ||--o{ FILTERED_ARTICLE : barra
 
     SOURCE {
         int id PK
@@ -623,6 +626,12 @@ erDiagram
         int shown_at
         string action
     }
+    FILTERED_ARTICLE {
+        int source_id PK, FK
+        string canonical_url PK
+        string title
+        int filtered_at
+    }
 ```
 
 ### Índices
@@ -636,13 +645,14 @@ erDiagram
 | `story(first_seen_at, id)` | Paginar a lista por data |
 | `story_topic(topic_id, story_id)` | Filtrar por tema |
 | `notification(shown_at)` | Contar avisos da última hora |
+| `filtered_article(filtered_at)` | Apagar o que foi barrado há mais de 30 dias |
 
 ### Regras do banco
 
 - Modo WAL, para ler enquanto grava.
 - Gravação em lote, uma transação por fonte.
 - Lista com 50 itens por página, continuando a partir do último item visto.
-- Apagar notícias com mais de 30 dias, menos as salvas.
+- Apagar notícias com mais de 30 dias, menos as salvas. O que o filtro de assunto barrou também sai depois de 30 dias.
 - Em `SOURCE`: `kind` é o adaptador (`rss`, `youtube`, `x`, `github`, `hackernews`), `origin` é `catalogo` ou `usuario`, `external_ref` guarda o identificador na plataforma (id do canal, @ do perfil) e `notify_level` é `tudo`, `importante` ou `nunca`. Configuração específica de adaptador vai num campo JSON versionado, não em colunas novas a cada plataforma.
 - Quando web/bots entrarem, entram `USER`, `DELIVERY_CHANNEL` (desktop, web, telegram, whatsapp, mcp) e `DELIVERY` (item × canal, com estado e horário), para nenhum canal repetir item e as ações valerem em todos. Essas tabelas não existem no MVP local.
 
