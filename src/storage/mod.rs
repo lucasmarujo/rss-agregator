@@ -20,7 +20,7 @@ pub use scores::update_scores;
 pub use sources::{
     DueSource, NewSource, add_source, due_sources, mark_failed, mark_fetched, mark_unchanged,
 };
-pub use stories::count_new_stories;
+pub use stories::{ListedStory, count_new_stories, latest_stories, mark_opened};
 pub use topics::retag_stories;
 
 /// Abre o banco em `path`, cria o arquivo se ele não existir e aplica as migrações.
