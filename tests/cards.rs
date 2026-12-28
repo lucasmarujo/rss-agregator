@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use rss_agregator::storage::{self, CardStory};
+use rss_agregator::storage::{self, CardAction, CardStory};
 use rusqlite::Connection;
 
 const NOW: i64 = 1_800_000_000;
@@ -130,4 +130,54 @@ fn brings_the_topic_and_the_most_trusted_source() {
     assert_eq!(story.source, "Official");
     assert_eq!(story.link, "https://two.example/a");
     assert_eq!((story.sources, story.date), (2, NOW - HOUR));
+}
+
+#[test]
+fn does_what_the_person_asks_on_the_card() {
+    let less = |topic: &str| CardAction::Less(topic.to_owned());
+    for (action, state, name, weight) in [
+        (CardAction::Open, "aberta", "abrir", 7),
+        (CardAction::Save, "salva", "salvar", 7),
+        (less("Rust"), "nova", "menos", 2),
+        (less("Unknown"), "nova", "menos", 7),
+    ] {
+        let mut connection = database("importante");
+        add(&connection, 1, 90, 1);
+        connection
+            .execute("INSERT INTO topic (name, weight) VALUES ('Rust', 7)", [])
+            .unwrap();
+        show(&connection, 1, NOW);
+
+        storage::act_on_card(&mut connection, "https://one.example/1", &action).unwrap();
+
+        let saved: (String, String, i64) = connection
+            .query_row(
+                "SELECT state, action, (SELECT weight FROM topic WHERE name = 'Rust')
+                 FROM story JOIN notification ON story_id = story.id",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(saved, (state.into(), name.into(), weight));
+    }
+}
+
+#[test]
+fn the_weight_of_a_topic_stops_at_zero() {
+    let mut connection = database("importante");
+    connection
+        .execute("INSERT INTO topic (name, weight) VALUES ('Rust', 7)", [])
+        .unwrap();
+
+    for _ in 0..3 {
+        let action = CardAction::Less("Rust".into());
+        storage::act_on_card(&mut connection, "https://one.example/1", &action).unwrap();
+    }
+
+    let weight: i64 = connection
+        .query_row("SELECT weight FROM topic WHERE name = 'Rust'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(weight, 0);
 }

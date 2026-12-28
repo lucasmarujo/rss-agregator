@@ -87,3 +87,59 @@ pub fn mark_shown(connection: &Connection, link: &str, now: i64) -> Result<(), S
     )?;
     Ok(())
 }
+
+/// Quanto cada "Menos" tira do peso do tema, que vai de 0 a 40.
+const LESS: i64 = 5;
+
+/// O que a pessoa fez com o cartão.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CardAction {
+    Open,
+    Save,
+    /// Quer menos notícias deste tema.
+    Less(String),
+}
+
+impl CardAction {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Open => "abrir",
+            Self::Save => "salvar",
+            Self::Less(_) => "menos",
+        }
+    }
+}
+
+/// Faz o que a pessoa pediu no cartão da notícia deste link e guarda a escolha.
+///
+/// Depois de `Less`, as notas só mudam quando forem refeitas.
+pub fn act_on_card(
+    connection: &mut Connection,
+    link: &str,
+    action: &CardAction,
+) -> Result<(), StorageError> {
+    let transaction = connection.transaction()?;
+    match action {
+        CardAction::Open => super::mark_opened(&transaction, link)?,
+        CardAction::Save => {
+            transaction.execute(
+                "UPDATE story SET state = 'salva'
+                 WHERE id = (SELECT story_id FROM article WHERE canonical_url = ?1)",
+                [link],
+            )?;
+        }
+        CardAction::Less(topic) => {
+            transaction.execute(
+                "UPDATE topic SET weight = max(weight - ?2, 0) WHERE name = ?1",
+                params![topic, LESS],
+            )?;
+        }
+    }
+    transaction.execute(
+        "UPDATE notification SET action = ?2
+         WHERE story_id = (SELECT story_id FROM article WHERE canonical_url = ?1)",
+        params![link, action.name()],
+    )?;
+    transaction.commit()?;
+    Ok(())
+}
