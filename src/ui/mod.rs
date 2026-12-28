@@ -1,23 +1,39 @@
 //! Janelas do programa. Os desenhos ficam na pasta `ui/`, na raiz do projeto.
 
+mod placement;
+mod view;
 mod worker;
 
 use std::error::Error;
 
 use rusqlite::Connection;
-use slint::{BackendSelector, ComponentHandle, LogicalPosition};
+use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+use slint::{
+    BackendSelector, ComponentHandle, LogicalPosition, LogicalSize, Model, ModelRc,
+    PhysicalPosition, PhysicalSize, VecModel, Window,
+};
 
 use crate::feed::Fetcher;
+use placement::Area;
+use view::{Row, View};
+use worker::Worker;
 
 /// Código que o Slint gera a partir dos desenhos.
 mod windows {
     slint::include_modules!();
 }
 
-use windows::Pill;
+use windows::{Pill, Story, StoryList};
 
 /// Onde a pílula abre, a partir do canto de cima, à esquerda.
 const START: LogicalPosition = LogicalPosition { x: 56.0, y: 56.0 };
+/// Tamanho da lista, igual ao de `story-list.slint`, com a sombra.
+const LIST_SIZE: LogicalSize = LogicalSize {
+    width: 400.0,
+    height: 518.0,
+};
+/// Espaço entre a sombra da pílula e a lista.
+const LIST_GAP: f32 = 6.0;
 
 /// Abre a pílula e busca as notícias por trás, até a janela fechar.
 pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error>> {
@@ -34,15 +50,108 @@ pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error
 
     let pill = Pill::new()?;
     pill.window().set_position(START);
+    let list = StoryList::new()?;
+    list.set_stories(ModelRc::new(VecModel::<Story>::default()));
+    connect_list(&pill, &list);
 
-    let weak = pill.as_weak();
-    worker::start(fetcher, connection, move |new_stories| {
-        // Só falha se a janela já fechou, e aí não há mais o que mostrar.
-        let _ = weak.upgrade_in_event_loop(move |pill| {
-            pill.set_new_stories(new_stories.try_into().unwrap_or(i32::MAX));
+    let (pill_weak, list_weak) = (pill.as_weak(), list.as_weak());
+    let worker = Worker::start(fetcher, connection, move |view| {
+        let (pill, list) = (pill_weak.clone(), list_weak.clone());
+        // Só falha se as janelas já fecharam, e aí não há mais o que mostrar.
+        let _ = slint::invoke_from_event_loop(move || {
+            if let (Some(pill), Some(list)) = (pill.upgrade(), list.upgrade()) {
+                show(&pill, &list, view);
+            }
         });
     })?;
 
+    let list_weak = list.as_weak();
+    list.on_opened(move |link| {
+        worker.mark_opened(link.into());
+        // A lista fica por cima de tudo, então cobriria o site.
+        if let Some(list) = list_weak.upgrade() {
+            hide(&list);
+        }
+    });
+
     pill.run()?;
     Ok(())
+}
+
+/// O clique na pílula abre e fecha a lista, que a acompanha enquanto ela é arrastada.
+fn connect_list(pill: &Pill, list: &StoryList) {
+    let (pill_weak, list_weak) = (pill.as_weak(), list.as_weak());
+    pill.on_clicked(move || {
+        let (Some(pill), Some(list)) = (pill_weak.upgrade(), list_weak.upgrade()) else {
+            return;
+        };
+        if list.window().is_visible() {
+            hide(&list);
+            return;
+        }
+        place_list(pill.window(), list.window());
+        if let Err(error) = list.show() {
+            tracing::error!(%error, "a lista não abriu");
+        }
+    });
+
+    let list_weak = list.as_weak();
+    pill.window().on_winit_window_event(move |pill, event| {
+        if let (WindowEvent::Moved(_), Some(list)) = (event, list_weak.upgrade())
+            && list.window().is_visible()
+        {
+            place_list(pill, list.window());
+        }
+        EventResult::Propagate
+    });
+}
+
+fn hide(list: &StoryList) {
+    if let Err(error) = list.hide() {
+        tracing::error!(%error, "a lista não fechou");
+    }
+}
+
+fn show(pill: &Pill, list: &StoryList, view: View) {
+    pill.set_new_stories(view.new_stories.try_into().unwrap_or(i32::MAX));
+    let stories: Vec<Story> = view.stories.into_iter().map(Story::from).collect();
+    let model = list.get_stories();
+    // Trocar só o conteúdo mantém a lista na altura em que a pessoa parou.
+    match model.as_any().downcast_ref::<VecModel<Story>>() {
+        Some(model) => model.set_vec(stories),
+        None => list.set_stories(ModelRc::new(VecModel::from(stories))),
+    }
+}
+
+impl From<Row> for Story {
+    fn from(row: Row) -> Self {
+        Self {
+            title: row.title.into(),
+            details: row.details.into(),
+            link: row.link.into(),
+            is_new: row.is_new,
+        }
+    }
+}
+
+fn place_list(pill: &Window, list: &Window) {
+    let screen = pill.with_winit_window(|window| {
+        window.current_monitor().map(|monitor| {
+            let (position, size) = (monitor.position(), monitor.size());
+            Area::new(
+                PhysicalPosition::new(position.x, position.y),
+                PhysicalSize::new(size.width, size.height),
+            )
+        })
+    });
+    let Some(screen) = screen.flatten() else {
+        return;
+    };
+    let scale = pill.scale_factor();
+    list.set_position(placement::beside(
+        Area::new(pill.position(), pill.size()),
+        LIST_SIZE.to_physical(scale),
+        (LIST_GAP * scale).round() as i32,
+        screen,
+    ));
 }

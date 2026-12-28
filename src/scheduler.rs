@@ -1,5 +1,6 @@
 //! Agendador: decide quando cada fonte deve ser buscada de novo.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -40,15 +41,17 @@ pub struct Report {
 /// Apaga as notícias antigas, busca as fontes vencidas e refaz as notas, para sempre. Para encerrar, descarte o `Future`.
 ///
 /// Chama `after_round` com a hora no fim de cada volta, para as telas se atualizarem.
+/// O banco fica livre durante as esperas, para outras tarefas da mesma thread.
 pub async fn run(
     fetcher: &Fetcher,
-    connection: &mut Connection,
+    connection: &RefCell<Connection>,
     mut after_round: impl FnMut(&Connection, i64),
 ) {
     loop {
         let now = unix_now();
         // Pode rodar a cada volta: com o índice por data, quase não custa nada.
-        match storage::delete_old_stories(connection, now) {
+        let deleted = storage::delete_old_stories(&mut connection.borrow_mut(), now);
+        match deleted {
             Ok(0) => {}
             Ok(stories) => tracing::info!(stories, "notícias antigas apagadas"),
             Err(error) => tracing::error!(?error, "falha ao apagar notícias antigas"),
@@ -59,10 +62,10 @@ pub async fn run(
             Err(error) => tracing::error!(?error, "falha no banco durante a coleta"),
         }
         // Toda volta, mesmo sem busca: a novidade diminui com o tempo.
-        if let Err(error) = storage::update_scores(connection, now) {
+        if let Err(error) = storage::update_scores(&mut connection.borrow_mut(), now) {
             tracing::error!(?error, "falha ao refazer as notas");
         }
-        after_round(connection, now);
+        after_round(&connection.borrow(), now);
         tokio::time::sleep(TICK).await;
     }
 }
@@ -73,10 +76,10 @@ pub async fn run(
 /// banco interrompe a rodada.
 pub async fn run_due(
     fetcher: &Fetcher,
-    connection: &mut Connection,
+    connection: &RefCell<Connection>,
     now: i64,
 ) -> Result<Report, StorageError> {
-    let mut waiting = storage::due_sources(connection, now)?.into_iter();
+    let mut waiting = storage::due_sources(&connection.borrow(), now)?.into_iter();
     let mut running = JoinSet::new();
     let mut sources = HashMap::new();
     let mut report = Report::default();
@@ -104,14 +107,21 @@ pub async fn run_due(
         report.sources += 1;
         match result {
             Ok(collected) => {
-                report.new_articles += save(connection, &source, &collected, now)?;
+                report.new_articles +=
+                    save(&mut connection.borrow_mut(), &source, &collected, now)?;
             }
             Err(failure) => {
                 report.failures += 1;
                 // Só o número da fonte: os logs não guardam o que a pessoa acompanha.
                 tracing::warn!(source = source.id, error = failure.message, "fonte falhou");
                 let wait = failure_delay(source.failure_count, failure.retry_after, random());
-                storage::mark_failed(connection, source.id, &failure.message, now, now + wait)?;
+                storage::mark_failed(
+                    &connection.borrow(),
+                    source.id,
+                    &failure.message,
+                    now,
+                    now + wait,
+                )?;
             }
         }
     }

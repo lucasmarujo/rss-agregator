@@ -4,6 +4,7 @@ import { Theme } from "theme.slint";
 // Pílula: fica sempre visível, por cima das outras janelas.
 export component Pill inherits Window {
     in property <int> new-stories;
+    callback clicked;
 
     title: "Wave Tech";
     no-frame: true;
@@ -12,7 +13,6 @@ export component Pill inherits Window {
     width: label.x + label.width + 26px;
     height: 48px + Theme.shadow-height;
 
-    // Arrastar qualquer parte move a janela.
     WindowMoveArea {
         PixelBox {
             Image {
@@ -34,6 +34,13 @@ export component Pill inherits Window {
                 font-size: 17px;
                 font-weight: 600;
                 vertical-alignment: center;
+            }
+        }
+
+        // Arrastar move a janela; só o clique parado abre a lista.
+        TouchArea {
+            clicked => {
+                root.clicked();
             }
         }
     }
