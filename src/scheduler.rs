@@ -238,6 +238,7 @@ fn save(
                 source.id,
                 validators,
                 content_hash,
+                now,
                 next_fetch_at,
             )?;
             if !exists {

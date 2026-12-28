@@ -205,6 +205,30 @@ fn never_fetches_more_than_four_at_the_same_time() {
 }
 
 #[test]
+fn only_what_comes_after_the_first_fetch_can_become_a_card() {
+    let mut connection = database();
+    let calls = AtomicUsize::new(0);
+    let url = serve(move |_, _| match calls.fetch_add(1, Ordering::SeqCst) {
+        0 => reply("200 OK", "", &feed(&["old"])),
+        _ => reply("200 OK", "", &feed(&["new", "old"])),
+    });
+    add_source(&connection, url.as_str());
+    connection
+        .execute("UPDATE source SET notify_level = 'tudo'", [])
+        .unwrap();
+
+    collect_at(&mut connection, NOW);
+    assert_eq!(storage::next_card(&connection, NOW).unwrap(), None);
+
+    collect_at(&mut connection, NOW + HOUR);
+    assert_eq!(field::<i64>(&connection, "first_fetch_at"), NOW);
+    let card = storage::next_card(&connection, NOW + HOUR)
+        .unwrap()
+        .unwrap();
+    assert_eq!(card.story.title, "News new");
+}
+
+#[test]
 fn leaves_the_database_free_during_a_fetch() {
     let connection = Rc::new(RefCell::new(database()));
     let url = serve(|_, _| {

@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "5");
+    assert_eq!(pragma(&connection, "user_version"), "6");
 }
 
 #[test]
@@ -550,7 +550,7 @@ fn returns_what_the_last_fetch_saved() {
         last_modified: Some("Mon, 21 Dec 2026 18:12:39 GMT".into()),
     };
 
-    assert!(storage::mark_fetched(&connection, 1, &validators, "hash", NOW).unwrap());
+    assert!(storage::mark_fetched(&connection, 1, &validators, "hash", NOW, NOW).unwrap());
     storage::mark_failed(&connection, 1, "erro", NOW, NOW).unwrap();
     storage::mark_unchanged(&connection, 2, NOW + 1).unwrap();
 
@@ -569,5 +569,5 @@ fn returns_what_the_last_fetch_saved() {
             only_ai: false,
         }]
     );
-    assert!(!storage::mark_fetched(&connection, 9, &validators, "hash", NOW).unwrap());
+    assert!(!storage::mark_fetched(&connection, 9, &validators, "hash", NOW, NOW).unwrap());
 }

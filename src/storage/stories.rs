@@ -6,7 +6,7 @@ use super::StorageError;
 use crate::pipeline::MIN_COUNTED_SCORE;
 
 /// Por quanto tempo uma notícia conta como nova: 24 horas, em segundos.
-const NEW_FOR: i64 = 24 * 60 * 60;
+pub(super) const NEW_FOR: i64 = 24 * 60 * 60;
 
 /// Uma notícia, como aparece na lista.
 #[derive(Debug, Clone, PartialEq, Eq)]
