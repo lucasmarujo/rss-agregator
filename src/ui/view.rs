@@ -2,7 +2,7 @@
 
 use rusqlite::Connection;
 
-use crate::storage::{self, ListedStory, StorageError};
+use crate::storage::{self, CardStory, ListedStory, StorageError};
 
 /// Quantas notícias a lista mostra.
 const LIST_SIZE: u32 = 50;
@@ -26,6 +26,22 @@ pub struct Row {
     pub details: String,
     pub link: String,
     pub is_new: bool,
+}
+
+/// O que o cartão mostra.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardView {
+    pub row: Row,
+    pub topic: Option<String>,
+}
+
+impl CardView {
+    pub fn new(card: CardStory, now: i64) -> Self {
+        Self {
+            row: Row::new(card.story, now),
+            topic: card.topic,
+        }
+    }
 }
 
 impl View {

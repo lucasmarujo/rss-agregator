@@ -1,10 +1,12 @@
 //! Janelas do programa. Os desenhos ficam na pasta `ui/`, na raiz do projeto.
 
+mod card;
 mod placement;
 mod view;
 mod worker;
 
 use std::error::Error;
+use std::rc::Rc;
 
 use rusqlite::Connection;
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
@@ -12,18 +14,20 @@ use slint::{
     BackendSelector, ComponentHandle, LogicalPosition, LogicalSize, Model, ModelRc,
     PhysicalPosition, PhysicalSize, VecModel, Window,
 };
+use tokio::sync::mpsc;
 
 use crate::feed::Fetcher;
-use placement::Area;
+use crate::platform::Area;
+use card::CardWindow;
 use view::{Row, View};
-use worker::Worker;
+use worker::{Event, Worker};
 
 /// Código que o Slint gera a partir dos desenhos.
 mod windows {
     slint::include_modules!();
 }
 
-use windows::{Pill, Story, StoryList};
+use windows::{App, Pill, Story, StoryList};
 
 /// Onde a pílula abre, a partir do canto de cima, à esquerda.
 const START: LogicalPosition = LogicalPosition { x: 56.0, y: 56.0 };
@@ -54,23 +58,16 @@ pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error
     list.set_stories(ModelRc::new(VecModel::<Story>::default()));
     connect_list(&pill, &list);
 
-    let (pill_weak, list_weak) = (pill.as_weak(), list.as_weak());
-    let worker = Worker::start(fetcher, connection, move |view| {
-        let (pill, list) = (pill_weak.clone(), list_weak.clone());
-        // Só falha se as janelas já fecharam, e aí não há mais o que mostrar.
-        let _ = slint::invoke_from_event_loop(move || {
-            if let (Some(pill), Some(list)) = (pill.upgrade(), list.upgrade()) {
-                show(&pill, &list, view);
-            }
-        });
-    })?;
+    pill.global::<App>().on_quit(quit);
+    list.global::<App>().on_quit(quit);
 
-    list.on_close_pill(|| {
-        // Encerra o programa todo: sem a pílula, não haveria como voltar.
-        if let Err(error) = slint::quit_event_loop() {
-            tracing::error!(%error, "a pílula não fechou");
-        }
-    });
+    let card = CardWindow::new()?;
+    let (events, mut waiting) = mpsc::unbounded_channel();
+    let worker = Rc::new(Worker::start(fetcher, connection, move |event| {
+        // Só falha se as janelas já fecharam, e aí não há mais o que mostrar.
+        let _ = events.send(event);
+    })?);
+    card.connect(&worker);
 
     let list_weak = list.as_weak();
     list.on_opened(move |link| {
@@ -80,6 +77,23 @@ pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error
             hide(&list);
         }
     });
+
+    let (pill_weak, list_weak) = (pill.as_weak(), list.as_weak());
+    slint::spawn_local(async move {
+        while let Some(event) = waiting.recv().await {
+            let (Some(pill), Some(list)) = (pill_weak.upgrade(), list_weak.upgrade()) else {
+                return;
+            };
+            match event {
+                Event::Changed(view) => show(&pill, &list, view),
+                Event::Card(view) => {
+                    if let Err(error) = card.show(view, pill.window()) {
+                        tracing::error!(%error, "o cartão não abriu");
+                    }
+                }
+            }
+        }
+    })?;
 
     pill.run()?;
     Ok(())
@@ -111,6 +125,13 @@ fn connect_list(pill: &Pill, list: &StoryList) {
         }
         EventResult::Propagate
     });
+}
+
+/// Encerra o programa todo: sem a pílula, não haveria como voltar.
+fn quit() {
+    if let Err(error) = slint::quit_event_loop() {
+        tracing::error!(%error, "o programa não fechou");
+    }
 }
 
 fn hide(list: &StoryList) {

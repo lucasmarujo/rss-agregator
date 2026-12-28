@@ -1,4 +1,5 @@
 import { ListView, Palette } from "std-widgets.slint";
+import { App } from "actions.slint";
 import { PixelBox } from "pixel-box.slint";
 import { Theme } from "theme.slint";
 
@@ -70,7 +71,6 @@ export component StoryList inherits Window {
     in property <[Story]> stories;
     // O site abriu no navegador.
     callback opened(link: string);
-    callback close-pill;
 
     title: "Wave Tech: Hoje";
     no-frame: true;
@@ -128,7 +128,7 @@ export component StoryList inherits Window {
             height: 40px;
             mouse-cursor: pointer;
             clicked => {
-                root.close-pill();
+                App.quit();
             }
         }
 
