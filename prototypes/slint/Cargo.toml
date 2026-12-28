@@ -8,6 +8,8 @@ publish = false
 # Só o desenho por software: não carrega o driver de vídeo na memória.
 [dependencies]
 slint = { version = "1.19.1", default-features = false, features = ["backend-winit", "compat-1-2", "renderer-software", "std", "unstable-winit-030"] }
+# O que o Slint não faz: achar a barra de tarefas e mostrar o cartão sem tirar o foco.
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 slint-build = "1.19.1"
