@@ -1,3 +1,4 @@
+import { App } from "actions.slint";
 import { PixelBox } from "pixel-box.slint";
 import { Theme } from "theme.slint";
 
@@ -38,9 +39,33 @@ export component Pill inherits Window {
         }
 
         // Arrastar move a janela; só o clique parado abre a lista.
-        TouchArea {
+        touch := TouchArea {
             clicked => {
                 root.clicked();
+            }
+        }
+
+        // Só aparece com o mouse em cima, no canto, e não muda o tamanho da pílula.
+        close := TouchArea {
+            x: root.width - self.width;
+            y: 0;
+            width: 28px;
+            height: 28px;
+            mouse-cursor: pointer;
+            clicked => {
+                App.quit();
+            }
+
+            if touch.has-hover || close.has-hover: Path {
+                x: 9px;
+                y: 10px;
+                width: 8px;
+                height: 8px;
+                viewbox-width: 8;
+                viewbox-height: 8;
+                commands: "M0 0L8 8M8 0L0 8";
+                stroke: close.has-hover ? Theme.text : Theme.text-muted;
+                stroke-width: 2px;
             }
         }
     }
