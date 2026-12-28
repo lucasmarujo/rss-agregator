@@ -1,13 +1,17 @@
 //! Partes específicas do Windows.
 
 #[cfg(windows)]
+mod instance;
+#[cfg(windows)]
 mod windows;
 
+#[cfg(windows)]
+pub use instance::Instance;
 #[cfg(windows)]
 pub use windows::{can_show_card, free_area, never_take_focus};
 
 #[cfg(not(windows))]
-pub use other::{can_show_card, free_area, never_take_focus};
+pub use other::{Instance, can_show_card, free_area, never_take_focus};
 
 /// Um pedaço da tela, em pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,7 +25,23 @@ pub struct Area {
 /// Fora do Windows, a janela abre onde o sistema quiser.
 #[cfg(not(windows))]
 mod other {
+    use std::io;
+    use std::path::Path;
+
     use slint::winit_030::winit::window::Window;
+
+    /// Fora do Windows, cada abertura é um programa separado.
+    pub struct Instance;
+
+    impl Instance {
+        pub fn claim(_: &Path) -> io::Result<Option<Self>> {
+            Ok(Some(Self))
+        }
+
+        pub fn on_call(self, _: impl Fn() + Send + 'static) -> io::Result<()> {
+            Ok(())
+        }
+    }
 
     pub fn can_show_card() -> bool {
         true

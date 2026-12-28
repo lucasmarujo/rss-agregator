@@ -6,6 +6,7 @@ mod view;
 mod worker;
 
 use std::error::Error;
+use std::io;
 use std::rc::Rc;
 
 use rusqlite::Connection;
@@ -17,7 +18,7 @@ use slint::{
 use tokio::sync::mpsc;
 
 use crate::feed::Fetcher;
-use crate::platform::Area;
+use crate::platform::{Area, Instance};
 use card::CardWindow;
 use view::{Row, View};
 use worker::{Event, Worker};
@@ -40,8 +41,12 @@ const LIST_SIZE: LogicalSize = LogicalSize {
 const LIST_GAP: f32 = 6.0;
 
 /// Abre a pílula e busca as notícias por trás, até a pessoa sair pelo ícone
-/// perto do relógio.
-pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error>> {
+/// perto do relógio. Abrir o programa de novo mostra esta pílula, por meio de `instance`.
+pub fn run(
+    fetcher: Fetcher,
+    connection: Connection,
+    instance: Instance,
+) -> Result<(), Box<dyn Error>> {
     let backend = BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("software".into());
@@ -61,6 +66,7 @@ pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error
 
     let tray = Tray::new()?;
     connect_tray(&tray, &pill, &list);
+    show_when_called(instance, &tray, &pill)?;
 
     let card = CardWindow::new()?;
     let (events, mut waiting) = mpsc::unbounded_channel();
@@ -148,17 +154,35 @@ fn connect_tray(tray: &Tray, pill: &Pill, list: &StoryList) {
     tray.on_quit(quit);
 }
 
+/// Abrir o programa de novo traz esta pílula de volta, se ela estiver escondida.
+fn show_when_called(instance: Instance, tray: &Tray, pill: &Pill) -> io::Result<()> {
+    let weak = (tray.as_weak(), pill.as_weak());
+    instance.on_call(move || {
+        let (tray, pill) = weak.clone();
+        let result = slint::invoke_from_event_loop(move || {
+            if let (Some(tray), Some(pill)) = (tray.upgrade(), pill.upgrade()) {
+                show_pill(&tray, &pill, true);
+            }
+        });
+        if let Err(error) = result {
+            tracing::error!(%error, "a pílula não voltou");
+        }
+    })
+}
+
 fn toggle_pill(tray: &Tray, pill: &Pill, list: &StoryList) {
-    let visible = pill.window().is_visible();
-    let result = if visible {
+    let visible = !pill.window().is_visible();
+    if !visible {
         // Sem a pílula, a lista ficaria solta na tela.
         hide(list);
-        pill.hide()
-    } else {
-        pill.show()
-    };
+    }
+    show_pill(tray, pill, visible);
+}
+
+fn show_pill(tray: &Tray, pill: &Pill, visible: bool) {
+    let result = if visible { pill.show() } else { pill.hide() };
     match result {
-        Ok(()) => tray.set_pill_visible(!visible),
+        Ok(()) => tray.set_pill_visible(visible),
         Err(error) => tracing::error!(%error, "a pílula não mudou"),
     }
 }
