@@ -87,6 +87,30 @@ pub fn save_articles(
     Ok(saved)
 }
 
+/// Guarda à parte os artigos que o filtro de assunto barrou, para conferir se ele errou.
+///
+/// Eles não viram notícia. A data guardada é a da primeira vez que foram barrados.
+pub fn save_filtered(
+    transaction: &Transaction<'_>,
+    source_id: i64,
+    articles: &[Article],
+    now: i64,
+) -> Result<(), StorageError> {
+    let mut insert = transaction.prepare_cached(
+        "INSERT OR IGNORE INTO filtered_article (source_id, canonical_url, title, filtered_at)
+         VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    for article in articles {
+        insert.execute(params![
+            source_id,
+            article.canonical_url,
+            article.title,
+            now
+        ])?;
+    }
+    Ok(())
+}
+
 /// Títulos dos artigos publicados a partir de `oldest`. Sem data, vale a de chegada.
 fn titles_since(transaction: &Transaction<'_>, oldest: i64) -> Result<TitleIndex, StorageError> {
     let mut statement = transaction.prepare_cached(
@@ -104,6 +128,8 @@ fn titles_since(transaction: &Transaction<'_>, oldest: i64) -> Result<TitleIndex
 }
 
 /// Apaga as notícias que chegaram há mais de 30 dias, menos as salvas, e devolve quantas foram.
+///
+/// O que o filtro de assunto barrou também sai depois desse tempo, sem entrar na conta.
 pub fn delete_old_stories(connection: &mut Connection, now: i64) -> Result<usize, StorageError> {
     let limit = now - KEEP;
     let transaction = connection.transaction()?;
@@ -120,6 +146,10 @@ pub fn delete_old_stories(connection: &mut Connection, now: i64) -> Result<usize
     // Os artigos, temas e avisos da notícia saem junto com ela.
     let deleted = transaction.execute(
         "DELETE FROM story WHERE first_seen_at <= ?1 AND state <> 'salva'",
+        [limit],
+    )?;
+    transaction.execute(
+        "DELETE FROM filtered_article WHERE filtered_at <= ?1",
         [limit],
     )?;
     transaction.commit()?;

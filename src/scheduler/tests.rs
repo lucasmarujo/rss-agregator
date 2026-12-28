@@ -198,6 +198,7 @@ fn ignores_a_source_deleted_during_the_fetch() {
     let mut connection = database();
     let collected = Collected::Changed {
         articles: Vec::new(),
+        filtered: Vec::new(),
         validators: Validators::default(),
         content_hash: "x".into(),
     };
@@ -212,6 +213,7 @@ fn ignores_a_source_deleted_during_the_fetch() {
         fetch_interval: None,
         link_host: None,
         hide_shorts: false,
+        only_ai: false,
     };
 
     assert_eq!(save(&mut connection, &deleted, &collected, NOW).unwrap(), 0);
@@ -300,6 +302,38 @@ fn hides_shorts_only_when_the_source_asks() {
             report(1, 0, expected),
             "{settings}"
         );
+    }
+}
+
+#[test]
+fn keeps_other_subjects_out_only_when_the_source_asks() {
+    let items = br#"<rss version="2.0"><channel><title>Blog</title>
+        <item><title>New LLM plugin</title><link>/a</link></item>
+        <item><title>Christmas carols</title><link>/b</link>
+            <description>Drawn by Claude</description></item>
+        <item><title>Faster SQL</title><link>/c</link></item></channel></rss>"#;
+    for (settings, saved, expected) in [
+        (r#"{"version":1}"#, 3, None),
+        (r#"{"version":1,"only_ai":false}"#, 3, None),
+        (r#"{"version":1,"only_ai":true}"#, 2, Some("Faster SQL")),
+    ] {
+        let mut connection = database();
+        let url = serve(|_, _| reply("200 OK", "", items));
+        add_source(&connection, url.as_str());
+        connection
+            .execute("UPDATE source SET settings = ?1", [settings])
+            .unwrap();
+
+        assert_eq!(collect_at(&mut connection, NOW), report(1, 0, saved));
+
+        let filtered: Option<String> = connection
+            .query_row(
+                "SELECT group_concat(title) FROM filtered_article",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(filtered.as_deref(), expected, "{settings}");
     }
 }
 

@@ -21,6 +21,8 @@ pub struct DueSource {
     pub link_host: Option<String>,
     /// Deixa de fora os vídeos curtos do YouTube.
     pub hide_shorts: bool,
+    /// Só aceita notícias de IA, para fontes que também falam de outros assuntos.
+    pub only_ai: bool,
 }
 
 /// Uma fonte escolhida pela pessoa, ainda fora do banco.
@@ -56,7 +58,8 @@ pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, 
     let mut statement = connection.prepare_cached(
         "SELECT id, url, etag, last_modified, content_hash, failure_count,
                 settings ->> 'fetch_interval', settings ->> 'link_host', kind,
-                coalesce(settings ->> 'hide_shorts', 0)
+                coalesce(settings ->> 'hide_shorts', 0),
+                coalesce(settings ->> 'only_ai', 0)
          FROM source
          WHERE enabled = 1 AND next_fetch_at <= ?1
          ORDER BY next_fetch_at, id",
@@ -78,6 +81,7 @@ pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, 
             fetch_interval: row.get(6)?,
             link_host: row.get(7)?,
             hide_shorts: row.get(9)?,
+            only_ai: row.get(10)?,
         }))
     })?;
     Ok(sources
