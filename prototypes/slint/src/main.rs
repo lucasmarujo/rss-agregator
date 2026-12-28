@@ -1,6 +1,8 @@
 // Sem janela de terminal atrás do programa.
 #![windows_subsystem = "windows"]
 
+mod card;
+mod native;
 mod placement;
 
 use placement::Area;
@@ -76,6 +78,10 @@ fn main() -> Result<(), PlatformError> {
         }
         EventResult::Propagate
     });
+
+    // `--cards 20` mostra 20 cartões seguidos, para testar o foco.
+    let card = Card::new()?;
+    card::show_in_sequence(&pill, &card, card::count_from_args(std::env::args()));
 
     pill.run()
 }

@@ -1,0 +1,135 @@
+import { PixelBox } from "pixel-box.slint";
+import { Theme } from "theme.slint";
+
+component Action inherits Text {
+    callback clicked <=> touch.clicked;
+
+    y: 135px;
+    color: Theme.text-muted;
+    font-family: Theme.font;
+    font-size: 17px;
+    font-weight: 600;
+
+    // Um pouco maior que a palavra, para ser fácil de acertar.
+    touch := TouchArea {
+        x: -10px;
+        y: -8px;
+        width: parent.width + 20px;
+        height: parent.height + 16px;
+        mouse-cursor: pointer;
+    }
+}
+
+// Cartão de notícia importante: aparece no canto e some sozinho.
+export component Card inherits Window {
+    in property <string> topic;
+    in property <string> headline;
+    in property <string> details;
+    // No protótipo, todas as ações só fecham o cartão.
+    callback dismissed;
+
+    title: "Wave Tech: notícia";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 400px;
+    height: 182px + Theme.shadow-height;
+
+    PixelBox {
+        step: 6px;
+
+        Image {
+            x: 20px;
+            y: 18px;
+            width: 32px;
+            height: 32px;
+            source: @image-url("../../../web/static/img/hat-32.png");
+            image-rendering: pixelated;
+        }
+
+        Text {
+            x: 60px;
+            y: 18px;
+            height: 32px;
+            text: root.topic;
+            color: Theme.link;
+            font-family: Theme.font;
+            font-size: 16px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+
+        Path {
+            x: 368px;
+            y: 26px;
+            width: 10px;
+            height: 10px;
+            viewbox-width: 10;
+            viewbox-height: 10;
+            commands: "M0 0L10 10M10 0L0 10";
+            stroke: Theme.text-muted;
+            stroke-width: 2px;
+        }
+
+        TouchArea {
+            x: 353px;
+            y: 11px;
+            width: 40px;
+            height: 40px;
+            mouse-cursor: pointer;
+            clicked => {
+                root.dismissed();
+            }
+        }
+
+        Text {
+            x: 20px;
+            y: 56px;
+            width: 360px;
+            max-height: 46px;
+            text: root.headline;
+            color: Theme.text;
+            font-family: Theme.font;
+            font-size: 17px;
+            font-weight: 600;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+
+        Text {
+            x: 20px;
+            y: 104px;
+            width: 360px;
+            text: root.details;
+            color: Theme.text-muted;
+            font-family: Theme.font;
+            font-size: 15px;
+            overflow: elide;
+        }
+
+        Action {
+            x: 20px;
+            text: "Abrir";
+            color: Theme.link;
+            clicked => {
+                root.dismissed();
+            }
+        }
+
+        Action {
+            x: 84px;
+            text: "Salvar";
+            clicked => {
+                root.dismissed();
+            }
+        }
+
+        Action {
+            x: 156px;
+            text: "Menos";
+            clicked => {
+                root.dismissed();
+            }
+        }
+    }
+}

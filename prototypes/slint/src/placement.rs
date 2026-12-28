@@ -1,4 +1,4 @@
-//! Onde a lista abre, em pixels da tela.
+//! Onde a lista e o cartão abrem, em pixels da tela.
 
 use slint::{PhysicalPosition, PhysicalSize};
 
@@ -38,6 +38,16 @@ pub fn beside(pill: Area, list: PhysicalSize, gap: i32, screen: Area) -> Physica
 
     // Numa tela menor que a lista, vale o canto de cima, à esquerda.
     PhysicalPosition::new(pill.x.min(right).max(screen.x), y.min(bottom).max(screen.y))
+}
+
+/// Põe o cartão no canto de baixo, à direita, com a mesma margem dos dois lados.
+/// A sombra fica dentro da margem.
+pub fn corner(card: PhysicalSize, shadow: i32, margin: i32, free: Area) -> PhysicalPosition {
+    let card = Area::new(PhysicalPosition::new(0, 0), card);
+    PhysicalPosition::new(
+        free.x + free.width - margin - card.width,
+        free.y + free.height - margin - card.height + shadow,
+    )
 }
 
 #[cfg(test)]
@@ -87,5 +97,15 @@ mod tests {
             ..SCREEN
         };
         assert_eq!(open_from(-1300, 300, second), (-1280, 82));
+    }
+
+    #[test]
+    fn puts_the_card_above_the_taskbar() {
+        let free = Area {
+            height: 1032,
+            ..SCREEN
+        };
+        let position = corner(PhysicalSize::new(400, 192), 10, 24, free);
+        assert_eq!((position.x, position.y), (1496, 826));
     }
 }
