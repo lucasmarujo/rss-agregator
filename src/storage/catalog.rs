@@ -11,6 +11,8 @@ struct CatalogSource {
     kind: &'static str,
     enabled: bool,
     notify_level: &'static str,
+    /// Pontos que a fonte dá para a nota, de 0 a 20.
+    trust: i64,
     /// Regras próprias da fonte, no formato da coluna `settings`.
     settings: &'static str,
 }
@@ -23,7 +25,16 @@ impl CatalogSource {
             kind: "rss",
             enabled: true,
             notify_level: "importante",
+            trust: 10,
             settings: r#"{"version":1}"#,
+        }
+    }
+
+    /// Fonte de quem faz os modelos: a notícia dela já é a confirmação.
+    const fn official(name: &'static str, url: &'static str) -> Self {
+        Self {
+            trust: 20,
+            ..Self::new(name, url)
         }
     }
 }
@@ -39,17 +50,17 @@ const HACKER_NEWS: &str = concat!(
 
 /// As fontes da seção 6 do planejamento.
 const CATALOG: [CatalogSource; 11] = [
-    CatalogSource::new("OpenAI", "https://openai.com/news/rss.xml"),
+    CatalogSource::official("OpenAI", "https://openai.com/news/rss.xml"),
     CatalogSource {
         // Feito por terceiros: só valem os links que levam ao site da Anthropic.
         settings: r#"{"version":1,"link_host":"anthropic.com"}"#,
-        ..CatalogSource::new(
+        ..CatalogSource::official(
             "Anthropic",
             "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml",
         )
     },
-    CatalogSource::new("Google DeepMind", "https://deepmind.google/blog/rss.xml"),
-    CatalogSource::new("Google AI", "https://blog.google/technology/ai/rss/"),
+    CatalogSource::official("Google DeepMind", "https://deepmind.google/blog/rss.xml"),
+    CatalogSource::official("Google AI", "https://blog.google/technology/ai/rss/"),
     CatalogSource::new("Hugging Face", "https://huggingface.co/blog/feed.xml"),
     CatalogSource::new(
         "TechCrunch AI",
@@ -92,8 +103,8 @@ pub fn add_catalog(connection: &mut Connection) -> Result<usize, StorageError> {
     let mut added = 0;
     {
         let mut insert = transaction.prepare(
-            "INSERT INTO source (name, url, kind, origin, enabled, notify_level, settings)
-             VALUES (?1, ?2, ?3, 'catalogo', ?4, ?5, ?6)
+            "INSERT INTO source (name, url, kind, origin, enabled, notify_level, settings, trust)
+             VALUES (?1, ?2, ?3, 'catalogo', ?4, ?5, ?6, ?7)
              ON CONFLICT (url) DO NOTHING",
         )?;
         for source in &CATALOG {
@@ -104,6 +115,7 @@ pub fn add_catalog(connection: &mut Connection) -> Result<usize, StorageError> {
                 source.enabled,
                 source.notify_level,
                 source.settings,
+                source.trust,
             ])?;
         }
     }

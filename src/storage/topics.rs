@@ -1,6 +1,6 @@
 //! Temas de cada notícia.
 
-use rusqlite::{Connection, Transaction};
+use rusqlite::{Connection, Transaction, params};
 
 use super::StorageError;
 use crate::pipeline::TopicMatcher;
@@ -15,17 +15,24 @@ pub(super) fn matcher(connection: &Connection) -> Result<TopicMatcher, StorageEr
     Ok(TopicMatcher::new(terms))
 }
 
-/// Marca uma notícia com os temas dos textos.
+/// Marca uma notícia com os temas do título e do resumo de um artigo.
+///
+/// Se ela tem vários artigos, basta a palavra estar no título de um deles.
 pub(super) fn tag(
     transaction: &Transaction<'_>,
     matcher: &TopicMatcher,
     story_id: i64,
-    texts: &[&str],
+    title: &str,
+    summary: &str,
 ) -> Result<(), StorageError> {
-    let mut insert = transaction
-        .prepare_cached("INSERT OR IGNORE INTO story_topic (story_id, topic_id) VALUES (?1, ?2)")?;
-    for topic_id in matcher.find(texts) {
-        insert.execute([story_id, topic_id])?;
+    let mut insert = transaction.prepare_cached(
+        "INSERT INTO story_topic (story_id, topic_id, in_title) VALUES (?1, ?2, ?3)
+         ON CONFLICT (story_id, topic_id) DO UPDATE SET in_title = max(in_title, excluded.in_title)",
+    )?;
+    for (text, in_title) in [(title, true), (summary, false)] {
+        for topic_id in matcher.find(&[text]) {
+            insert.execute(params![story_id, topic_id, in_title])?;
+        }
     }
     Ok(())
 }
@@ -44,8 +51,8 @@ pub fn retag_stories(connection: &mut Connection) -> Result<(), StorageError> {
                 .get_ref(2)?
                 .as_str_or_null()
                 .map_err(rusqlite::Error::from)?;
-            let texts = [title, summary.unwrap_or_default()];
-            tag(&transaction, &matcher, row.get(0)?, &texts)?;
+            let summary = summary.unwrap_or_default();
+            tag(&transaction, &matcher, row.get(0)?, title, summary)?;
         }
     }
     transaction.commit()?;

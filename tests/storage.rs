@@ -38,7 +38,7 @@ const SAMPLE: &str = "
         VALUES (1, 1, 'a', 'https://example.com/a', 'Notícia');
     INSERT INTO topic (id, name, weight) VALUES (100, 'Rust', 40);
     INSERT INTO topic_keyword VALUES (100, 'rust');
-    INSERT INTO story_topic VALUES (1, 100);
+    INSERT INTO story_topic (story_id, topic_id) VALUES (1, 100);
     INSERT INTO notification (story_id, shown_at) VALUES (1, 100);
 ";
 
@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "6");
+    assert_eq!(pragma(&connection, "user_version"), "7");
 }
 
 #[test]
@@ -466,7 +466,8 @@ fn updates_an_old_database_without_losing_data() {
     old.execute_batch(
         "INSERT INTO source (id, name, url, kind, origin, settings) VALUES
              (2, 'Simon Willison', 'https://simonwillison.net/atom/everything/', 'rss',
-              'catalogo', '{\"version\":1,\"fetch_interval\":3600}')",
+              'catalogo', '{\"version\":1,\"fetch_interval\":3600}'),
+             (3, 'OpenAI', 'https://openai.com/news/rss.xml', 'rss', 'catalogo', '{}')",
     )
     .unwrap();
     old.pragma_update(None, "user_version", 1).unwrap();
@@ -481,7 +482,19 @@ fn updates_an_old_database_without_losing_data() {
         .into_iter()
         .map(|source| (source.id, source.only_ai, source.fetch_interval))
         .collect();
-    assert_eq!(rules, [(1, false, None), (2, true, Some(3600))]);
+    assert_eq!(
+        rules,
+        [(1, false, None), (2, true, Some(3600)), (3, false, None)]
+    );
+    // Só a fonte oficial ganha confiança.
+    let trusted: Vec<i64> = connection
+        .prepare("SELECT id FROM source WHERE trust = 20")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(trusted, [3]);
     storage::mark_failed(&connection, 1, "erro", NOW, NOW).unwrap();
 }
 

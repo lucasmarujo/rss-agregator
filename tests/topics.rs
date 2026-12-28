@@ -105,3 +105,35 @@ fn changing_the_words_updates_the_old_stories() {
         );
     }
 }
+
+#[test]
+fn knows_if_the_word_is_in_the_title_of_any_article() {
+    let mut connection = with_articles(&[
+        article("1", "Quarterly report", Some("New GPT and a paper")),
+        article("2", "GPT is here", Some("GPT again")),
+    ]);
+    let in_title = |connection: &Connection| -> Vec<(String, String, bool)> {
+        connection
+            .prepare(
+                "SELECT story.title, topic.name, in_title FROM story_topic
+                 JOIN story ON story.id = story_id JOIN topic ON topic.id = topic_id
+                 ORDER BY story.title, topic.name",
+            )
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let expected = [
+        ("GPT is here", "Modelos", true),
+        ("Quarterly report", "Modelos", false),
+        ("Quarterly report", "Pesquisa", false),
+    ]
+    .map(|(title, topic, in_title)| (title.to_owned(), topic.to_owned(), in_title));
+    assert_eq!(in_title(&connection), expected);
+
+    // Refazer os temas chega ao mesmo resultado.
+    storage::retag_stories(&mut connection).unwrap();
+    assert_eq!(in_title(&connection), expected);
+}

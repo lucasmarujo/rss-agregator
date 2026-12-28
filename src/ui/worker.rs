@@ -181,7 +181,7 @@ mod tests {
                      VALUES (1, 'One', 'https://one.example', 'rss', 'usuario', 0);
                  INSERT INTO topic (id, name, weight) VALUES (50, 'High', 40);
                  INSERT INTO story (id, title, score, first_seen_at) VALUES (1, 'A', 65, {date});
-                 INSERT INTO story_topic VALUES (1, 50);
+                 INSERT INTO story_topic (story_id, topic_id) VALUES (1, 50);
                  INSERT INTO article (source_id, story_id, external_id, canonical_url, title)
                      VALUES (1, 1, 'a', '{LINK}', 'A')"
             ))

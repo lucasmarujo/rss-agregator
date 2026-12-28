@@ -77,11 +77,8 @@ pub fn save_articles(
             article.image_url,
             article.published_at,
         ])?;
-        let texts = [
-            article.title.as_str(),
-            article.summary.as_deref().unwrap_or_default(),
-        ];
-        topics::tag(transaction, &matcher, story_id, &texts)?;
+        let summary = article.summary.as_deref().unwrap_or_default();
+        topics::tag(transaction, &matcher, story_id, &article.title, summary)?;
         saved += 1;
     }
     Ok(saved)

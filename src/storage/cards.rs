@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use super::StorageError;
 use super::stories::{ListedStory, NEW_FOR};
 use crate::notify::{MAX_CARDS_PER_HOUR, MIN_CARD_SCORE};
-use crate::pipeline::MIN_COUNTED_SCORE;
+use crate::pipeline::{MIN_COUNTED_SCORE, SUMMARY_PENALTY};
 
 const HOUR: i64 = 60 * 60;
 
@@ -50,7 +50,7 @@ pub fn next_card(connection: &Connection, now: i64) -> Result<Option<CardStory>,
          SELECT chosen.title, canonical_url, source.name, sources, date, score >= ?3,
                 (SELECT topic.name FROM story_topic JOIN topic ON topic.id = topic_id
                  WHERE story_id = chosen.id AND topic.enabled = 1
-                 ORDER BY weight DESC, topic.id LIMIT 1)
+                 ORDER BY weight - iif(in_title, 0, ?4) DESC, topic.id LIMIT 1)
          FROM chosen
          JOIN article ON story_id = chosen.id
          JOIN source ON source.id = source_id
@@ -59,7 +59,12 @@ pub fn next_card(connection: &Connection, now: i64) -> Result<Option<CardStory>,
     )?;
     let card = statement
         .query_row(
-            params![now - NEW_FOR, MIN_CARD_SCORE, MIN_COUNTED_SCORE],
+            params![
+                now - NEW_FOR,
+                MIN_CARD_SCORE,
+                MIN_COUNTED_SCORE,
+                SUMMARY_PENALTY
+            ],
             |row| {
                 Ok(CardStory {
                     story: ListedStory {

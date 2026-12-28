@@ -118,7 +118,7 @@ fn brings_the_topic_and_the_most_trusted_source() {
                  VALUES (2, 1, 'a', 'https://two.example/a', 'x');
              INSERT INTO topic (id, name, weight, enabled) VALUES
                  (50, 'Off', 40, 0), (51, 'Low', 5, 1), (52, 'High', 35, 1);
-             INSERT INTO story_topic VALUES (1, 50), (1, 51), (1, 52)",
+             INSERT INTO story_topic (story_id, topic_id) VALUES (1, 50), (1, 51), (1, 52)",
         )
         .unwrap();
 

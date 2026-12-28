@@ -5,6 +5,9 @@ const HOUR: i64 = 60 * 60;
 /// A partir desta nota, a notícia entra no contador da pílula.
 pub const MIN_COUNTED_SCORE: i64 = 40;
 
+/// Quanto o tema perde quando as palavras dele só aparecem no resumo.
+pub const SUMMARY_PENALTY: i64 = 10;
+
 const MAX_TOPIC: i64 = 40;
 const MAX_TRUST: i64 = 20;
 const MAX_NOVELTY: i64 = 15;
@@ -16,7 +19,8 @@ const STALE: i64 = 48 * HOUR;
 /// O que se sabe de uma notícia na hora de dar a nota.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Signals {
-    /// Maior peso entre os temas ligados da notícia. Zero se ela não tem tema.
+    /// Maior peso entre os temas ligados da notícia, já com a [`SUMMARY_PENALTY`].
+    /// Zero se ela não tem tema.
     pub topic_weight: i64,
     /// Maior confiança entre as fontes dela.
     pub trust: i64,
