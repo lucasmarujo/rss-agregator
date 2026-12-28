@@ -65,6 +65,13 @@ pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error
         });
     })?;
 
+    list.on_close_pill(|| {
+        // Encerra o programa todo: sem a pílula, não haveria como voltar.
+        if let Err(error) = slint::quit_event_loop() {
+            tracing::error!(%error, "a pílula não fechou");
+        }
+    });
+
     let list_weak = list.as_weak();
     list.on_opened(move |link| {
         worker.mark_opened(link.into());
