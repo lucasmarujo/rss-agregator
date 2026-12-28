@@ -2,11 +2,14 @@
 
 use std::path::Path;
 
+use rss_agregator::notify::QuietHours;
 use rss_agregator::storage::{self, CardAction, CardStory};
 use rusqlite::Connection;
 
 const NOW: i64 = 1_800_000_000;
 const HOUR: i64 = 60 * 60;
+/// Sem horário de silêncio.
+const ALWAYS_ON: QuietHours = QuietHours { from: 0, to: 0 };
 
 /// Uma fonte buscada pela primeira vez há 10 horas, com avisos no nível `level`.
 fn database(level: &str) -> Connection {
@@ -34,7 +37,7 @@ fn add(connection: &Connection, id: i64, score: i64, hours: i64) {
 }
 
 fn next(connection: &Connection, now: i64) -> Option<String> {
-    let card = storage::next_card(connection, now).unwrap()?;
+    let card = storage::next_card(connection, now, ALWAYS_ON).unwrap()?;
     Some(card.story.title)
 }
 
@@ -122,7 +125,8 @@ fn brings_the_topic_and_the_most_trusted_source() {
         )
         .unwrap();
 
-    let Some(CardStory { story, topic }) = storage::next_card(&connection, NOW).unwrap() else {
+    let Some(CardStory { story, topic }) = storage::next_card(&connection, NOW, ALWAYS_ON).unwrap()
+    else {
         panic!("no card");
     };
 
@@ -180,4 +184,43 @@ fn the_weight_of_a_topic_stops_at_zero() {
         })
         .unwrap();
     assert_eq!(weight, 0);
+}
+
+#[test]
+fn stays_quiet_at_night() {
+    // Horas do computador que roda o teste, em qualquer fuso.
+    let at = |connection: &Connection, time: &str| -> i64 {
+        connection
+            .query_row(
+                "SELECT unixepoch('2027-01-15 ' || ?1, 'utc')",
+                [time],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    for (seen, now, expected) in [
+        ("21:59", "21:59", true),
+        // Chegou antes do silêncio, mas não coube a tempo.
+        ("21:59", "22:00", false),
+        ("03:00", "03:01", false),
+        ("07:59", "08:00", false),
+        ("08:00", "08:00", true),
+    ] {
+        let connection = database("tudo");
+        add(&connection, 1, 90, 0);
+        connection
+            .execute(
+                "UPDATE story SET first_seen_at = ?1",
+                [at(&connection, seen)],
+            )
+            .unwrap();
+        connection
+            .execute("UPDATE source SET first_fetch_at = 0", [])
+            .unwrap();
+
+        let card =
+            storage::next_card(&connection, at(&connection, now), QuietHours::NIGHT).unwrap();
+
+        assert_eq!(card.is_some(), expected, "{seen} {now}");
+    }
 }

@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::StorageError;
 use super::stories::{ListedStory, NEW_FOR};
-use crate::notify::{MAX_CARDS_PER_HOUR, MIN_CARD_SCORE};
+use crate::notify::{MAX_CARDS_PER_HOUR, MIN_CARD_SCORE, QuietHours};
 use crate::pipeline::{MIN_COUNTED_SCORE, SUMMARY_PENALTY};
 
 const HOUR: i64 = 60 * 60;
@@ -22,7 +22,16 @@ pub struct CardStory {
 /// Entra a que ninguém abriu, das últimas 24 horas, que ainda não virou cartão e que não
 /// veio na primeira busca da fonte. Precisa de nota alta, a não ser que a fonte avise tudo.
 /// Fonte marcada para nunca avisar não conta.
-pub fn next_card(connection: &Connection, now: i64) -> Result<Option<CardStory>, StorageError> {
+///
+/// No horário de silêncio não há cartão, e o que chegou nele também não vira cartão depois.
+pub fn next_card(
+    connection: &Connection,
+    now: i64,
+    quiet: QuietHours,
+) -> Result<Option<CardStory>, StorageError> {
+    if is_quiet(connection, now, quiet)? {
+        return Ok(None);
+    }
     let shown: i64 = connection
         .prepare_cached("SELECT count(*) FROM notification WHERE shown_at > ?1")?
         .query_row([now - HOUR], |row| row.get(0))?;
@@ -38,6 +47,7 @@ pub fn next_card(connection: &Connection, now: i64) -> Result<Option<CardStory>,
              JOIN article ON story_id = story.id
              JOIN source ON source.id = source_id
              WHERE state = 'nova'
+               AND (strftime('%H', first_seen_at, 'unixepoch', 'localtime') - ?5 + 24) % 24 >= ?6
                AND NOT EXISTS (SELECT 1 FROM notification WHERE story_id = story.id)
              GROUP BY story.id
              HAVING date > ?1
@@ -63,7 +73,9 @@ pub fn next_card(connection: &Connection, now: i64) -> Result<Option<CardStory>,
                 now - NEW_FOR,
                 MIN_CARD_SCORE,
                 MIN_COUNTED_SCORE,
-                SUMMARY_PENALTY
+                SUMMARY_PENALTY,
+                quiet.from,
+                quiet.length()
             ],
             |row| {
                 Ok(CardStory {
@@ -81,6 +93,16 @@ pub fn next_card(connection: &Connection, now: i64) -> Result<Option<CardStory>,
         )
         .optional()?;
     Ok(card)
+}
+
+/// Usa o relógio do SQLite, que já conhece o fuso do computador.
+fn is_quiet(connection: &Connection, now: i64, quiet: QuietHours) -> Result<bool, StorageError> {
+    let quiet = connection
+        .prepare_cached(
+            "SELECT (strftime('%H', ?1, 'unixepoch', 'localtime') - ?2 + 24) % 24 < ?3",
+        )?
+        .query_row([now, quiet.from, quiet.length()], |row| row.get(0))?;
+    Ok(quiet)
 }
 
 /// Registra que a notícia deste link virou cartão, para não aparecer de novo.

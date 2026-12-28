@@ -8,10 +8,31 @@ use slint::winit_030::winit::{
 use windows_sys::Win32::{
     Foundation::HWND,
     Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
+    UI::Shell::{
+        QUERY_USER_NOTIFICATION_STATE, QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE,
+        QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
+    },
     UI::WindowsAndMessaging::{
         GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_NOACTIVATE,
     },
 };
+
+/// Se a pessoa pode ver um cartão agora: não há jogo, vídeo ou apresentação em tela cheia,
+/// e a tela não está bloqueada.
+pub fn can_show_card() -> bool {
+    let mut state = 0;
+    // SAFETY: a função só escreve o estado na variável.
+    let result = unsafe { SHQueryUserNotificationState(&mut state) };
+    // Se o Windows não souber responder, o cartão aparece.
+    result < 0 || accepts_cards(state)
+}
+
+fn accepts_cards(state: QUERY_USER_NOTIFICATION_STATE) -> bool {
+    !matches!(
+        state,
+        QUNS_NOT_PRESENT | QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE
+    )
+}
 
 /// A parte livre da tela onde a janela está, sem a barra de tarefas.
 pub fn free_area(window: &Window) -> Option<Area> {
@@ -49,5 +70,24 @@ fn handle(window: &Window) -> Option<HWND> {
     match window.window_handle().ok()?.as_raw() {
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get() as HWND),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::UI::Shell::QUNS_ACCEPTS_NOTIFICATIONS;
+
+    #[test]
+    fn full_screen_holds_the_card() {
+        assert!(accepts_cards(QUNS_ACCEPTS_NOTIFICATIONS));
+        for state in [
+            QUNS_NOT_PRESENT,
+            QUNS_BUSY,
+            QUNS_RUNNING_D3D_FULL_SCREEN,
+            QUNS_PRESENTATION_MODE,
+        ] {
+            assert!(!accepts_cards(state), "{state}");
+        }
     }
 }

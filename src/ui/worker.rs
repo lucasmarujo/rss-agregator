@@ -13,6 +13,8 @@ use tokio::task::LocalSet;
 
 use super::view::{CardView, View};
 use crate::feed::Fetcher;
+use crate::notify::QuietHours;
+use crate::platform;
 use crate::scheduler;
 use crate::storage::{self, CardAction, StorageError};
 
@@ -67,7 +69,10 @@ impl Worker {
                     scheduler::run(&fetcher, &connection, |connection, now| {
                         let mut screen = screen.borrow_mut();
                         screen.update(connection, now);
-                        screen.show_card(connection, now);
+                        // Em tela cheia, a notícia espera: aparece quando a pessoa sair.
+                        if platform::can_show_card() {
+                            screen.show_card(connection, now, QuietHours::NIGHT);
+                        }
                     }),
                 );
             })?;
@@ -147,8 +152,8 @@ impl<F: FnMut(Event)> Screen<F> {
     }
 
     /// Mostra no máximo um cartão por vez. O próximo espera a volta seguinte da coleta.
-    fn show_card(&mut self, connection: &Connection, now: i64) {
-        let card = storage::next_card(connection, now).and_then(|card| {
+    fn show_card(&mut self, connection: &Connection, now: i64, quiet: QuietHours) {
+        let card = storage::next_card(connection, now, quiet).and_then(|card| {
             if let Some(card) = &card {
                 // Antes de mostrar: se não der para registrar, ele voltaria a cada minuto.
                 storage::mark_shown(connection, &card.story.link, now)?;
@@ -206,8 +211,9 @@ mod tests {
         let mut cards = Vec::new();
         let mut screen = Screen::new(|event| cards.push(event));
 
-        screen.show_card(&connection, 160);
-        screen.show_card(&connection, 220);
+        let never = QuietHours { from: 0, to: 0 };
+        screen.show_card(&connection, 160, never);
+        screen.show_card(&connection, 220, never);
         drop(screen);
 
         let [Event::Card(card)] = cards.as_slice() else {

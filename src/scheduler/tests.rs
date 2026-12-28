@@ -9,6 +9,7 @@ use std::thread;
 use super::*;
 use crate::feed::Adapter;
 use crate::feed::fake_site::{block_on, reply, serve};
+use crate::notify::QuietHours;
 
 const NOW: i64 = 1_800_000_000;
 
@@ -206,6 +207,7 @@ fn never_fetches_more_than_four_at_the_same_time() {
 
 #[test]
 fn only_what_comes_after_the_first_fetch_can_become_a_card() {
+    let always_on = QuietHours { from: 0, to: 0 };
     let mut connection = database();
     let calls = AtomicUsize::new(0);
     let url = serve(move |_, _| match calls.fetch_add(1, Ordering::SeqCst) {
@@ -218,11 +220,14 @@ fn only_what_comes_after_the_first_fetch_can_become_a_card() {
         .unwrap();
 
     collect_at(&mut connection, NOW);
-    assert_eq!(storage::next_card(&connection, NOW).unwrap(), None);
+    assert_eq!(
+        storage::next_card(&connection, NOW, always_on).unwrap(),
+        None
+    );
 
     collect_at(&mut connection, NOW + HOUR);
     assert_eq!(field::<i64>(&connection, "first_fetch_at"), NOW);
-    let card = storage::next_card(&connection, NOW + HOUR)
+    let card = storage::next_card(&connection, NOW + HOUR, always_on)
         .unwrap()
         .unwrap();
     assert_eq!(card.story.title, "News new");
