@@ -59,7 +59,6 @@ pub fn run(fetcher: Fetcher, connection: Connection) -> Result<(), Box<dyn Error
     connect_list(&pill, &list);
 
     pill.global::<App>().on_quit(quit);
-    list.global::<App>().on_quit(quit);
 
     let card = CardWindow::new()?;
     let (events, mut waiting) = mpsc::unbounded_channel();
