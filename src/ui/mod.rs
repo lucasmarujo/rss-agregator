@@ -8,17 +8,19 @@ mod worker;
 use std::error::Error;
 use std::io;
 use std::rc::Rc;
+use std::time::Duration;
 
 use rusqlite::Connection;
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{
     BackendSelector, ComponentHandle, LogicalPosition, LogicalSize, Model, ModelRc,
-    PhysicalPosition, PhysicalSize, VecModel, Window,
+    PhysicalPosition, PhysicalSize, Timer, TimerMode, VecModel, Window,
 };
 use tokio::sync::mpsc;
 
 use crate::feed::Fetcher;
-use crate::platform::{Area, Instance};
+use crate::platform::{self, Area, Instance};
+use crate::storage::{self, StorageError};
 use card::CardWindow;
 use view::{Row, View};
 use worker::{Event, Worker};
@@ -30,8 +32,12 @@ mod windows {
 
 use windows::{Pill, Story, StoryList, Tray};
 
-/// Onde a pílula abre, a partir do canto de cima, à esquerda.
+/// Onde a pílula abre na primeira vez, a partir do canto de cima, à esquerda.
 const START: LogicalPosition = LogicalPosition { x: 56.0, y: 56.0 };
+/// Do canto da pílula até perto do chapéu, em pixels. Se ele está na tela, dá para arrastá-la.
+const GRIP: i32 = 30;
+/// Quanto a pílula precisa ficar parada para o lugar ser guardado.
+const SETTLE: Duration = Duration::from_millis(400);
 /// Tamanho da lista, igual ao de `story-list.slint`, com a sombra.
 const LIST_SIZE: LogicalSize = LogicalSize {
     width: 400.0,
@@ -59,7 +65,10 @@ pub fn run(
     backend.select()?;
 
     let pill = Pill::new()?;
-    pill.window().set_position(START);
+    match last_place(&connection)? {
+        Some(place) => pill.window().set_position(place),
+        None => pill.window().set_position(START),
+    }
     let list = StoryList::new()?;
     list.set_stories(ModelRc::new(VecModel::<Story>::default()));
     connect_list(&pill, &list);
@@ -75,6 +84,7 @@ pub fn run(
         let _ = events.send(event);
     })?);
     card.connect(&worker);
+    follow_pill(&pill, &list, &worker);
 
     let list_weak = list.as_weak();
     list.on_opened(move |link| {
@@ -109,7 +119,17 @@ pub fn run(
     Ok(())
 }
 
-/// O clique na pílula abre e fecha a lista, que a acompanha enquanto ela é arrastada.
+/// Onde a pessoa deixou a pílula, se esse lugar ainda está em algum monitor.
+fn last_place(connection: &Connection) -> Result<Option<PhysicalPosition>, StorageError> {
+    let place = storage::pill_position(connection)?.map(|(x, y)| PhysicalPosition::new(x, y));
+    Ok(place.filter(|&place| is_reachable(place)))
+}
+
+fn is_reachable(place: PhysicalPosition) -> bool {
+    platform::is_on_screen(place.x.saturating_add(GRIP), place.y.saturating_add(GRIP))
+}
+
+/// O clique na pílula abre e fecha a lista.
 fn connect_list(pill: &Pill, list: &StoryList) {
     let (pill_weak, list_weak) = (pill.as_weak(), list.as_weak());
     pill.on_clicked(move || {
@@ -125,13 +145,30 @@ fn connect_list(pill: &Pill, list: &StoryList) {
             tracing::error!(%error, "a lista não abriu");
         }
     });
+}
 
-    let list_weak = list.as_weak();
-    pill.window().on_winit_window_event(move |pill, event| {
-        if let (WindowEvent::Moved(_), Some(list)) = (event, list_weak.upgrade())
-            && list.window().is_visible()
-        {
-            place_list(pill, list.window());
+/// Enquanto a pílula é arrastada, a lista vai junto. Quando ela para, o lugar é guardado.
+fn follow_pill(pill: &Pill, list: &StoryList, worker: &Rc<Worker>) {
+    let (pill_weak, list_weak) = (pill.as_weak(), list.as_weak());
+    let worker = Rc::clone(worker);
+    let timer = Timer::default();
+    pill.window().on_winit_window_event(move |window, event| {
+        if let WindowEvent::Moved(_) = event {
+            if let Some(list) = list_weak.upgrade()
+                && list.window().is_visible()
+            {
+                place_list(window, list.window());
+            }
+            let (pill, worker) = (pill_weak.clone(), Rc::clone(&worker));
+            // Recomeça a contagem a cada movimento.
+            timer.start(TimerMode::SingleShot, SETTLE, move || {
+                if let Some(pill) = pill.upgrade() {
+                    let place = pill.window().position();
+                    if is_reachable(place) {
+                        worker.move_pill(place.x, place.y);
+                    }
+                }
+            });
         }
         EventResult::Propagate
     });

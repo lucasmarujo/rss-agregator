@@ -30,10 +30,11 @@ pub enum Event {
     Card(CardView),
 }
 
-/// O que a pessoa fez numa janela, com o link da notícia.
+/// O que a pessoa fez numa janela. Os textos são o link da notícia.
 enum Command {
     MarkOpened(String),
     ActOnCard(String, CardAction),
+    MovePill(i32, i32),
 }
 
 /// Por onde as janelas falam com a thread de trabalho.
@@ -89,6 +90,11 @@ impl Worker {
         self.send(Command::ActOnCard(link, action));
     }
 
+    /// Avisa onde a pessoa deixou a pílula. Nunca espera.
+    pub fn move_pill(&self, x: i32, y: i32) {
+        self.send(Command::MovePill(x, y));
+    }
+
     fn send(&self, command: Command) {
         if let Err(error) = self.commands.try_send(command) {
             // Sem o link: os logs não guardam o que a pessoa lê.
@@ -120,6 +126,7 @@ async fn obey<F: FnMut(Event)>(
 fn run(connection: &mut Connection, command: Command, now: i64) -> Result<(), StorageError> {
     match command {
         Command::MarkOpened(link) => storage::mark_opened(connection, &link),
+        Command::MovePill(x, y) => storage::save_pill_position(connection, (x, y)),
         Command::ActOnCard(link, action) => {
             storage::act_on_card(connection, &link, &action)?;
             // O peso do tema pode ter mudado.

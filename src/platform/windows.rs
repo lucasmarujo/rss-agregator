@@ -6,8 +6,11 @@ use slint::winit_030::winit::{
     window::Window,
 };
 use windows_sys::Win32::{
-    Foundation::HWND,
-    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
+    Foundation::{HWND, POINT},
+    Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITORINFO,
+        MonitorFromPoint, MonitorFromWindow,
+    },
     UI::Shell::{
         QUERY_USER_NOTIFICATION_STATE, QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE,
         QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
@@ -32,6 +35,12 @@ fn accepts_cards(state: QUERY_USER_NOTIFICATION_STATE) -> bool {
         state,
         QUNS_NOT_PRESENT | QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE
     )
+}
+
+/// Se este ponto está em algum monitor ligado.
+pub fn is_on_screen(x: i32, y: i32) -> bool {
+    // SAFETY: a função só consulta os monitores.
+    !unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) }.is_null()
 }
 
 /// A parte livre da tela onde a janela está, sem a barra de tarefas.
@@ -77,6 +86,14 @@ fn handle(window: &Window) -> Option<HWND> {
 mod tests {
     use super::*;
     use windows_sys::Win32::UI::Shell::QUNS_ACCEPTS_NOTIFICATIONS;
+
+    #[test]
+    fn knows_the_points_outside_every_screen() {
+        // O canto do monitor principal é sempre (0, 0).
+        assert!(is_on_screen(0, 0));
+        // Onde o Windows põe as janelas minimizadas.
+        assert!(!is_on_screen(-32_000, -32_000));
+    }
 
     #[test]
     fn full_screen_holds_the_card() {

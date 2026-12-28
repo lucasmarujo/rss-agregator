@@ -8,10 +8,10 @@ mod windows;
 #[cfg(windows)]
 pub use instance::Instance;
 #[cfg(windows)]
-pub use windows::{can_show_card, free_area, never_take_focus};
+pub use windows::{can_show_card, free_area, is_on_screen, never_take_focus};
 
 #[cfg(not(windows))]
-pub use other::{Instance, can_show_card, free_area, never_take_focus};
+pub use other::{Instance, can_show_card, free_area, is_on_screen, never_take_focus};
 
 /// Um pedaço da tela, em pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +44,10 @@ mod other {
     }
 
     pub fn can_show_card() -> bool {
+        true
+    }
+
+    pub fn is_on_screen(_: i32, _: i32) -> bool {
         true
     }
 

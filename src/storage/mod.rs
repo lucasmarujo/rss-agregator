@@ -5,6 +5,7 @@ mod cards;
 mod catalog;
 mod error;
 mod migrations;
+mod preferences;
 mod scores;
 mod sources;
 mod stories;
@@ -18,6 +19,7 @@ pub use articles::{delete_old_stories, save_articles, save_filtered};
 pub use cards::{CardAction, CardStory, act_on_card, mark_shown, next_card};
 pub use catalog::add_catalog;
 pub use error::StorageError;
+pub use preferences::{pill_position, save_pill_position};
 pub use scores::update_scores;
 pub use sources::{
     DueSource, NewSource, add_source, due_sources, mark_failed, mark_fetched, mark_unchanged,
