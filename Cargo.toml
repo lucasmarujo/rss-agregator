@@ -19,5 +19,9 @@ tokio = { version = "1.55.0", features = ["rt", "sync", "time"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt"] }
 
+# O que o Slint não faz: achar a barra de tarefas e mostrar o cartão sem tirar o foco.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+
 [build-dependencies]
 slint-build = "1.19.1"
