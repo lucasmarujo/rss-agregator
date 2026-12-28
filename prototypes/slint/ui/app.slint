@@ -1,9 +1,13 @@
 import { PixelBox } from "pixel-box.slint";
+import { StoryList, Story } from "story-list.slint";
 import { Theme } from "theme.slint";
+
+export { StoryList, Story }
 
 // Pílula: fica sempre visível, por cima das outras janelas.
 export component Pill inherits Window {
     in property <int> new-stories;
+    callback clicked;
 
     title: "Wave Tech";
     no-frame: true;
@@ -29,10 +33,17 @@ export component Pill inherits Window {
                 height: 48px;
                 text: root.new-stories == 0 ? "Nada novo" : root.new-stories == 1 ? "1 nova" : "\{root.new-stories} novas";
                 color: Theme.text;
-                font-family: "Segoe UI";
+                font-family: Theme.font;
                 font-size: 17px;
                 font-weight: 600;
                 vertical-alignment: center;
+            }
+        }
+
+        // Arrastar move a janela; só o clique parado abre a lista.
+        TouchArea {
+            clicked => {
+                root.clicked();
             }
         }
     }
