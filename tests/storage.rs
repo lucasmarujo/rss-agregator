@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "4");
+    assert_eq!(pragma(&connection, "user_version"), "5");
 }
 
 #[test]
@@ -413,6 +413,27 @@ fn deletes_stories_after_thirty_days_except_the_saved_ones() {
 }
 
 #[test]
+fn keeps_filtered_articles_apart_for_thirty_days() {
+    let dir = TempDir::new("filtered");
+    let mut connection = with_sources(&dir);
+    for now in [NOW, NOW + DAY] {
+        let transaction = connection.transaction().unwrap();
+        storage::save_filtered(&transaction, 1, &[article("a", None)], now).unwrap();
+        transaction.commit().unwrap();
+    }
+    assert_eq!(count(&connection, "filtered_article"), 1);
+    assert_eq!(count(&connection, "story"), 0);
+    // Outra fonte, sem filtro, ainda pode trazer o mesmo link.
+    assert_eq!(save(&mut connection, 2, &[article("a", None)]), 1);
+
+    let limit = NOW + 30 * DAY;
+    storage::delete_old_stories(&mut connection, limit - 1).unwrap();
+    assert_eq!(count(&connection, "filtered_article"), 1);
+    storage::delete_old_stories(&mut connection, limit).unwrap();
+    assert_eq!(count(&connection, "filtered_article"), 0);
+}
+
+#[test]
 fn a_deleted_story_does_not_come_back() {
     let dir = TempDir::new("comes-back");
     let mut connection = with_sources(&dir);
@@ -442,12 +463,25 @@ fn updates_an_old_database_without_losing_data() {
     old.execute_batch(include_str!("../src/storage/migrations/001_initial.sql"))
         .unwrap();
     old.execute_batch(SAMPLE).unwrap();
+    old.execute_batch(
+        "INSERT INTO source (id, name, url, kind, origin, settings) VALUES
+             (2, 'Simon Willison', 'https://simonwillison.net/atom/everything/', 'rss',
+              'catalogo', '{\"version\":1,\"fetch_interval\":3600}')",
+    )
+    .unwrap();
     old.pragma_update(None, "user_version", 1).unwrap();
     drop(old);
 
     let connection = storage::open(&dir.database()).unwrap();
 
     assert_eq!(count(&connection, "article"), 1);
+    // O blog misto ganha o filtro, sem perder o que já estava configurado.
+    let rules: Vec<_> = storage::due_sources(&connection, NOW)
+        .unwrap()
+        .into_iter()
+        .map(|source| (source.id, source.only_ai, source.fetch_interval))
+        .collect();
+    assert_eq!(rules, [(1, false, None), (2, true, Some(3600))]);
     storage::mark_failed(&connection, 1, "erro", NOW, NOW).unwrap();
 }
 
@@ -532,6 +566,7 @@ fn returns_what_the_last_fetch_saved() {
             fetch_interval: None,
             link_host: None,
             hide_shorts: false,
+            only_ai: false,
         }]
     );
     assert!(!storage::mark_fetched(&connection, 9, &validators, "hash", NOW).unwrap());

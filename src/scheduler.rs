@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use tokio::task::JoinSet;
 
 use crate::feed::{FeedError, Fetched, Fetcher, Validators, youtube};
-use crate::pipeline::Article;
+use crate::pipeline::{Article, is_about_ai};
 use crate::storage::{self, DueSource, StorageError};
 
 const MINUTE: i64 = 60;
@@ -115,6 +115,8 @@ enum Collected {
     Unchanged,
     Changed {
         articles: Vec<Article>,
+        /// O que ficou de fora por não falar de IA.
+        filtered: Vec<Article>,
         validators: Validators,
         content_hash: String,
     },
@@ -163,7 +165,7 @@ async fn collect(fetcher: Fetcher, source: DueSource, now: i64) -> Result<Collec
         return Ok(Collected::Unchanged);
     }
 
-    let articles = source
+    let (articles, filtered) = source
         .adapter
         .parse(&bytes, &url)?
         .into_iter()
@@ -173,9 +175,13 @@ async fn collect(fetcher: Fetcher, source: DueSource, now: i64) -> Result<Collec
             None => true,
         })
         .filter(|article| !(source.hide_shorts && youtube::is_short(&article.canonical_url)))
-        .collect();
+        .partition(|article| {
+            let summary = article.summary.as_deref().unwrap_or_default();
+            !source.only_ai || is_about_ai(&[&article.title, summary])
+        });
     Ok(Collected::Changed {
         articles,
+        filtered,
         validators,
         content_hash,
     })
@@ -205,6 +211,7 @@ fn save(
         }
         Collected::Changed {
             articles,
+            filtered,
             validators,
             content_hash,
         } => {
@@ -220,6 +227,7 @@ fn save(
                 return Ok(0);
             }
             let saved = storage::save_articles(&transaction, source.id, articles, now)?;
+            storage::save_filtered(&transaction, source.id, filtered, now)?;
             transaction.commit()?;
             Ok(saved)
         }

@@ -41,6 +41,20 @@ fn accepts_only_anthropic_links_from_the_community_feed() {
 }
 
 #[test]
+fn only_the_mixed_blog_is_filtered_by_subject() {
+    let mut connection = database();
+    storage::add_catalog(&mut connection).unwrap();
+
+    let filtered: Vec<_> = due(&connection)
+        .into_iter()
+        .filter(|source| source.only_ai)
+        .map(|source| source.url)
+        .collect();
+
+    assert_eq!(filtered, ["https://simonwillison.net/atom/everything/"]);
+}
+
+#[test]
 fn only_hacker_news_has_its_own_reader() {
     let mut connection = database();
     storage::add_catalog(&mut connection).unwrap();

@@ -59,10 +59,14 @@ const CATALOG: [CatalogSource; 11] = [
         "The Verge AI",
         "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
     ),
-    CatalogSource::new(
-        "Simon Willison",
-        "https://simonwillison.net/atom/everything/",
-    ),
+    CatalogSource {
+        // Também fala de banco de dados e Python.
+        settings: r#"{"version":1,"only_ai":true}"#,
+        ..CatalogSource::new(
+            "Simon Willison",
+            "https://simonwillison.net/atom/everything/",
+        )
+    },
     CatalogSource::new(
         "Versões do Claude Code",
         "https://github.com/anthropics/claude-code/releases.atom",
