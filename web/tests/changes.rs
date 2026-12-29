@@ -184,6 +184,12 @@ async fn edits_a_source() {
     }
     let topic = site.page("/topics/5", &site.ana).await;
     assert!(topic.contains("Receita de bolo"), "{topic}");
+    assert!(topic.contains(">Salvar</button>"), "{topic}");
+    let story = address_of(&site, "Receita de bolo").await;
+    site.change(Method::PUT, &format!("{story}/saved"), None)
+        .await;
+    let topic = site.page("/topics/5", &site.ana).await;
+    assert!(topic.contains(">Tirar dos salvos</button>"), "{topic}");
     let other = site.page("/sources", &site.bia).await;
     assert!(other.contains("<h2>Hugging Face</h2>"), "{other}");
 }
@@ -245,7 +251,7 @@ async fn a_story_is_saved_only_in_the_account_of_who_saved() {
     let path = address_of(&site, "Um robô que dança").await;
     let saved = format!("{path}/saved");
     let page = site.page(&path, &site.ana).await;
-    assert!(page.contains("type=\"submit\">Salvar</button>"), "{page}");
+    assert!(page.contains("type=\"button\">Salvar</button>"), "{page}");
 
     // O segundo clique não muda nada.
     for _ in 0..2 {
@@ -282,12 +288,15 @@ async fn less_lowers_the_topic_of_the_story_for_who_asked() {
     let site = Site::open("less").await;
     let path = address_of(&site, "Um robô que dança").await;
     let page = site.page(&path, &site.ana).await;
-    assert!(!page.contains("id=\"less\""), "sem tema: {page}");
+    assert!(
+        !page.contains("class=\"button soft less-topic\""),
+        "sem tema: {page}"
+    );
 
     let form = r#"{"name":"Robótica","keywords":["robô"],"weight":8}"#;
     site.change(Method::POST, "/topics", Some(form)).await;
     let page = site.page(&path, &site.ana).await;
-    let (_, button) = page.split_once("id=\"less\"").unwrap();
+    let (_, button) = page.split_once("class=\"button soft less-topic\"").unwrap();
     let (_, id) = button.split_once("data-topic=\"").unwrap();
     let less = format!("/topics/{}/less", id.split_once('"').unwrap().0);
     for answer in [

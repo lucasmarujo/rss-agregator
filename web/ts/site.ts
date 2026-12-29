@@ -1,4 +1,3 @@
-import { setUpArticle } from "./article.ts";
 import { $ } from "./dom.ts";
 import { setUpInstall } from "./install.ts";
 import { setUpNavigation } from "./navigate.ts";
@@ -8,6 +7,7 @@ import { setUpScenery } from "./scenery.ts";
 import { setUpSearch } from "./search.ts";
 import { setUpSettings } from "./settings.ts";
 import { setUpEditSource, setUpNewSource, setUpSourceList } from "./sources.ts";
+import { setUpStories } from "./stories.ts";
 import { longDate } from "./today.ts";
 import { setUpEditTopic, setUpTopicList } from "./topics.ts";
 
@@ -19,7 +19,7 @@ function setUpPage(): void {
   const today = $("#today");
   if (today) today.textContent = longDate(new Date());
   refreshSearch();
-  if ($("#save-story")) setUpArticle();
+  setUpStories();
   if ($("#saved-notice")) setUpSaved();
   if ($("#test-source")) setUpNewSource();
   else if ($(".source-list")) setUpSourceList();

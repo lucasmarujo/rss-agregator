@@ -1,25 +1,30 @@
-import { attempt, once, send, submit } from "./api.ts";
-import { $ } from "./dom.ts";
+import { attempt, once, send } from "./api.ts";
+import { $, all } from "./dom.ts";
 import { offerUndo, say } from "./notice.ts";
 import { MAX_WEIGHT } from "./weight.ts";
 
-/** Liga os botões da notícia aberta: salvar, ou tirar dos salvos, e "Menos disso". */
-export function setUpArticle(): void {
-  const form = $<HTMLFormElement>("#save-story")!;
-  const button = $('[type="submit"]', form)!;
-  const result = $("#save-result")!;
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+/** Liga "Salvar" e "Menos disso", na notícia aberta e nas listas. O recado de cada uma vem logo depois dos botões. */
+export function setUpStories(): void {
+  for (const actions of all(".story-actions")) {
+    const result = actions.nextElementSibling as HTMLElement;
+    setUpSave(actions, result);
+    const less = $(".less-topic", actions);
+    if (less) setUpLess(less, result);
+  }
+}
+
+/** Salva a notícia, ou a tira dos salvos. */
+function setUpSave(actions: HTMLElement, result: HTMLElement): void {
+  const button = $(".save-story", actions)!;
+  button.addEventListener("click", () => {
     say(result, "");
-    const saved = "saved" in form.dataset;
-    void submit(form, result, async () => {
-      await send(saved ? "DELETE" : "PUT", `/articles/${form.dataset.id}/saved`);
-      form.toggleAttribute("data-saved", !saved);
+    const saved = "saved" in actions.dataset;
+    void once(button, result, async () => {
+      await send(saved ? "DELETE" : "PUT", `/articles/${actions.dataset.id}/saved`);
+      actions.toggleAttribute("data-saved", !saved);
       button.textContent = saved ? "Salvar" : "Tirar dos salvos";
     });
   });
-  const less = $("#less");
-  if (less) setUpLess(less, result);
 }
 
 /** "Menos disso" diminui o peso do tema da notícia, e dá para desfazer. */
@@ -27,7 +32,8 @@ function setUpLess(button: HTMLElement, result: HTMLElement): void {
   const path = `/topics/${button.dataset.topic}`;
   const name = `“${button.dataset.name}”`;
   button.addEventListener("click", () => {
-    say(result, "");
+    // Um recado de cada vez: "Desfazer" de um clique antigo traria de volta um peso que já mudou.
+    for (const old of all(".story-actions + .notice")) say(old, "");
     void once(button, result, async () => {
       const { before, weight } = await send("POST", `${path}/less`) as { before: number; weight: number };
       if (weight === before) {

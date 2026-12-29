@@ -10,14 +10,14 @@
   <h1 tabindex="-1">{{ article.title }}</h1>
   <p class="summary">{{ article.summary }}</p>
   <p class="meta">{{ article.byline() }}<span class="only-jornal">, </span><span class="date">{{ article.date() }}</span></p>
-  <form class="actions" id="save-story" data-id="{{ article.id }}"{% if saved %} data-saved{% endif %}>
+  <div class="actions story-actions" data-id="{{ article.id }}"{% if saved %} data-saved{% endif %}>
     <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}Assistir no YouTube{% else %}Ler em {{ article.source.name }}{% endif %}</a>
-    <button class="button soft" type="submit">{% if saved %}Tirar dos salvos{% else %}Salvar{% endif %}</button>
+    <button class="button soft save-story" type="button">{% if saved %}Tirar dos salvos{% else %}Salvar{% endif %}</button>
     {% if let Some(topic) = article.topic %}
-    <button class="button soft" id="less" type="button" data-topic="{{ topic.id }}" data-name="{{ topic.name }}" aria-label="Menos disso: diminuir o peso de {{ topic.name }}">Menos disso</button>
+    <button class="button soft less-topic" type="button" data-topic="{{ topic.id }}" data-name="{{ topic.name }}" aria-label="Menos disso: diminuir o peso de {{ topic.name }}">Menos disso</button>
     {% endif %}
-  </form>
-  <p class="notice" id="save-result" role="status" hidden></p>
+  </div>
+  <p class="notice" role="status" hidden></p>
 </header>
 <div class="article-body">
   {% if article.image.is_some() || !article.figures.is_empty() %}

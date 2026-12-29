@@ -266,6 +266,9 @@ async fn topic_shows_only_its_news() {
         "Mostra o que fala de agent, MCP ou tool use.",
         "Gemini repete",
         "href=\"/articles/6\"",
+        "<p class=\"topic\"><a href=\"/topics/2\">Agentes</a></p>",
+        "type=\"button\" aria-describedby=\"title-6\">Salvar</button>",
+        "class=\"less-topic\" type=\"button\" data-topic=\"2\"",
     ] {
         assert!(response.contains(text), "faltou {text:?} em {response}");
     }

@@ -12,9 +12,13 @@
   {% for item in articles %}
   <li class="news with-photo">
     <div class="news-text">
-      <h2><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h2>
+      {% if let Some(topic) = item.topic %}
+      <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+      {% endif %}
+      <h2 id="title-{{ item.id }}"><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h2>
       <p class="summary">{{ item.summary }}</p>
       <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+      {% include "components/story_actions.html" %}
     </div>
     {% include "components/photo.html" %}
   </li>
