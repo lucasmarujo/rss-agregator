@@ -7,14 +7,15 @@ use rusqlite::Connection;
 
 use crate::feed::Fetcher;
 use crate::pipeline::preview;
-use crate::storage;
+use crate::storage::{self, MAX_SOURCES, SavedSource, SourceChoices};
 
 const DAY: i64 = 24 * 60 * 60;
 
 /// Mostra o que a fonte traz e só salva se a pessoa confirmar.
 pub async fn add_source(
     fetcher: &Fetcher,
-    connection: &Connection,
+    connection: &mut Connection,
+    account_id: i64,
     link: &str,
     now: i64,
     input: &mut impl BufRead,
@@ -34,14 +35,22 @@ pub async fn add_source(
 
     let mut answer = String::new();
     input.read_line(&mut answer)?;
-    let message = if !matches!(answer.trim().to_lowercase().as_str(), "s" | "sim") {
-        "Nada foi salvo."
-    } else if storage::add_source(connection, &preview.source)? {
-        "Fonte adicionada."
-    } else {
-        "Esta fonte já está na lista."
+    if !matches!(answer.trim().to_lowercase().as_str(), "s" | "sim") {
+        writeln!(output, "Nada foi salvo.")?;
+        return Ok(());
+    }
+    let choices = SourceChoices {
+        name: preview.source.name.clone(),
+        notify_level: "importante".into(),
+        hide_shorts: false,
+        topic_ids: Vec::new(),
     };
-    writeln!(output, "{message}")?;
+    match storage::follow_new_source(connection, account_id, &preview.source, &choices)? {
+        SavedSource::Done(_) => writeln!(output, "Fonte adicionada.")?,
+        SavedSource::AlreadyFollowed => writeln!(output, "Esta fonte já está na lista.")?,
+        SavedSource::Full => writeln!(output, "A lista já tem {MAX_SOURCES} fontes.")?,
+        SavedSource::Unknown => writeln!(output, "Esta fonte não existe mais.")?,
+    }
     Ok(())
 }
 
@@ -65,17 +74,19 @@ mod tests {
 
     #[test]
     fn saves_only_after_the_person_confirms() {
-        let connection = storage::open(Path::new(":memory:")).unwrap();
+        let mut connection = storage::open(Path::new(":memory:")).unwrap();
+        let account = storage::local_account(&mut connection, NOW).unwrap();
         let url = serve(|_, _| {
             let feed = r#"<rss version="2.0"><channel><title>Blog</title>
                 <item><title>First post</title><link>/a</link></item></channel></rss>"#;
             reply("200 OK", "", feed.as_bytes())
         });
-        let answer = |text: &str| {
+        let mut answer = |text: &str| {
             let mut output = Vec::new();
             block_on(add_source(
                 &Fetcher::for_tests(),
-                &connection,
+                &mut connection,
+                account,
                 url.as_str(),
                 NOW,
                 &mut text.as_bytes(),
@@ -83,7 +94,7 @@ mod tests {
             ))
             .unwrap();
             let sources: i64 = connection
-                .query_row("SELECT count(*) FROM source", [], |row| row.get(0))
+                .query_row("SELECT count(*) FROM account_source", [], |row| row.get(0))
                 .unwrap();
             (String::from_utf8(output).unwrap(), sources)
         };

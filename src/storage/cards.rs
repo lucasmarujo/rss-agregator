@@ -2,8 +2,8 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::StorageError;
-use super::stories::{ListedStory, NEW_FOR};
+use super::stories::{ListedStory, NEW_FOR, TAGGED, VISIBLE};
+use super::{SavedStory, StorageError, lower_topic, save_story};
 use crate::notify::{MAX_CARDS_PER_HOUR, MIN_CARD_SCORE, QuietHours};
 use crate::pipeline::{MIN_COUNTED_SCORE, SUMMARY_PENALTY};
 
@@ -26,6 +26,7 @@ pub struct CardStory {
 /// No horário de silêncio não há cartão, e o que chegou nele também não vira cartão depois.
 pub fn next_card(
     connection: &Connection,
+    account_id: i64,
     now: i64,
     quiet: QuietHours,
 ) -> Result<Option<CardStory>, StorageError> {
@@ -39,42 +40,40 @@ pub fn next_card(
         return Ok(None);
     }
 
-    let mut statement = connection.prepare_cached(
-        "WITH chosen AS (
-             SELECT story.id, story.title, score,
+    let mut statement = connection.prepare_cached(&format!(
+        "WITH {VISIBLE}, {TAGGED},
+         chosen AS (
+             SELECT story_id, score,
                     min(count(DISTINCT source_id), count(DISTINCT canonical_url)) AS sources,
                     max(coalesce(published_at, first_seen_at)) AS date
-             FROM story
-             JOIN article ON story_id = story.id
-             JOIN source ON source.id = source_id
+             FROM visible JOIN story ON story.id = story_id
              WHERE state = 'nova'
-               AND (strftime('%H', first_seen_at, 'unixepoch', 'localtime') - ?5 + 24) % 24 >= ?6
-               AND NOT EXISTS (SELECT 1 FROM notification WHERE story_id = story.id)
-             GROUP BY story.id
-             HAVING date > ?1
+               AND (strftime('%H', first_seen_at, 'unixepoch', 'localtime') - ?6 + 24) % 24 >= ?7
+               AND NOT EXISTS (SELECT 1 FROM notification
+                               WHERE notification.story_id = visible.story_id)
+             GROUP BY story_id
+             HAVING date > ?3
                 AND max(first_seen_at > first_fetch_at
                         AND (notify_level = 'tudo'
-                             OR notify_level = 'importante' AND score >= ?2))
-             ORDER BY score DESC, date DESC, story.id DESC
+                             OR notify_level = 'importante' AND score >= ?4))
+             ORDER BY score DESC, date DESC, story_id DESC
              LIMIT 1
          )
-         SELECT chosen.title, canonical_url, source.name, sources, date, score >= ?3,
-                (SELECT topic.name FROM story_topic JOIN topic ON topic.id = topic_id
-                 WHERE story_id = chosen.id AND topic.enabled = 1 AND account_id IS NULL
-                 ORDER BY weight - iif(in_title, 0, ?4) DESC, topic.id LIMIT 1)
-         FROM chosen
-         JOIN article ON story_id = chosen.id
-         JOIN source ON source.id = source_id
-         ORDER BY trust DESC, article.id
-         LIMIT 1",
-    )?;
+         SELECT title, canonical_url, source, sources, date, score >= ?5,
+                (SELECT name FROM tagged JOIN topic ON topic.id = topic_id
+                 WHERE tagged.story_id = chosen.story_id
+                 ORDER BY points DESC, topic_id LIMIT 1)
+         FROM chosen JOIN visible USING (story_id)
+         WHERE place = 1"
+    ))?;
     let card = statement
         .query_row(
             params![
+                account_id,
+                SUMMARY_PENALTY,
                 now - NEW_FOR,
                 MIN_CARD_SCORE,
                 MIN_COUNTED_SCORE,
-                SUMMARY_PENALTY,
                 quiet.from,
                 quiet.length()
             ],
@@ -116,9 +115,6 @@ pub fn mark_shown(connection: &Connection, link: &str, now: i64) -> Result<(), S
     Ok(())
 }
 
-/// Quanto cada "Menos" tira do peso do tema, que vai de 0 a 40. Vale no computador e no site.
-pub(super) const LESS: u8 = 5;
-
 /// O que a pessoa fez com o cartão.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CardAction {
@@ -140,35 +136,70 @@ impl CardAction {
 
 /// Faz o que a pessoa pediu no cartão da notícia deste link e guarda a escolha.
 ///
+/// Devolve `false` se não deu para salvar: a notícia já saiu, ou os salvos estão cheios.
 /// Depois de `Less`, as notas só mudam quando forem refeitas.
 pub fn act_on_card(
     connection: &mut Connection,
+    account_id: i64,
     link: &str,
     action: &CardAction,
-) -> Result<(), StorageError> {
-    let transaction = connection.transaction()?;
-    match action {
-        CardAction::Open => super::mark_opened(&transaction, link)?,
-        CardAction::Save => {
-            transaction.execute(
-                "UPDATE story SET state = 'salva'
-                 WHERE id = (SELECT story_id FROM article WHERE canonical_url = ?1)",
-                [link],
-            )?;
-        }
+    now: i64,
+) -> Result<bool, StorageError> {
+    let done = match action {
+        CardAction::Open => true,
+        CardAction::Save => save_by_link(connection, account_id, link, now)?,
         CardAction::Less(topic) => {
-            transaction.execute(
-                "UPDATE topic SET weight = max(weight - ?2, 0)
-                 WHERE name = ?1 AND account_id IS NULL",
-                params![topic, LESS],
-            )?;
+            lower_by_name(connection, account_id, topic)?;
+            true
         }
+    };
+    // Quem salvou já viu a notícia, então ela também sai do contador.
+    if done && !matches!(action, CardAction::Less(_)) {
+        super::mark_opened(connection, link)?;
     }
-    transaction.execute(
+    connection.execute(
         "UPDATE notification SET action = ?2
          WHERE story_id = (SELECT story_id FROM article WHERE canonical_url = ?1)",
         params![link, action.name()],
     )?;
-    transaction.commit()?;
+    Ok(done)
+}
+
+fn save_by_link(
+    connection: &mut Connection,
+    account_id: i64,
+    link: &str,
+    now: i64,
+) -> Result<bool, StorageError> {
+    let story_id = connection
+        .query_row(
+            "SELECT story_id FROM article WHERE canonical_url = ?1",
+            [link],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(story_id) = story_id else {
+        return Ok(false);
+    };
+    Ok(save_story(connection, account_id, story_id, now)? == SavedStory::Done)
+}
+
+/// Numa conta, dois temas nunca têm o mesmo nome.
+fn lower_by_name(
+    connection: &mut Connection,
+    account_id: i64,
+    name: &str,
+) -> Result<(), StorageError> {
+    let topic_id = connection
+        .query_row(
+            "SELECT topic_id FROM account_topic AS own JOIN topic ON topic.id = topic_id
+             WHERE own.account_id = ?1 AND removed = 0 AND name = ?2",
+            params![account_id, name],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(topic_id) = topic_id {
+        lower_topic(connection, account_id, topic_id)?;
+    }
     Ok(())
 }

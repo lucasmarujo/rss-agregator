@@ -43,10 +43,11 @@ pub struct Worker {
 }
 
 impl Worker {
-    /// Começa a coleta. `show` recebe o que mostrar, só quando há algo diferente.
+    /// Começa a coleta para a conta deste computador. `show` recebe o que mostrar, só quando há algo diferente.
     pub fn start(
         fetcher: Fetcher,
         connection: Connection,
+        account_id: i64,
         show: impl FnMut(Event) + Send + 'static,
     ) -> io::Result<Self> {
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -57,11 +58,11 @@ impl Worker {
             .name("worker".into())
             .spawn(move || {
                 let connection = Rc::new(RefCell::new(connection));
-                let screen = Rc::new(RefCell::new(Screen::new(show)));
+                let screen = Rc::new(RefCell::new(Screen::new(account_id, show)));
                 // O que já está no banco aparece logo, antes da primeira busca.
                 screen
                     .borrow_mut()
-                    .update(&connection.borrow(), scheduler::unix_now());
+                    .refresh(&mut connection.borrow_mut(), scheduler::unix_now());
 
                 let tasks = LocalSet::new();
                 tasks.spawn_local(obey(waiting, Rc::clone(&connection), Rc::clone(&screen)));
@@ -69,7 +70,7 @@ impl Worker {
                     &runtime,
                     scheduler::run(&fetcher, &connection, |connection, now| {
                         let mut screen = screen.borrow_mut();
-                        screen.update(connection, now);
+                        screen.refresh(connection, now);
                         // Em tela cheia, a notícia espera: aparece quando a pessoa sair.
                         if platform::can_show_card() {
                             screen.show_card(connection, now, QuietHours::NIGHT);
@@ -116,21 +117,29 @@ async fn obey<F: FnMut(Event)>(
     while let Some(command) = waiting.recv().await {
         let now = scheduler::unix_now();
         let mut connection = connection.borrow_mut();
-        match run(&mut connection, command, now) {
-            Ok(()) => screen.borrow_mut().update(&connection, now),
+        let mut screen = screen.borrow_mut();
+        match run(&mut connection, screen.account_id, command, now) {
+            Ok(()) => screen.update(&connection, now),
             Err(error) => tracing::error!(?error, "falha ao registrar o clique"),
         }
     }
 }
 
-fn run(connection: &mut Connection, command: Command, now: i64) -> Result<(), StorageError> {
+fn run(
+    connection: &mut Connection,
+    account_id: i64,
+    command: Command,
+    now: i64,
+) -> Result<(), StorageError> {
     match command {
         Command::MarkOpened(link) => storage::mark_opened(connection, &link),
         Command::MovePill(x, y) => storage::save_pill_position(connection, (x, y)),
         Command::ActOnCard(link, action) => {
-            storage::act_on_card(connection, &link, &action)?;
+            if !storage::act_on_card(connection, account_id, &link, &action, now)? {
+                tracing::error!("a notícia não coube nos salvos ou não existe mais");
+            }
             // O peso do tema pode ter mudado.
-            storage::update_scores(connection, now)?;
+            storage::update_scores(connection, account_id, now)?;
             Ok(())
         }
     }
@@ -138,17 +147,30 @@ fn run(connection: &mut Connection, command: Command, now: i64) -> Result<(), St
 
 /// Lembra o que as janelas mostram, para avisar só quando algo muda.
 struct Screen<F> {
+    account_id: i64,
     show: F,
     shown: Option<View>,
 }
 
 impl<F: FnMut(Event)> Screen<F> {
-    fn new(show: F) -> Self {
-        Self { show, shown: None }
+    fn new(account_id: i64, show: F) -> Self {
+        Self {
+            account_id,
+            show,
+            shown: None,
+        }
+    }
+
+    /// Refaz as notas antes de mostrar: a novidade diminui, e o site pode ter mudado as escolhas.
+    fn refresh(&mut self, connection: &mut Connection, now: i64) {
+        if let Err(error) = storage::update_scores(connection, self.account_id, now) {
+            tracing::error!(?error, "falha ao refazer as notas");
+        }
+        self.update(connection, now);
     }
 
     fn update(&mut self, connection: &Connection, now: i64) {
-        match View::read(connection, now) {
+        match View::read(connection, self.account_id, now) {
             Ok(view) if self.shown.as_ref() != Some(&view) => {
                 self.shown = Some(view.clone());
                 (self.show)(Event::Changed(view));
@@ -160,7 +182,7 @@ impl<F: FnMut(Event)> Screen<F> {
 
     /// Mostra no máximo um cartão por vez. O próximo espera a volta seguinte da coleta.
     fn show_card(&mut self, connection: &Connection, now: i64, quiet: QuietHours) {
-        let card = storage::next_card(connection, now, quiet).and_then(|card| {
+        let card = storage::next_card(connection, self.account_id, now, quiet).and_then(|card| {
             if let Some(card) = &card {
                 // Antes de mostrar: se não der para registrar, ele voltaria a cada minuto.
                 storage::mark_shown(connection, &card.story.link, now)?;
@@ -185,18 +207,29 @@ mod tests {
 
     const LINK: &str = "https://example.com/a";
 
+    /// A conta deste computador é a primeira.
+    const ACCOUNT: i64 = 1;
+
     fn database(date: i64) -> Connection {
-        let connection = storage::open(Path::new(":memory:")).unwrap();
+        let mut connection = storage::open(Path::new(":memory:")).unwrap();
         connection
             .execute_batch(&format!(
                 "INSERT INTO source (id, name, url, kind, origin, enabled)
-                     VALUES (1, 'One', 'https://one.example', 'rss', 'usuario', 0);
+                     VALUES (1, 'One', 'https://one.example', 'rss', 'usuario', 1);
                  INSERT INTO topic (id, name, weight) VALUES (50, 'High', 40);
                  INSERT INTO story (id, title, score, first_seen_at) VALUES (1, 'A', 65, {date});
                  INSERT INTO story_topic (story_id, topic_id) VALUES (1, 50);
                  INSERT INTO article (source_id, story_id, external_id, canonical_url, title)
                      VALUES (1, 1, 'a', '{LINK}', 'A')"
             ))
+            .unwrap();
+        assert_eq!(
+            storage::desktop_account(&mut connection, date).unwrap(),
+            ACCOUNT
+        );
+        // Desligada, ninguém tenta buscar nela.
+        connection
+            .execute("UPDATE source SET enabled = 0", [])
             .unwrap();
         connection
     }
@@ -213,10 +246,13 @@ mod tests {
     fn shows_each_card_once() {
         let connection = database(100);
         connection
-            .execute_batch("UPDATE source SET first_fetch_at = 50, notify_level = 'tudo'")
+            .execute_batch(
+                "UPDATE source SET first_fetch_at = 50;
+                 UPDATE account_source SET notify_level = 'tudo'",
+            )
             .unwrap();
         let mut cards = Vec::new();
-        let mut screen = Screen::new(|event| cards.push(event));
+        let mut screen = Screen::new(ACCOUNT, |event| cards.push(event));
 
         let never = QuietHours { from: 0, to: 0 };
         screen.show_card(&connection, 160, never);
@@ -235,7 +271,13 @@ mod tests {
         let mut connection = database(100);
         let less = CardAction::Less("High".into());
 
-        run(&mut connection, Command::ActOnCard(LINK.into(), less), 100).unwrap();
+        run(
+            &mut connection,
+            ACCOUNT,
+            Command::ActOnCard(LINK.into(), less),
+            100,
+        )
+        .unwrap();
 
         let score: i64 = connection
             .query_row("SELECT score FROM story", [], |row| row.get(0))
@@ -248,7 +290,7 @@ mod tests {
     fn tells_only_when_something_changes() {
         let connection = database(100);
         let mut shown = Vec::new();
-        let mut screen = Screen::new(|event| shown.push(new_stories(&event)));
+        let mut screen = Screen::new(ACCOUNT, |event| shown.push(new_stories(&event)));
 
         screen.update(&connection, 100);
         screen.update(&connection, 101);
@@ -267,6 +309,7 @@ mod tests {
         let worker = Worker::start(
             Fetcher::for_tests(),
             database(scheduler::unix_now()),
+            ACCOUNT,
             move |event| show.send(new_stories(&event)).unwrap(),
         )
         .unwrap();

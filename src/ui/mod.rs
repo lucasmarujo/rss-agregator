@@ -20,6 +20,7 @@ use tokio::sync::mpsc;
 
 use crate::feed::Fetcher;
 use crate::platform::{self, Area, Instance};
+use crate::scheduler;
 use crate::storage::{self, StorageError};
 use card::CardWindow;
 use view::{Row, View};
@@ -50,7 +51,7 @@ const LIST_GAP: f32 = 6.0;
 /// perto do relógio. Abrir o programa de novo mostra esta pílula, por meio de `instance`.
 pub fn run(
     fetcher: Fetcher,
-    connection: Connection,
+    mut connection: Connection,
     instance: Instance,
 ) -> Result<(), Box<dyn Error>> {
     let backend = BackendSelector::new()
@@ -78,8 +79,9 @@ pub fn run(
     show_when_called(instance, &tray, &pill)?;
 
     let card = CardWindow::new()?;
+    let account = storage::desktop_account(&mut connection, scheduler::unix_now())?;
     let (events, mut waiting) = mpsc::unbounded_channel();
-    let worker = Rc::new(Worker::start(fetcher, connection, move |event| {
+    let worker = Rc::new(Worker::start(fetcher, connection, account, move |event| {
         // Só falha se as janelas já fecharam, e aí não há mais o que mostrar.
         let _ = events.send(event);
     })?);

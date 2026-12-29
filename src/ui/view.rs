@@ -42,10 +42,10 @@ impl CardView {
 }
 
 impl View {
-    pub fn read(connection: &Connection, now: i64) -> Result<Self, StorageError> {
+    pub fn read(connection: &Connection, account_id: i64, now: i64) -> Result<Self, StorageError> {
         Ok(Self {
-            new_stories: storage::count_new_stories(connection, now)?,
-            stories: storage::latest_stories(connection, LIST_SIZE, now)?
+            new_stories: storage::count_new_stories(connection, account_id, now)?,
+            stories: storage::latest_stories(connection, account_id, LIST_SIZE, now)?
                 .into_iter()
                 .map(|story| Row::new(story, now))
                 .collect(),

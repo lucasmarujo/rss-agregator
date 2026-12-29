@@ -448,11 +448,11 @@ fn less_lowers_the_topic_of_one_account_down_to_zero() {
 }
 
 #[test]
-fn topics_of_an_account_do_not_change_the_desktop() {
+fn topics_of_an_account_do_not_change_the_score_of_another() {
     let mut connection = database();
     save(&mut connection, 1, "a", "Um robô que dança");
     let score = |connection: &mut Connection| -> i64 {
-        storage::update_scores(connection, NOW).unwrap();
+        storage::update_scores(connection, BIA, NOW).unwrap();
         connection
             .query_row("SELECT score FROM story", [], |row| row.get(0))
             .unwrap()
@@ -468,4 +468,34 @@ fn local_account_follows_everything_that_is_on() {
     let local = storage::local_account(&mut connection, NOW).unwrap();
     assert_eq!(sources(&connection, local), [1, 2, 4]);
     assert_eq!(storage::local_account(&mut connection, NOW).unwrap(), local);
+}
+
+#[test]
+fn what_the_pill_saved_before_goes_to_the_account() {
+    let mut connection = database();
+    save(&mut connection, 1, "a", "Um robô que dança");
+    connection
+        .execute("UPDATE story SET state = 'salva'", [])
+        .unwrap();
+
+    let desktop = storage::desktop_account(&mut connection, NOW).unwrap();
+    // Abrir de novo não muda nada.
+    assert_eq!(
+        storage::desktop_account(&mut connection, NOW + 1).unwrap(),
+        desktop
+    );
+    assert_eq!(
+        storage::local_account(&mut connection, NOW).unwrap(),
+        desktop
+    );
+
+    let kept = storage::saved_stories(&connection, desktop, None).unwrap();
+    assert_eq!(kept.len(), 1);
+    // Tirar dos salvos precisa valer também para a limpeza de 30 dias.
+    assert!(storage::unsave_story(&connection, desktop, kept[0].id).unwrap());
+    let later = NOW + 31 * 24 * 60 * 60;
+    assert_eq!(
+        storage::delete_old_stories(&mut connection, later).unwrap(),
+        1
+    );
 }

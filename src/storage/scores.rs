@@ -1,34 +1,39 @@
-//! Nota de cada notícia no banco.
+//! Nota de cada notícia para a conta deste computador.
+//!
+//! O site não usa estas notas: ele calcula as de cada conta na hora de ler.
 
 use rusqlite::{Connection, TransactionBehavior, params};
 
 use super::StorageError;
+use super::stories::{TAGGED, VISIBLE};
 use crate::pipeline::{SUMMARY_PENALTY, Score, Signals};
 
 /// Refaz as notas e devolve quantas mudaram.
 ///
 /// Chame de tempos em tempos, porque a novidade diminui, e também depois de mudar o peso
-/// de um tema ou a confiança de uma fonte.
-pub fn update_scores(connection: &mut Connection, now: i64) -> Result<usize, StorageError> {
+/// de um tema ou as fontes da conta.
+pub fn update_scores(
+    connection: &mut Connection,
+    account_id: i64,
+    now: i64,
+) -> Result<usize, StorageError> {
     // Reserva a escrita antes de ler, para outro programa não mudar o banco no meio.
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut changed = Vec::new();
     {
-        let mut statement = transaction.prepare_cached(
-            "SELECT story.id, story.score,
-                    (SELECT coalesce(max(weight - iif(in_title, 0, ?1)), 0)
-                     FROM story_topic JOIN topic ON topic.id = topic_id
-                     WHERE story_id = story.id AND topic.enabled = 1 AND account_id IS NULL),
-                    max(source.trust),
+        let mut statement = transaction.prepare_cached(&format!(
+            "WITH {VISIBLE}, {TAGGED},
+             best AS (SELECT story_id, max(points) AS points FROM tagged GROUP BY story_id)
+             SELECT story.id, score, coalesce(points, 0), max(trust),
                     -- Duas fontes com o mesmo link não confirmam nada uma da outra.
-                    min(count(DISTINCT source.id), count(DISTINCT canonical_url)),
+                    min(count(DISTINCT source_id), count(DISTINCT canonical_url)),
                     max(coalesce(published_at, first_seen_at))
-             FROM story
-             JOIN article ON article.story_id = story.id
-             JOIN source ON source.id = source_id
-             GROUP BY story.id",
-        )?;
-        let mut rows = statement.query([SUMMARY_PENALTY])?;
+             FROM visible
+             JOIN story ON story.id = visible.story_id
+             LEFT JOIN best ON best.story_id = story.id
+             GROUP BY story.id"
+        ))?;
+        let mut rows = statement.query([account_id, SUMMARY_PENALTY])?;
         while let Some(row) = rows.next()? {
             let signals = Signals {
                 topic_weight: row.get(2)?,

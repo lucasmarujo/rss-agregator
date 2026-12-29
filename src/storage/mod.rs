@@ -27,7 +27,8 @@ pub use account_topics::{
     use_topic, weigh_topic,
 };
 pub use accounts::{
-    Account, GoogleProfile, account_of_session, close_session, local_account, sign_in,
+    Account, GoogleProfile, account_of_session, close_session, desktop_account, local_account,
+    sign_in,
 };
 pub use articles::{delete_old_stories, save_articles, save_filtered};
 pub use cards::{CardAction, CardStory, act_on_card, mark_shown, next_card};
