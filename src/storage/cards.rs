@@ -41,7 +41,8 @@ pub fn next_card(
 
     let mut statement = connection.prepare_cached(
         "WITH chosen AS (
-             SELECT story.id, story.title, score, count(DISTINCT source_id) AS sources,
+             SELECT story.id, story.title, score,
+                    min(count(DISTINCT source_id), count(DISTINCT canonical_url)) AS sources,
                     max(coalesce(published_at, first_seen_at)) AS date
              FROM story
              JOIN article ON story_id = story.id
@@ -59,7 +60,7 @@ pub fn next_card(
          )
          SELECT chosen.title, canonical_url, source.name, sources, date, score >= ?3,
                 (SELECT topic.name FROM story_topic JOIN topic ON topic.id = topic_id
-                 WHERE story_id = chosen.id AND topic.enabled = 1
+                 WHERE story_id = chosen.id AND topic.enabled = 1 AND account_id IS NULL
                  ORDER BY weight - iif(in_title, 0, ?4) DESC, topic.id LIMIT 1)
          FROM chosen
          JOIN article ON story_id = chosen.id
@@ -109,7 +110,7 @@ fn is_quiet(connection: &Connection, now: i64, quiet: QuietHours) -> Result<bool
 pub fn mark_shown(connection: &Connection, link: &str, now: i64) -> Result<(), StorageError> {
     connection.execute(
         "INSERT INTO notification (story_id, shown_at)
-         SELECT story_id, ?2 FROM article WHERE canonical_url = ?1",
+         SELECT story_id, ?2 FROM article WHERE canonical_url = ?1 LIMIT 1",
         params![link, now],
     )?;
     Ok(())
@@ -157,7 +158,8 @@ pub fn act_on_card(
         }
         CardAction::Less(topic) => {
             transaction.execute(
-                "UPDATE topic SET weight = max(weight - ?2, 0) WHERE name = ?1",
+                "UPDATE topic SET weight = max(weight - ?2, 0)
+                 WHERE name = ?1 AND account_id IS NULL",
                 params![topic, LESS],
             )?;
         }

@@ -18,8 +18,10 @@ pub fn update_scores(connection: &mut Connection, now: i64) -> Result<usize, Sto
             "SELECT story.id, story.score,
                     (SELECT coalesce(max(weight - iif(in_title, 0, ?1)), 0)
                      FROM story_topic JOIN topic ON topic.id = topic_id
-                     WHERE story_id = story.id AND topic.enabled = 1),
-                    max(source.trust), count(DISTINCT source.id),
+                     WHERE story_id = story.id AND topic.enabled = 1 AND account_id IS NULL),
+                    max(source.trust),
+                    -- Duas fontes com o mesmo link não confirmam nada uma da outra.
+                    min(count(DISTINCT source.id), count(DISTINCT canonical_url)),
                     max(coalesce(published_at, first_seen_at))
              FROM story
              JOIN article ON article.story_id = story.id

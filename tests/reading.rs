@@ -10,9 +10,12 @@ use rusqlite::Connection;
 const NOW: i64 = 1_800_000_000;
 const HOUR: i64 = 60 * 60;
 
-/// Banco com duas fontes: a 2 é a mais confiável, e a 3 está desligada.
+/// Conta criada pelo banco de teste.
+const ACCOUNT: i64 = 1;
+
+/// Banco com uma conta que segue duas fontes: a 2 é a mais confiável, e a 3 está desligada.
 fn database() -> Connection {
-    let connection = storage::open(Path::new(":memory:")).unwrap();
+    let mut connection = storage::open(Path::new(":memory:")).unwrap();
     connection
         .execute_batch(
             "INSERT INTO source (name, url, kind, origin, trust, enabled) VALUES
@@ -21,6 +24,10 @@ fn database() -> Connection {
                  ('Off', 'https://off.example/feed', 'rss', 'usuario', 10, 0)",
         )
         .unwrap();
+    assert_eq!(
+        storage::local_account(&mut connection, NOW).unwrap(),
+        ACCOUNT
+    );
     connection
 }
 
@@ -40,11 +47,10 @@ fn save(connection: &mut Connection, source_id: i64, articles: &[Article]) {
     let transaction = connection.transaction().unwrap();
     storage::save_articles(&transaction, source_id, articles, NOW).unwrap();
     transaction.commit().unwrap();
-    storage::update_scores(connection, NOW).unwrap();
 }
 
 fn titles(connection: &Connection, filter: StoryFilter, limit: u32) -> Vec<String> {
-    storage::top_stories(connection, filter, limit)
+    storage::top_stories(connection, ACCOUNT, filter, limit, NOW)
         .unwrap()
         .into_iter()
         .map(|story| story.title)
@@ -84,7 +90,7 @@ fn story_uses_the_most_trusted_source() {
         &[article("b", "Claude aprende a cozinhar bem", 1)],
     );
 
-    let stories = storage::top_stories(&connection, StoryFilter::All, 10).unwrap();
+    let stories = storage::top_stories(&connection, ACCOUNT, StoryFilter::All, 10, NOW).unwrap();
     assert_eq!(stories.len(), 1);
     assert_eq!(stories[0].source_id, 2);
     assert_eq!(stories[0].link, "https://example.com/b");
@@ -103,7 +109,7 @@ fn filters_by_topic_and_by_story() {
             article("b", "Novo benchmark", 2),
         ],
     );
-    let all = storage::top_stories(&connection, StoryFilter::All, 10).unwrap();
+    let all = storage::top_stories(&connection, ACCOUNT, StoryFilter::All, 10, NOW).unwrap();
     let research = all
         .iter()
         .find(|story| story.title == "Novo benchmark")
@@ -124,18 +130,39 @@ fn filters_by_topic_and_by_story() {
 }
 
 #[test]
+fn story_borrows_the_photo_of_another_source() {
+    let mut connection = database();
+    let with_photo = Article {
+        image_url: Some("https://example.com/a.jpg".into()),
+        ..article("a", "Claude aprende a cozinhar bem", 2)
+    };
+    save(&mut connection, 1, &[with_photo]);
+    save(
+        &mut connection,
+        2,
+        &[article("b", "Claude aprende a cozinhar bem", 1)],
+    );
+
+    let stories = storage::top_stories(&connection, ACCOUNT, StoryFilter::All, 10, NOW).unwrap();
+    assert_eq!(stories[0].link, "https://example.com/b");
+    assert_eq!(
+        stories[0].image_url.as_deref(),
+        Some("https://example.com/a.jpg")
+    );
+}
+
+#[test]
 fn lists_sources_and_topics() {
     let connection = database();
-    connection
-        .execute("UPDATE topic SET enabled = 0 WHERE name = 'Pesquisa'", [])
-        .unwrap();
+    assert!(storage::use_topic(&connection, ACCOUNT, 4, false).unwrap());
 
-    let sources = storage::followed_sources(&connection).unwrap();
-    let enabled: Vec<_> = sources.iter().map(|source| source.enabled).collect();
-    assert_eq!(enabled, [true, true, false]);
+    let sources = storage::followed_sources(&connection, ACCOUNT).unwrap();
+    let names: Vec<_> = sources.iter().map(|source| source.name.as_str()).collect();
+    assert_eq!(names, ["One", "Two"]);
 
-    let topics = storage::followed_topics(&connection).unwrap();
-    assert_eq!(topics.len(), 5);
+    let topics = storage::followed_topics(&connection, ACCOUNT).unwrap();
+    let off: Vec<_> = topics.iter().filter(|topic| !topic.enabled).collect();
+    assert_eq!((topics.len(), off.len(), off[0].id), (6, 1, 4));
     let agents = topics.iter().find(|topic| topic.name == "Agentes").unwrap();
     assert_eq!(
         agents.keywords,
@@ -143,16 +170,24 @@ fn lists_sources_and_topics() {
     );
 }
 
+/// 30 mil notícias, e a conta segue 100 de 300 fontes.
 #[test]
 fn page_stays_small_and_fast_with_a_full_database() {
     let connection = database();
     connection
         .execute_batch(
-            "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30000)
-             INSERT INTO story (id, title, score, first_seen_at)
-             SELECT i, 'Notícia ' || i, i % 100, 1800000000 - i FROM n;
-             INSERT INTO article (source_id, story_id, external_id, canonical_url, title)
-             SELECT 1, id, id, 'https://example.com/' || id, title FROM story;
+            "WITH RECURSIVE n (i) AS (SELECT 4 UNION ALL SELECT i + 1 FROM n WHERE i < 300)
+             INSERT INTO source (id, name, url, kind, origin)
+             SELECT i, 'Fonte ' || i, 'https://' || i || '.example', 'rss', 'usuario' FROM n;
+             INSERT INTO account_source (account_id, source_id)
+             SELECT 1, id FROM source WHERE id BETWEEN 4 AND 101;
+             INSERT INTO account_source_topic VALUES (1, 5, 1), (1, 6, 2);
+             WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30000)
+             INSERT INTO story (id, title, first_seen_at)
+             SELECT i, 'Notícia ' || i, 1800000000 - i FROM n;
+             INSERT INTO article (source_id, story_id, external_id, canonical_url, title, published_at)
+             SELECT 1 + id % 300, id, id, 'https://example.com/' || id, title, first_seen_at
+             FROM story;
              INSERT INTO story_topic (story_id, topic_id) SELECT id, 1 + id % 6 FROM story;",
         )
         .unwrap();
@@ -163,9 +198,9 @@ fn page_stays_small_and_fast_with_a_full_database() {
         StoryFilter::Story(7),
     ] {
         let start = Instant::now();
-        let stories = storage::top_stories(&connection, filter, 50).unwrap();
+        let stories = storage::top_stories(&connection, ACCOUNT, filter, 50, NOW).unwrap();
         println!("{filter:?}: {} em {:?}", stories.len(), start.elapsed());
-        assert!(stories.len() <= 50);
+        assert!((1..=50).contains(&stories.len()), "{}", stories.len());
         assert!(start.elapsed().as_secs() < 2, "{filter:?} demorou");
     }
 }

@@ -14,4 +14,4 @@ pub use preview::{Preview, preview};
 pub use score::{MIN_COUNTED_SCORE, SUMMARY_PENALTY, Score, Signals};
 pub use similar::{TitleIndex, WINDOW as SIMILAR_WINDOW};
 pub use subject::is_about_ai;
-pub use topic::TopicMatcher;
+pub use topic::{TopicMatcher, same_words};

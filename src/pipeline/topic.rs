@@ -1,43 +1,64 @@
 //! Descobre os temas de um texto pelas palavras de cada tema.
 
+use std::collections::HashMap;
+
 /// Temas prontos para comparar com muitos textos.
 #[derive(Debug, Default)]
 pub struct TopicMatcher {
-    /// O `id` do tema e as palavras de cada termo dele.
-    terms: Vec<(i64, Vec<String>)>,
+    /// Os termos pela primeira palavra: o `id` do tema e as palavras que vêm depois dela.
+    ///
+    /// Assim o tempo depende do tamanho do texto, e não de quantas contas criaram temas.
+    terms: HashMap<String, Vec<(i64, Vec<String>)>>,
 }
 
 impl TopicMatcher {
     /// Recebe pares de `id` do tema e termo. Um termo pode ter várias palavras.
     pub fn new(terms: impl IntoIterator<Item = (i64, String)>) -> Self {
-        let mut terms: Vec<_> = terms
-            .into_iter()
-            .map(|(topic, term)| (topic, words(&term)))
+        let mut by_first: HashMap<String, Vec<_>> = HashMap::new();
+        for (topic, term) in terms {
+            let mut words = words(&term).into_iter();
             // Um termo só de pontuação combinaria com tudo.
-            .filter(|(_, term)| !term.is_empty())
-            .collect();
-        terms.sort();
-        Self { terms }
+            if let Some(first) = words.next() {
+                by_first
+                    .entry(first)
+                    .or_default()
+                    .push((topic, words.collect()));
+            }
+        }
+        Self { terms: by_first }
     }
 
     /// Devolve os temas que aparecem em algum dos textos, sem repetir.
     pub fn find(&self, texts: &[&str]) -> Vec<i64> {
-        let texts: Vec<_> = texts.iter().map(|text| words(text)).collect();
-        let mut found: Vec<i64> = self
-            .terms
-            .iter()
-            .filter(|(_, term)| texts.iter().any(|text| contains(text, term)))
-            .map(|(topic, _)| *topic)
-            .collect();
-        // Os termos já estão em ordem de tema.
+        let mut found = Vec::new();
+        for text in texts {
+            let text = words(text);
+            for (index, word) in text.iter().enumerate() {
+                let next = &text[index + 1..];
+                let singular = word.strip_suffix('s');
+                for first in [Some(word.as_str()), singular].into_iter().flatten() {
+                    let terms = self.terms.get(first).into_iter().flatten();
+                    found.extend(
+                        terms
+                            .filter(|(_, rest)| starts_with(next, rest))
+                            .map(|(topic, _)| *topic),
+                    );
+                }
+            }
+        }
+        found.sort_unstable();
         found.dedup();
         found
     }
 }
 
-fn contains(text: &[String], term: &[String]) -> bool {
-    text.windows(term.len())
-        .any(|part| part.iter().zip(term).all(|(word, term)| same(word, term)))
+/// Diz se dois textos têm as mesmas palavras, sem ligar para maiúsculas nem acentos.
+pub fn same_words(one: &str, other: &str) -> bool {
+    words(one) == words(other)
+}
+
+fn starts_with(text: &[String], term: &[String]) -> bool {
+    text.len() >= term.len() && text.iter().zip(term).all(|(word, term)| same(word, term))
 }
 
 /// Aceita também o plural com `s`, como em `agents` e `modelos`.
@@ -127,6 +148,25 @@ mod tests {
         assert_eq!(matcher.find(&["GPT paper", "a benchmark"]), [1, 2]);
         assert!(matcher.find(&["nothing"]).is_empty());
         assert!(TopicMatcher::default().find(&["GPT"]).is_empty());
+    }
+
+    #[test]
+    fn many_topics_do_not_make_it_slow() {
+        let terms = (0..100_000).map(|topic| (topic, format!("palavra{topic} seguinte")));
+        let matcher = TopicMatcher::new(terms.chain([(-1, "agent".to_owned())]));
+        let text = "uma notícia comum sobre agents e palavra77 seguinte ".repeat(10);
+
+        let start = std::time::Instant::now();
+        for _ in 0..200 {
+            assert_eq!(matcher.find(&[&text]), [-1, 77]);
+        }
+        assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn compares_names_without_accents() {
+        assert!(same_words("Negócios", " negocios"));
+        assert!(!same_words("Negócios", "Negócio"));
     }
 
     #[test]
