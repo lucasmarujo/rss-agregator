@@ -9,6 +9,10 @@ use crate::pipeline::{Article, SIMILAR_WINDOW, TitleIndex};
 /// Por quanto tempo uma notícia fica no banco: 30 dias, em segundos.
 const KEEP: i64 = 30 * 24 * 60 * 60;
 
+/// Notícias que já passaram desse tempo e que ninguém salvou, no desktop nem no site.
+const EXPIRED: &str = "first_seen_at <= ?1 AND state <> 'salva'
+     AND NOT EXISTS (SELECT 1 FROM account_story WHERE story_id = story.id)";
+
 /// Grava os artigos novos de uma fonte e devolve quantos entraram.
 ///
 /// Fica de fora o que esta fonte já mandou, pelo link ou pelo identificador, o que já foi
@@ -142,18 +146,17 @@ pub fn delete_old_stories(connection: &mut Connection, now: i64) -> Result<usize
     // Pela data, `save_articles` já recusa quem foi publicado antes de chegar aqui.
     // Os outros voltariam enquanto o feed ainda os mandasse.
     transaction.execute(
-        "INSERT OR IGNORE INTO expired_link (canonical_url)
-         SELECT canonical_url
-         FROM story JOIN article ON article.story_id = story.id
-         WHERE first_seen_at <= ?1 AND state <> 'salva'
-           AND (published_at IS NULL OR published_at >= first_seen_at)",
+        &format!(
+            "INSERT OR IGNORE INTO expired_link (canonical_url)
+             SELECT canonical_url
+             FROM story JOIN article ON article.story_id = story.id
+             WHERE {EXPIRED}
+               AND (published_at IS NULL OR published_at >= first_seen_at)"
+        ),
         [limit],
     )?;
     // Os artigos, temas e avisos da notícia saem junto com ela.
-    let deleted = transaction.execute(
-        "DELETE FROM story WHERE first_seen_at <= ?1 AND state <> 'salva'",
-        [limit],
-    )?;
+    let deleted = transaction.execute(&format!("DELETE FROM story WHERE {EXPIRED}"), [limit])?;
     transaction.execute(
         "DELETE FROM filtered_article WHERE filtered_at <= ?1",
         [limit],

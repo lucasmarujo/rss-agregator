@@ -184,16 +184,38 @@ pub fn followed_sources(
     connection: &Connection,
     account_id: i64,
 ) -> Result<Vec<FollowedSource>, StorageError> {
-    let mut statement = connection.prepare_cached(
+    list_sources(connection, account_id, "removed = 0")
+}
+
+/// Lista as fontes das notícias que a conta salvou, inclusive as que ela deixou de seguir.
+pub fn saved_sources(
+    connection: &Connection,
+    account_id: i64,
+) -> Result<Vec<FollowedSource>, StorageError> {
+    list_sources(
+        connection,
+        account_id,
+        "source.id IN (SELECT source_id FROM account_story
+                       JOIN article ON article.id = article_id
+                       WHERE account_story.account_id = ?1)",
+    )
+}
+
+fn list_sources(
+    connection: &Connection,
+    account_id: i64,
+    condition: &'static str,
+) -> Result<Vec<FollowedSource>, StorageError> {
+    let mut statement = connection.prepare_cached(&format!(
         "SELECT source.id, coalesce(own.name, source.name), url, kind, own.notify_level,
                 own.hide_shorts, paused, topic_id
          FROM account_source AS own
          JOIN source ON source.id = own.source_id
          LEFT JOIN account_source_topic AS linked
              ON linked.account_id = own.account_id AND linked.source_id = own.source_id
-         WHERE own.account_id = ?1 AND removed = 0
-         ORDER BY source.id, topic_id",
-    )?;
+         WHERE own.account_id = ?1 AND {condition}
+         ORDER BY source.id, topic_id"
+    ))?;
     let mut rows = statement.query([account_id])?;
     let mut sources: Vec<FollowedSource> = Vec::new();
     while let Some(row) = rows.next()? {
