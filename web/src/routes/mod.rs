@@ -4,6 +4,7 @@ mod article;
 mod home;
 mod login;
 mod manifest;
+mod privacy;
 mod settings;
 mod sources;
 mod topic;
@@ -50,6 +51,7 @@ pub fn router(feed: Feed, access: Arc<Access>, static_dir: &Path) -> Router {
     Router::new()
         .merge(pages)
         .merge(login)
+        .route("/privacidade", get(privacy::show))
         .route("/health", get(|| async { "ok" }))
         .route("/site.webmanifest", get(manifest::show))
         .nest_service("/static", ServeDir::new(static_dir))

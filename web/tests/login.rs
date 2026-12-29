@@ -189,6 +189,7 @@ async fn login_page_and_its_files_are_open() {
     let site = site().await;
     for path in [
         "/login",
+        "/privacidade",
         "/health",
         "/site.webmanifest",
         "/static/css/base.css",
@@ -202,6 +203,18 @@ async fn login_page_and_its_files_are_open() {
         .await
         .unwrap();
     assert!(page.contains("Entrar com o Google"), "{page}");
+    assert!(page.contains("href=\"/privacidade\""), "{page}");
+    assert!(!page.contains("href=\"/settings\""), "{page}");
+}
+
+#[tokio::test]
+async fn privacy_page_says_what_is_stored() {
+    let site = site().await;
+    let page = open(format!("{site}/privacidade"), "").await;
+    let page = page.text().await.unwrap();
+    for text in ["o seu nome, o seu e-mail", "30 dias", "Apagar a sua conta"] {
+        assert!(page.contains(text), "{text}");
+    }
     assert!(!page.contains("href=\"/settings\""), "{page}");
 }
 
