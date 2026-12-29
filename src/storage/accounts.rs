@@ -1,10 +1,10 @@
-//! Contas do site e as sessões abertas nelas.
+//! Contas, e as sessões do site abertas nelas.
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use super::StorageError;
 
-/// Conta de quem usa o site sem login, neste computador. O Google só usa números.
+/// Conta de quem usa a pílula ou o site sem login, neste computador. O Google só usa números.
 const LOCAL: &str = "local";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,7 +55,7 @@ pub fn sign_in(
     Ok(())
 }
 
-/// Devolve a conta de quem usa o site sem login. Na primeira vez, ela é criada com todas as
+/// Devolve a conta de quem usa a pílula ou o site sem login. Na primeira vez, ela é criada com todas as
 /// fontes ligadas neste computador.
 pub fn local_account(connection: &mut Connection, now: i64) -> Result<i64, StorageError> {
     if let Some(id) = account_id(connection, LOCAL)? {
@@ -74,6 +74,27 @@ pub fn local_account(connection: &mut Connection, now: i64) -> Result<i64, Stora
     start_following(&transaction, id, "TRUE")?;
     transaction.commit()?;
     Ok(id)
+}
+
+/// Devolve a [`local_account`] para o programa da pílula.
+///
+/// Antes, a pílula marcava o que era salvo na própria notícia. Isso passa para os salvos da conta.
+pub fn desktop_account(connection: &mut Connection, now: i64) -> Result<i64, StorageError> {
+    let account_id = local_account(connection, now)?;
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    transaction.execute(
+        "INSERT OR IGNORE INTO account_story (account_id, story_id, article_id, saved_at)
+         SELECT ?1, story.id, min(article.id), ?2
+         FROM story JOIN article ON article.story_id = story.id
+         WHERE state = 'salva' GROUP BY story.id",
+        [account_id, now],
+    )?;
+    transaction.execute(
+        "UPDATE story SET state = 'aberta' WHERE state = 'salva'",
+        [],
+    )?;
+    transaction.commit()?;
+    Ok(account_id)
 }
 
 fn account_id(connection: &Connection, google_id: &str) -> Result<Option<i64>, StorageError> {

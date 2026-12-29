@@ -1,0 +1,184 @@
+import { Button, Field, Label } from "controls.slint";
+import { PixelBox } from "pixel-box.slint";
+import { SourceFields, Topic } from "source-fields.slint";
+import { Theme } from "theme.slint";
+
+// O que o teste achou. Sem nome, ainda não achou nada.
+export struct Found {
+    name: string,
+    heading: string,
+    titles: [string],
+}
+
+// Página de adicionar fonte, dentro da janela de fontes.
+export component NewSource inherits Rectangle {
+    in-out property <string> link;
+    in-out property <string> message;
+    in-out property <bool> testing;
+    in-out property <Found> found;
+    in property <[Topic]> topics;
+    callback tested;
+    callback saved(notify: string);
+    callback cancelled;
+
+    property <string> notify: "importante";
+    property <length> side: 282px;
+    property <length> left: min(500px, root.width - root.side - 140px);
+
+    function test() {
+        if (!root.testing && !root.link.is-empty) {
+            root.found = { };
+            root.testing = true;
+            root.message = "Testando. Pode levar alguns segundos.";
+            root.tested();
+        }
+    }
+
+    init => {
+        field.focus();
+    }
+
+    Label {
+        x: 48px;
+        y: 14px;
+        text: "Adicionar fonte";
+        font-size: 36px;
+        font-weight: 700;
+    }
+
+    Label {
+        x: 48px;
+        y: 76px;
+        text: "Link ou @ do canal, site ou feed";
+        color: Theme.text-muted;
+        font-size: 17px;
+        accessible-role: none;
+    }
+
+    field := Field {
+        x: 48px;
+        y: 106px;
+        width: root.left - test-button.width - 8px;
+        label: "Link ou @ do canal, site ou feed";
+        placeholder: "youtube.com/@lucas.marujo";
+        text <=> root.link;
+        edited => {
+            // O que foi achado era de outro link.
+            root.found = { };
+            root.testing = false;
+            root.message = "";
+        }
+        accepted => {
+            root.test();
+        }
+    }
+
+    test-button := Button {
+        x: 48px + root.left - self.width;
+        y: 106px;
+        height: 48px;
+        text: "Testar";
+        strong: true;
+        enabled: !root.testing && !root.link.is-empty;
+        clicked => {
+            root.test();
+        }
+    }
+
+    Label {
+        x: 48px;
+        y: 162px;
+        width: root.left;
+        height: 44px;
+        text: root.message != "" ? root.message : "Aceita canal do YouTube, blog, site ou feed RSS.";
+        color: root.message != "" ? Theme.text : Theme.text-muted;
+        font-weight: root.message != "" ? 600 : 400;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+
+    SourceFields {
+        x: 48px;
+        y: 212px;
+        width: root.left + 20px;
+        height: root.height - self.y - 90px;
+        topics: root.topics;
+        notify <=> root.notify;
+    }
+
+    save := Button {
+        x: 48px;
+        y: root.height - 72px;
+        height: 48px;
+        text: "Salvar fonte";
+        strong: true;
+        // Só salva o que o teste achou.
+        enabled: root.found.name != "";
+        clicked => {
+            root.saved(root.notify);
+        }
+    }
+
+    Button {
+        x: save.x + save.width + 8px;
+        y: save.y;
+        height: 48px;
+        text: "Cancelar";
+        clicked => {
+            root.cancelled();
+        }
+    }
+
+    if root.found.name != "": PixelBox {
+        x: root.width - root.side - 48px;
+        y: 76px;
+        width: root.side;
+        height: about.preferred-height + Theme.shadow-height;
+        step: 6px;
+
+        about := VerticalLayout {
+            y: 0;
+            width: 100%;
+            padding: 24px;
+            spacing: 14px;
+            alignment: start;
+
+            VerticalLayout {
+                spacing: 4px;
+
+                Label {
+                    text: root.found.name;
+                    font-size: 19px;
+                    font-weight: 700;
+                }
+
+                Label {
+                    text: root.found.heading;
+                    color: Theme.link;
+                }
+            }
+
+            for title in root.found.titles: HorizontalLayout {
+                spacing: 12px;
+
+                VerticalLayout {
+                    padding-top: 5px;
+                    alignment: start;
+
+                    Rectangle {
+                        width: 12px;
+                        height: 12px;
+                        background: Theme.new-mark;
+                    }
+                }
+
+                Label {
+                    max-height: 42px;
+                    text: title;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

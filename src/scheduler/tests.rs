@@ -218,16 +218,17 @@ fn only_what_comes_after_the_first_fetch_can_become_a_card() {
     connection
         .execute("UPDATE source SET notify_level = 'tudo'", [])
         .unwrap();
+    let account = storage::local_account(&mut connection, NOW).unwrap();
 
     collect_at(&mut connection, NOW);
     assert_eq!(
-        storage::next_card(&connection, NOW, always_on).unwrap(),
+        storage::next_card(&connection, account, NOW, always_on).unwrap(),
         None
     );
 
     collect_at(&mut connection, NOW + HOUR);
     assert_eq!(field::<i64>(&connection, "first_fetch_at"), NOW);
-    let card = storage::next_card(&connection, NOW + HOUR, always_on)
+    let card = storage::next_card(&connection, account, NOW + HOUR, always_on)
         .unwrap()
         .unwrap();
     assert_eq!(card.story.title, "News new");
@@ -304,7 +305,7 @@ fn run_cleans_and_collects_without_waiting_for_the_first_tick() {
     let mut rounds = 0;
     let ended = with_cell(&mut connection, |cell| {
         block_on(async {
-            let round = |_: &Connection, _| rounds += 1;
+            let round = |_: &mut Connection, _| rounds += 1;
             tokio::time::timeout(Duration::from_secs(1), run(&fetcher, cell, round)).await
         })
     });
@@ -319,11 +320,6 @@ fn run_cleans_and_collects_without_waiting_for_the_first_tick() {
         })
         .unwrap();
     assert_eq!(titles, "News a");
-    let score: i64 = connection
-        .query_row("SELECT score FROM story", [], |row| row.get(0))
-        .unwrap();
-    // Confiança 10 e novidade 15.
-    assert_eq!(score, 25);
 }
 
 #[test]

@@ -6,12 +6,14 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde_json::json;
 
-use super::cards::LESS;
 use super::{StorageError, topics};
 use crate::pipeline::same_words;
 
 /// Quantos temas uma conta pode ter.
 pub const MAX_TOPICS: usize = 50;
+
+/// Quanto cada "Menos" tira do peso do tema, que vai de 0 a 40. Vale no computador e no site.
+const LESS: u8 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SavedTopic {

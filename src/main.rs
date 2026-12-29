@@ -50,13 +50,15 @@ fn run(link: Option<&str>) -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&config.data_dir)?;
 
     if let Some(link) = link {
-        let connection = storage::open_for_collecting(&config.database())?;
+        let mut connection = storage::open_for_collecting(&config.database())?;
+        let account = storage::desktop_account(&mut connection, scheduler::unix_now())?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
         return runtime.block_on(terminal::add_source(
             &Fetcher::new()?,
-            &connection,
+            &mut connection,
+            account,
             link,
             scheduler::unix_now(),
             &mut io::stdin().lock(),

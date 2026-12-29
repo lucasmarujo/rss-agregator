@@ -2,6 +2,7 @@
 
 mod card;
 mod placement;
+mod sources;
 mod view;
 mod worker;
 
@@ -14,14 +15,16 @@ use rusqlite::Connection;
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{
     BackendSelector, ComponentHandle, LogicalPosition, LogicalSize, Model, ModelRc,
-    PhysicalPosition, PhysicalSize, Timer, TimerMode, VecModel, Window,
+    PhysicalPosition, PhysicalSize, PlatformError, Timer, TimerMode, VecModel, Window,
 };
 use tokio::sync::mpsc;
 
 use crate::feed::Fetcher;
 use crate::platform::{self, Area, Instance};
+use crate::scheduler;
 use crate::storage::{self, StorageError};
 use card::CardWindow;
+use sources::Sources;
 use view::{Row, View};
 use worker::{Event, Worker};
 
@@ -50,7 +53,7 @@ const LIST_GAP: f32 = 6.0;
 /// perto do relógio. Abrir o programa de novo mostra esta pílula, por meio de `instance`.
 pub fn run(
     fetcher: Fetcher,
-    connection: Connection,
+    mut connection: Connection,
     instance: Instance,
 ) -> Result<(), Box<dyn Error>> {
     let backend = BackendSelector::new()
@@ -78,13 +81,18 @@ pub fn run(
     show_when_called(instance, &tray, &pill)?;
 
     let card = CardWindow::new()?;
+    let account = storage::desktop_account(&mut connection, scheduler::unix_now())?;
     let (events, mut waiting) = mpsc::unbounded_channel();
-    let worker = Rc::new(Worker::start(fetcher, connection, move |event| {
+    let worker = Rc::new(Worker::start(fetcher, connection, account, move |event| {
         // Só falha se as janelas já fecharam, e aí não há mais o que mostrar.
         let _ = events.send(event);
     })?);
     card.connect(&worker);
     follow_pill(&pill, &list, &worker);
+
+    let sources = Rc::new(Sources::new(&worker));
+    let opener = Rc::clone(&sources);
+    tray.on_open_sources(move || opener.open());
 
     let list_weak = list.as_weak();
     list.on_opened(move |link| {
@@ -108,6 +116,10 @@ pub fn run(
                         tracing::error!(%error, "o cartão não abriu");
                     }
                 }
+                Event::Tested(link, found) => sources.show_test(&link, found),
+                Event::Sources(view) => report(sources.show(view)),
+                Event::Editing(source) => sources.edit(source),
+                Event::Saved(saved) => report(sources.finish(saved)),
             }
         }
     })?;
@@ -117,6 +129,12 @@ pub fn run(
     // Continua mesmo com a pílula escondida.
     slint::run_event_loop_until_quit()?;
     Ok(())
+}
+
+fn report(result: Result<(), PlatformError>) {
+    if let Err(error) = result {
+        tracing::error!(%error, "a janela de fontes não abriu");
+    }
 }
 
 /// Onde a pessoa deixou a pílula, se esse lugar ainda está em algum monitor.

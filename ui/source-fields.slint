@@ -1,0 +1,115 @@
+import { ScrollView } from "std-widgets.slint";
+import { Choice, Label } from "controls.slint";
+
+export struct Topic {
+    id: int,
+    name: string,
+    chosen: bool,
+}
+
+component Heading inherits Label {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+// O que a pessoa escolhe em cada fonte, ao adicionar e ao editar.
+export component SourceFields inherits ScrollView {
+    in property <[Topic]> topics;
+    in-out property <string> notify;
+    // Só canais do YouTube têm Shorts.
+    in property <bool> has-shorts;
+    in-out property <bool> shorts;
+
+    // Pelo teclado, o botão escolhido nunca fica escondido.
+    function reveal(top: length, height: length) {
+        if (top < root.absolute-position.y) {
+            root.content-y += root.absolute-position.y - top;
+        } else if (top + height > root.absolute-position.y + root.height) {
+            root.content-y -= top + height - root.absolute-position.y - root.height;
+        }
+    }
+
+    // A barra de rolagem fica na margem.
+    content-width: root.width - 20px;
+    content-height: groups.preferred-height;
+
+    groups := VerticalLayout {
+        width: root.width - 20px;
+        alignment: start;
+        spacing: 18px;
+
+        if root.topics.length > 0: VerticalLayout {
+            spacing: 10px;
+
+            Heading {
+                text: "Temas";
+            }
+
+            FlexboxLayout {
+                spacing: 8px;
+
+                for topic in root.topics: Choice {
+                    accessible-role: checkbox;
+                    text: topic.name;
+                    chosen: topic.chosen;
+                    clicked => {
+                        topic.chosen = !topic.chosen;
+                    }
+                    focused => {
+                        root.reveal(self.absolute-position.y, self.height);
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 10px;
+
+            Heading {
+                text: "Avisar";
+            }
+
+            FlexboxLayout {
+                spacing: 8px;
+
+                for level in [
+                    { text: "De tudo", value: "tudo" },
+                    { text: "Só o importante", value: "importante" },
+                    { text: "Nunca", value: "nunca" },
+                ]: Choice {
+                    accessible-role: radio-button;
+                    text: level.text;
+                    chosen: root.notify == level.value;
+                    clicked => {
+                        root.notify = level.value;
+                    }
+                    focused => {
+                        root.reveal(self.absolute-position.y, self.height);
+                    }
+                }
+            }
+        }
+
+        if root.has-shorts: VerticalLayout {
+            spacing: 10px;
+
+            Heading {
+                text: "Vídeos curtos";
+            }
+
+            FlexboxLayout {
+                Choice {
+                    accessible-role: checkbox;
+                    text: "Mostrar Shorts";
+                    chosen: root.shorts;
+                    clicked => {
+                        root.shorts = !root.shorts;
+                    }
+                    focused => {
+                        root.reveal(self.absolute-position.y, self.height);
+                    }
+                }
+            }
+        }
+    }
+}

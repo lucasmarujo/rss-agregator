@@ -27,7 +27,8 @@ pub use account_topics::{
     use_topic, weigh_topic,
 };
 pub use accounts::{
-    Account, GoogleProfile, account_of_session, close_session, local_account, sign_in,
+    Account, GoogleProfile, account_of_session, close_session, desktop_account, local_account,
+    sign_in,
 };
 pub use articles::{delete_old_stories, save_articles, save_filtered};
 pub use cards::{CardAction, CardStory, act_on_card, mark_shown, next_card};
@@ -35,13 +36,13 @@ pub use catalog::add_catalog;
 pub use error::StorageError;
 pub use follows::{
     MAX_SOURCES, SavedSource, SourceChoices, change_source, follow_new_source, follow_source,
-    pause_source, remove_source,
+    pause_source, remove_source, use_source,
 };
 pub use images::{ImageSearch, articles_without_image, save_image};
 pub use preferences::{pill_position, save_pill_position};
 pub use reading::{
-    FollowedSource, FollowedTopic, ReadStory, ReadySource, StoryFilter, followed_sources,
-    followed_topics, ready_sources, saved_sources, top_stories,
+    FollowedSource, FollowedTopic, ListedSource, ReadStory, ReadySource, StoryFilter,
+    followed_sources, followed_topics, listed_sources, ready_sources, saved_sources, top_stories,
 };
 pub use saved::{MAX_SAVED, SavedStory, save_story, saved_stories, unsave_story};
 pub use scores::update_scores;

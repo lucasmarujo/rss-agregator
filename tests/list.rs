@@ -7,11 +7,13 @@ use rusqlite::Connection;
 
 const NOW: i64 = 1_800_000_000;
 const HOUR: i64 = 60 * 60;
+/// A conta deste computador é a primeira.
+const ACCOUNT: i64 = 1;
 
 /// Notícia 1: duas fontes, a mais nova há 2 horas. Notícia 2: sem data, chegou há 1 hora.
 /// Notícia 3: publicada há 30 horas.
 fn database() -> Connection {
-    let connection = storage::open(Path::new(":memory:")).unwrap();
+    let mut connection = storage::open(Path::new(":memory:")).unwrap();
     connection
         .execute_batch(&format!(
             "INSERT INTO source (id, name, url, kind, origin, trust) VALUES
@@ -24,23 +26,24 @@ fn database() -> Connection {
              INSERT INTO article
                  (source_id, story_id, external_id, canonical_url, title, published_at) VALUES
                  (1, 1, 'a', 'https://one.example/a', 'x', {NOW} - 2 * {HOUR}),
-                 (2, 1, 'b', 'https://two.example/b', 'x', {NOW} - 5 * {HOUR}),
-                 (1, 2, 'c', 'https://one.example/c', 'x', NULL),
-                 (1, 3, 'd', 'https://one.example/d', 'x', {NOW} - 30 * {HOUR})"
+                 (2, 1, 'b', 'https://two.example/b', 'Joined', {NOW} - 5 * {HOUR}),
+                 (1, 2, 'c', 'https://one.example/c', 'Undated', NULL),
+                 (1, 3, 'd', 'https://one.example/d', 'Yesterday', {NOW} - 30 * {HOUR})"
         ))
         .unwrap();
+    storage::local_account(&mut connection, NOW).unwrap();
     connection
 }
 
 fn latest(connection: &Connection, limit: u32) -> Vec<ListedStory> {
-    storage::latest_stories(connection, limit, NOW).unwrap()
+    storage::latest_stories(connection, ACCOUNT, limit, NOW).unwrap()
 }
 
 fn new_titles(connection: &Connection) -> Vec<String> {
     let stories = latest(connection, 50);
     let new: Vec<_> = stories.into_iter().filter(|story| story.is_new).collect();
     // A pílula e a lista contam a mesma coisa.
-    let counted = storage::count_new_stories(connection, NOW).unwrap();
+    let counted = storage::count_new_stories(connection, ACCOUNT, NOW).unwrap();
     assert_eq!(new.len(), counted as usize);
     new.into_iter().map(|story| story.title).collect()
 }
@@ -92,4 +95,20 @@ fn opening_keeps_a_saved_story_saved() {
         .query_row("SELECT state FROM story WHERE id = 1", [], |row| row.get(0))
         .unwrap();
     assert_eq!(state, "salva");
+}
+
+#[test]
+fn shows_only_the_sources_the_person_follows() {
+    let connection = database();
+    storage::pause_source(&connection, ACCOUNT, 2, true).unwrap();
+    // Sem a fonte oficial, a notícia aparece com o artigo da outra.
+    let joined = &latest(&connection, 50)[1];
+    assert_eq!((joined.source.as_str(), joined.sources), ("Blog", 1));
+
+    storage::remove_source(&connection, ACCOUNT, 1).unwrap();
+    assert!(latest(&connection, 50).is_empty());
+    assert!(new_titles(&connection).is_empty());
+
+    storage::pause_source(&connection, ACCOUNT, 2, false).unwrap();
+    assert_eq!(new_titles(&connection), ["Joined"]);
 }

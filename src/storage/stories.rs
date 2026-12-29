@@ -1,9 +1,37 @@
-//! Notícias para as telas.
+//! Notícias para a pílula, a lista e o cartão, com as escolhas da conta deste computador.
 
 use rusqlite::{Connection, params};
 
 use super::StorageError;
 use crate::pipeline::MIN_COUNTED_SCORE;
+
+/// Os artigos que a conta `?1` vê: os das fontes que ela segue, com as escolhas dela.
+pub(super) const VISIBLE: &str = "visible AS MATERIALIZED (
+         SELECT article.id, story_id, article.source_id, canonical_url, article.title, published_at,
+                coalesce(own.name, source.name) AS source, trust, own.notify_level, first_fetch_at,
+                row_number() OVER (PARTITION BY story_id ORDER BY trust DESC, article.id) AS place
+         FROM account_source AS own
+         JOIN source ON source.id = own.source_id
+         JOIN article ON article.source_id = own.source_id
+         WHERE own.account_id = ?1 AND removed = 0 AND paused = 0
+           AND NOT (hide_shorts AND canonical_url LIKE '%youtube.com/shorts/%')
+     )";
+
+/// Os temas ligados de cada notícia e os pontos que dão, com a `SUMMARY_PENALTY` em `?2`.
+/// Vem depois de [`VISIBLE`].
+pub(super) const TAGGED: &str = "tagged AS (
+         SELECT story_id, topic_id, weight - iif(in_title, 0, ?2) AS points
+         FROM story_topic JOIN account_topic USING (topic_id)
+         WHERE account_id = ?1 AND enabled = 1 AND removed = 0
+         UNION ALL
+         SELECT story_id, linked.topic_id, weight
+         FROM visible
+         JOIN account_source_topic AS linked
+             ON linked.account_id = ?1 AND linked.source_id = visible.source_id
+         JOIN account_topic AS own
+             ON own.account_id = ?1 AND own.topic_id = linked.topic_id
+         WHERE enabled = 1 AND removed = 0
+     )";
 
 /// Por quanto tempo uma notícia conta como nova: 24 horas, em segundos.
 pub(super) const NEW_FOR: i64 = 24 * 60 * 60;
@@ -27,54 +55,62 @@ pub struct ListedStory {
 ///
 /// Vale a data do artigo mais novo, como na nota. Assim, a primeira busca não conta tudo
 /// o que os feeds guardam há semanas.
-pub fn count_new_stories(connection: &Connection, now: i64) -> Result<u32, StorageError> {
-    let mut statement = connection.prepare_cached(
-        "SELECT count(*) FROM story
-         WHERE state = 'nova' AND score >= ?1
-           AND EXISTS (SELECT 1 FROM article
-                       WHERE story_id = story.id
-                         AND coalesce(published_at, first_seen_at) > ?2)",
-    )?;
-    Ok(statement.query_row(params![MIN_COUNTED_SCORE, now - NEW_FOR], |row| row.get(0))?)
+pub fn count_new_stories(
+    connection: &Connection,
+    account_id: i64,
+    now: i64,
+) -> Result<u32, StorageError> {
+    let mut statement = connection.prepare_cached(&format!(
+        "WITH {VISIBLE}
+         SELECT count(*) FROM (
+             SELECT 1 FROM visible JOIN story ON story.id = story_id
+             WHERE state = 'nova' AND score >= ?2
+             GROUP BY story_id
+             HAVING max(coalesce(published_at, first_seen_at)) > ?3)"
+    ))?;
+    Ok(statement.query_row(
+        params![account_id, MIN_COUNTED_SCORE, now - NEW_FOR],
+        |row| row.get(0),
+    )?)
 }
 
 /// Lista as notícias mais recentes, de qualquer nota, com a mais nova primeiro.
 pub fn latest_stories(
     connection: &Connection,
+    account_id: i64,
     limit: u32,
     now: i64,
 ) -> Result<Vec<ListedStory>, StorageError> {
-    let mut statement = connection.prepare_cached(
-        "WITH latest AS (
-             SELECT story.id, story.title, state, score,
+    let mut statement = connection.prepare_cached(&format!(
+        "WITH {VISIBLE},
+         latest AS (
+             SELECT story_id, state, score,
                     min(count(DISTINCT source_id), count(DISTINCT canonical_url)) AS sources,
                     max(coalesce(published_at, first_seen_at)) AS date
-             FROM story JOIN article ON story_id = story.id
-             GROUP BY story.id
-             ORDER BY date DESC, story.id DESC
-             LIMIT ?1
+             FROM visible JOIN story ON story.id = story_id
+             GROUP BY story_id
+             ORDER BY date DESC, story_id DESC
+             LIMIT ?2
          )
-         SELECT latest.title, canonical_url, source.name, sources, date,
-                state = 'nova' AND score >= ?2 AND date > ?3
-         FROM latest
-         JOIN article ON article.id = (
-             SELECT article.id FROM article JOIN source ON source.id = source_id
-             WHERE story_id = latest.id
-             ORDER BY trust DESC, article.id
-             LIMIT 1)
-         JOIN source ON source.id = source_id
-         ORDER BY date DESC, latest.id DESC",
+         SELECT title, canonical_url, source, sources, date,
+                state = 'nova' AND score >= ?3 AND date > ?4
+         FROM latest JOIN visible USING (story_id)
+         WHERE place = 1
+         ORDER BY date DESC, story_id DESC"
+    ))?;
+    let stories = statement.query_map(
+        params![account_id, limit, MIN_COUNTED_SCORE, now - NEW_FOR],
+        |row| {
+            Ok(ListedStory {
+                title: row.get(0)?,
+                link: row.get(1)?,
+                source: row.get(2)?,
+                sources: row.get(3)?,
+                date: row.get(4)?,
+                is_new: row.get(5)?,
+            })
+        },
     )?;
-    let stories = statement.query_map(params![limit, MIN_COUNTED_SCORE, now - NEW_FOR], |row| {
-        Ok(ListedStory {
-            title: row.get(0)?,
-            link: row.get(1)?,
-            source: row.get(2)?,
-            sources: row.get(3)?,
-            date: row.get(4)?,
-            is_new: row.get(5)?,
-        })
-    })?;
     Ok(stories.collect::<Result<_, _>>()?)
 }
 

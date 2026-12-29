@@ -40,14 +40,15 @@ pub struct Report {
     pub new_articles: usize,
 }
 
-/// Apaga as notícias antigas, busca as fontes vencidas e refaz as notas, para sempre. Para encerrar, descarte o `Future`.
+/// Apaga as notícias antigas e busca as fontes vencidas, para sempre. Para encerrar, descarte o `Future`.
 ///
-/// Chama `after_round` com a hora no fim de cada volta, para as telas se atualizarem.
+/// Chama `after_round` com a hora no fim de cada volta, mesmo sem busca, para refazer as notas
+/// e atualizar as telas.
 /// O banco fica livre durante as esperas, para outras tarefas da mesma thread.
 pub async fn run(
     fetcher: &Fetcher,
     connection: &RefCell<Connection>,
-    mut after_round: impl FnMut(&Connection, i64),
+    mut after_round: impl FnMut(&mut Connection, i64),
 ) {
     loop {
         let now = unix_now();
@@ -63,11 +64,7 @@ pub async fn run(
             Ok(_) => {}
             Err(error) => tracing::error!(?error, "falha no banco durante a coleta"),
         }
-        // Toda volta, mesmo sem busca: a novidade diminui com o tempo.
-        if let Err(error) = storage::update_scores(&mut connection.borrow_mut(), now) {
-            tracing::error!(?error, "falha ao refazer as notas");
-        }
-        after_round(&connection.borrow(), now);
+        after_round(&mut connection.borrow_mut(), now);
         tokio::time::sleep(TICK).await;
     }
 }

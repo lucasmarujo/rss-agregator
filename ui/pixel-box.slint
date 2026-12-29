@@ -1,7 +1,7 @@
 import { Theme } from "theme.slint";
 
 // Bloco com os cantos em degraus.
-component Shape inherits Path {
+export component Shape inherits Path {
     in property <length> step;
     // Medidas em números, sem unidade, porque é o que o desenho aceita.
     property <float> s: root.step / 1px;
