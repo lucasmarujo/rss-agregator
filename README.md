@@ -138,14 +138,13 @@ cd web && cargo test && npm test   # site
 ## Segurança
 
 - O código da sessão fica num cookie fechado para scripts. No banco vai só o resumo dele.
-- O HTML das fontes é removido: o site mostra só texto.
+- O HTML das fontes é removido: o site mostra só texto e fotos. As fotos vêm direto do site da fonte.
+- Cada conta só vê e muda as próprias fontes e temas.
 - A coleta recusa endereços da rede interna, inclusive depois de redirecionamentos.
 - Sem telemetria, e os logs não guardam o que você lê.
 
 ## Próximos passos
 
-- [ ] Fontes e temas salvos na conta, e valendo na escolha das notícias
-- [ ] Fotos das notícias
 - [ ] Salvar notícia e "menos disso" no site
 - [ ] Instalador do desktop
 - [ ] Servidor MCP, para o seu assistente de IA ler o feed
