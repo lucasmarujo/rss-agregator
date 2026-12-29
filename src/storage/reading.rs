@@ -2,7 +2,7 @@
 
 use std::cmp::Reverse;
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, ToSql, params};
 
 use super::StorageError;
 use crate::pipeline::{SUMMARY_PENALTY, Score, Signals};
@@ -177,6 +177,62 @@ pub fn top_stories(
     let mut stories = stories.collect::<Result<Vec<_>, _>>()?;
     stories.sort_by_key(|(score, story)| Reverse((*score, story.date, story.id)));
     Ok(stories.into_iter().map(|(_, story)| story).collect())
+}
+
+/// Lê as notícias que a consulta `picked` escolhe, na ordem de `place`.
+///
+/// Ela devolve `story_id`, `article_id` e `place`, e pode usar a conta em `?1` e `wanted` em `?3`.
+/// O artigo escolhido é o que aparece, em vez do da fonte mais confiável.
+pub(super) fn picked_stories(
+    connection: &Connection,
+    account_id: i64,
+    picked: &'static str,
+    wanted: impl ToSql,
+) -> Result<Vec<ReadStory>, StorageError> {
+    let mut statement = connection.prepare_cached(&format!(
+        "WITH picked AS MATERIALIZED ({picked})
+         SELECT own.story_id, article.title, summary, canonical_url, author,
+                -- A foto só pode vir de uma fonte que a conta segue ou já seguiu.
+                coalesce(image_url,
+                         (SELECT other.image_url FROM article AS other
+                          JOIN source ON source.id = other.source_id
+                          JOIN account_source AS followed
+                              ON followed.account_id = ?1 AND followed.source_id = source.id
+                          WHERE other.story_id = own.story_id AND other.image_url IS NOT NULL
+                          ORDER BY trust DESC, other.id LIMIT 1)),
+                source_id,
+                (SELECT topic_id FROM (
+                     SELECT topic_id, weight - iif(in_title, 0, ?2) AS points
+                     FROM story_topic JOIN account_topic USING (topic_id)
+                     WHERE story_id = own.story_id AND account_id = ?1
+                       AND enabled = 1 AND removed = 0
+                     UNION ALL
+                     SELECT topic_id, weight
+                     FROM account_source_topic AS linked
+                     JOIN account_topic USING (account_id, topic_id)
+                     WHERE account_id = ?1 AND linked.source_id = article.source_id
+                       AND enabled = 1 AND removed = 0)
+                 ORDER BY points DESC, topic_id LIMIT 1),
+                coalesce(published_at, first_seen_at)
+         FROM picked AS own
+         JOIN article ON article.id = article_id
+         JOIN story ON story.id = own.story_id
+         ORDER BY place, own.story_id DESC"
+    ))?;
+    let stories = statement.query_map(params![account_id, SUMMARY_PENALTY, wanted], |row| {
+        Ok(ReadStory {
+            id: row.get(0)?,
+            title: row.get(1)?,
+            summary: row.get(2)?,
+            link: row.get(3)?,
+            author: row.get(4)?,
+            image_url: row.get(5)?,
+            source_id: row.get(6)?,
+            topic_id: row.get(7)?,
+            date: row.get(8)?,
+        })
+    })?;
+    Ok(stories.collect::<Result<_, _>>()?)
 }
 
 /// Lista as fontes da conta, inclusive as pausadas.

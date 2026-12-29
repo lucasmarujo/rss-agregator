@@ -3,8 +3,7 @@
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 use super::StorageError;
-use super::reading::ReadStory;
-use crate::pipeline::SUMMARY_PENALTY;
+use super::reading::{ReadStory, picked_stories};
 
 /// Quantas notícias uma conta pode guardar.
 pub const MAX_SAVED: u32 = 500;
@@ -89,48 +88,11 @@ pub fn saved_stories(
     account_id: i64,
     story_id: Option<i64>,
 ) -> Result<Vec<ReadStory>, StorageError> {
-    let mut statement = connection.prepare_cached(
-        "SELECT own.story_id, article.title, summary, canonical_url, author,
-                -- A foto só pode vir de uma fonte que a conta segue ou já seguiu.
-                coalesce(image_url,
-                         (SELECT other.image_url FROM article AS other
-                          JOIN source ON source.id = other.source_id
-                          JOIN account_source AS followed
-                              ON followed.account_id = ?1 AND followed.source_id = source.id
-                          WHERE other.story_id = own.story_id AND other.image_url IS NOT NULL
-                          ORDER BY trust DESC, other.id LIMIT 1)),
-                source_id,
-                (SELECT topic_id FROM (
-                     SELECT topic_id, weight - iif(in_title, 0, ?3) AS points
-                     FROM story_topic JOIN account_topic USING (topic_id)
-                     WHERE story_id = own.story_id AND account_id = ?1
-                       AND enabled = 1 AND removed = 0
-                     UNION ALL
-                     SELECT topic_id, weight
-                     FROM account_source_topic AS linked
-                     JOIN account_topic USING (account_id, topic_id)
-                     WHERE account_id = ?1 AND linked.source_id = article.source_id
-                       AND enabled = 1 AND removed = 0)
-                 ORDER BY points DESC, topic_id LIMIT 1),
-                coalesce(published_at, first_seen_at)
-         FROM account_story AS own
-         JOIN article ON article.id = article_id
-         JOIN story ON story.id = own.story_id
-         WHERE own.account_id = ?1 AND (?2 IS NULL OR own.story_id = ?2)
-         ORDER BY saved_at DESC, own.story_id DESC",
-    )?;
-    let stories = statement.query_map(params![account_id, story_id, SUMMARY_PENALTY], |row| {
-        Ok(ReadStory {
-            id: row.get(0)?,
-            title: row.get(1)?,
-            summary: row.get(2)?,
-            link: row.get(3)?,
-            author: row.get(4)?,
-            image_url: row.get(5)?,
-            source_id: row.get(6)?,
-            topic_id: row.get(7)?,
-            date: row.get(8)?,
-        })
-    })?;
-    Ok(stories.collect::<Result<_, _>>()?)
+    picked_stories(
+        connection,
+        account_id,
+        "SELECT story_id, article_id, -saved_at AS place FROM account_story
+         WHERE account_id = ?1 AND (?3 IS NULL OR story_id = ?3)",
+        story_id,
+    )
 }
