@@ -1,4 +1,6 @@
 import { Palette, ScrollView } from "std-widgets.slint";
+import { Button, Label } from "controls.slint";
+import { Found, NewSource, Topic } from "new-source.slint";
 import { Shape } from "pixel-box.slint";
 import { Theme } from "theme.slint";
 
@@ -11,13 +13,6 @@ export struct Source {
     // Vazio quando não há o que explicar.
     note: string,
     on: bool,
-}
-
-component Label inherits Text {
-    color: Theme.text;
-    font-family: Theme.font;
-    font-size: 15px;
-    overflow: elide;
 }
 
 component Switch inherits Rectangle {
@@ -164,9 +159,21 @@ component SourceCard inherits Rectangle {
 export component SourcesWindow inherits Window {
     in property <[Source]> own;
     in property <[Source]> catalog;
-    // Vazio quando a última mudança deu certo.
-    in property <string> warning;
+    // Por que a última mudança não valeu, ou o que acabou de ser salvo.
+    in property <string> message;
     callback used(id: int, on: bool);
+
+    // Página de adicionar
+    in-out property <bool> adding;
+    in-out property <string> link;
+    in-out property <string> new-message;
+    in-out property <bool> testing;
+    in-out property <Found> found;
+    in property <[Topic]> topics;
+    callback tested(link: string);
+    callback saved(notify: string);
+    // Voltou para a lista sem salvar.
+    callback cancelled;
 
     property <length> list-top: 116px;
     property <length> row-height: 46px;
@@ -183,87 +190,122 @@ export component SourcesWindow inherits Window {
         Palette.color-scheme = ColorScheme.light;
     }
 
-    Label {
-        x: 48px;
-        y: 14px;
-        text: "Fontes";
-        font-size: 36px;
-        font-weight: 700;
-        accessible-role: text;
-    }
-
-    Label {
-        x: 200px;
-        y: 30px;
-        width: root.width - self.x - 48px;
-        text: root.warning;
-        font-weight: 600;
-        horizontal-alignment: right;
-    }
-
-    Label {
-        x: 48px;
-        y: 80px;
-        text: "Suas fontes";
-        color: Theme.link;
-        font-size: 17px;
-        font-weight: 600;
-    }
-
-    Label {
-        x: 440px;
-        y: 80px;
-        text: "Catálogo";
-        color: Theme.link;
-        font-size: 17px;
-        font-weight: 600;
-    }
-
-    if root.own.length == 0: Label {
-        x: 48px;
-        y: root.list-top + 6px;
-        width: 330px;
-        text: "Você ainda não adicionou nenhuma fonte.";
-        color: Theme.text-muted;
-        wrap: word-wrap;
-    }
-
-    ScrollView {
-        x: 48px;
-        y: root.list-top;
-        // Mais larga que os cartões, para a barra de rolagem ficar na margem.
-        width: 360px;
-        height: root.height - self.y - 16px;
-        content-width: 340px;
-        content-height: root.own.length * 110px;
-
-        for source[index] in root.own: SourceCard {
-            x: 0;
-            y: index * 110px;
-            width: 340px;
-            source: source;
+    if root.adding: NewSource {
+        link <=> root.link;
+        message <=> root.new-message;
+        testing <=> root.testing;
+        found <=> root.found;
+        topics: root.topics;
+        tested => {
+            root.tested(root.link);
+        }
+        saved(notify) => {
+            root.saved(notify);
+        }
+        cancelled => {
+            root.adding = false;
+            root.cancelled();
         }
     }
 
-    list := ScrollView {
-        x: 440px;
-        y: root.list-top - 6px;
-        width: root.width - self.x - 28px;
-        height: root.height - self.y - 16px;
-        content-width: self.width - 20px;
-        content-height: root.catalog.length * root.row-height;
+    if !root.adding: Rectangle {
+        Label {
+            x: 48px;
+            y: 14px;
+            text: "Fontes";
+            font-size: 36px;
+            font-weight: 700;
+            accessible-role: text;
+        }
 
-        for source[index] in root.catalog: CatalogRow {
-            x: 0;
-            y: index * root.row-height;
-            width: list.width - 20px;
-            source: source;
-            toggled => {
-                root.used(source.id, !source.on);
+        Label {
+            x: 200px;
+            y: 30px;
+            width: root.width - self.x - 48px;
+            text: root.message;
+            font-weight: 600;
+            horizontal-alignment: right;
+        }
+
+        Label {
+            x: 48px;
+            y: 80px;
+            text: "Suas fontes";
+            color: Theme.link;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        Label {
+            x: 440px;
+            y: 80px;
+            text: "Catálogo";
+            color: Theme.link;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        if root.own.length == 0: Label {
+            x: 48px;
+            y: root.list-top + 6px;
+            width: 330px;
+            text: "Você ainda não adicionou nenhuma fonte.";
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+
+        ScrollView {
+            x: 48px;
+            y: root.list-top;
+            // Mais larga que os cartões, para a barra de rolagem ficar na margem.
+            width: 360px;
+            height: root.height - self.y - 90px;
+            content-width: 340px;
+            content-height: root.own.length * 110px;
+
+            for source[index] in root.own: SourceCard {
+                x: 0;
+                y: index * 110px;
+                width: 340px;
+                source: source;
             }
-            // Pelo teclado, a linha escolhida nunca fica escondida.
-            focused => {
-                list.content-y = clamp(list.content-y, -self.y, list.height - self.y - self.height);
+        }
+
+        list := ScrollView {
+            x: 440px;
+            y: root.list-top - 6px;
+            width: root.width - self.x - 28px;
+            height: root.height - self.y - 16px;
+            content-width: self.width - 20px;
+            content-height: root.catalog.length * root.row-height;
+
+            for source[index] in root.catalog: CatalogRow {
+                x: 0;
+                y: index * root.row-height;
+                width: list.width - 20px;
+                source: source;
+                toggled => {
+                    root.used(source.id, !source.on);
+                }
+                // Pelo teclado, a linha escolhida nunca fica escondida.
+                focused => {
+                    list.content-y = clamp(list.content-y, -self.y, list.height - self.y - self.height);
+                }
+            }
+        }
+
+        Button {
+            x: 48px;
+            y: root.height - 72px;
+            height: 48px;
+            text: "Adicionar fonte";
+            strong: true;
+            clicked => {
+                root.link = "";
+                root.new-message = "";
+                root.testing = false;
+                root.found = { };
+                root.adding = true;
             }
         }
     }

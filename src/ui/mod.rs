@@ -15,7 +15,7 @@ use rusqlite::Connection;
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{
     BackendSelector, ComponentHandle, LogicalPosition, LogicalSize, Model, ModelRc,
-    PhysicalPosition, PhysicalSize, Timer, TimerMode, VecModel, Window,
+    PhysicalPosition, PhysicalSize, PlatformError, Timer, TimerMode, VecModel, Window,
 };
 use tokio::sync::mpsc;
 
@@ -116,11 +116,9 @@ pub fn run(
                         tracing::error!(%error, "o cartão não abriu");
                     }
                 }
-                Event::Sources(view) => {
-                    if let Err(error) = sources.show(view) {
-                        tracing::error!(%error, "a janela de fontes não abriu");
-                    }
-                }
+                Event::Tested(link, found) => sources.show_test(&link, found),
+                Event::Sources(view) => report(sources.show(view)),
+                Event::Added(added) => report(sources.finish(added)),
             }
         }
     })?;
@@ -130,6 +128,12 @@ pub fn run(
     // Continua mesmo com a pílula escondida.
     slint::run_event_loop_until_quit()?;
     Ok(())
+}
+
+fn report(result: Result<(), PlatformError>) {
+    if let Err(error) = result {
+        tracing::error!(%error, "a janela de fontes não abriu");
+    }
 }
 
 /// Onde a pessoa deixou a pílula, se esse lugar ainda está em algum monitor.

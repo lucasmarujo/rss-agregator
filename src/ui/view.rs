@@ -3,7 +3,9 @@
 use rusqlite::Connection;
 
 use crate::age::age;
-use crate::storage::{self, CardStory, ListedSource, ListedStory, StorageError};
+use crate::feed::Adapter;
+use crate::pipeline::Preview;
+use crate::storage::{self, CardStory, ListedSource, ListedStory, NewSource, StorageError};
 
 /// Quantas notícias a lista mostra.
 const LIST_SIZE: u32 = 50;
@@ -32,14 +34,49 @@ pub struct CardView {
     pub topic: Option<String>,
 }
 
+/// Quantas letras o nome de uma fonte pode ter.
+const MAX_NAME: usize = 80;
+
 /// O que a janela de fontes mostra.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourcesView {
     /// As que a pessoa trouxe.
     pub own: Vec<SourceRow>,
     pub catalog: Vec<SourceRow>,
-    /// Por que a última mudança não valeu.
-    pub warning: Option<&'static str>,
+    /// Os temas da conta, com o número e o nome.
+    pub topics: Vec<(i64, String)>,
+    /// Por que a última mudança não valeu, ou o que acabou de ser salvo.
+    pub message: Option<String>,
+}
+
+/// O que o teste de um link achou.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundSource {
+    /// Pronta para salvar.
+    pub source: NewSource,
+    pub heading: &'static str,
+    /// Títulos mais novos da fonte.
+    pub titles: Vec<String>,
+}
+
+impl From<Preview> for FoundSource {
+    fn from(
+        Preview {
+            mut source,
+            articles,
+        }: Preview,
+    ) -> Self {
+        // O mesmo limite do site.
+        source.name = source.name.chars().take(MAX_NAME).collect();
+        Self {
+            heading: match source.adapter {
+                Adapter::YouTube => "Últimos vídeos",
+                Adapter::Rss | Adapter::HackerNews => "Últimas publicações",
+            },
+            titles: articles.into_iter().map(|article| article.title).collect(),
+            source,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +94,7 @@ impl SourcesView {
     pub fn read(
         connection: &Connection,
         account_id: i64,
-        warning: Option<&'static str>,
+        message: Option<String>,
     ) -> Result<Self, StorageError> {
         let (catalog, own): (Vec<_>, Vec<_>) = storage::listed_sources(connection, account_id)?
             .into_iter()
@@ -66,7 +103,11 @@ impl SourcesView {
         Ok(Self {
             own: rows(own),
             catalog: rows(catalog),
-            warning,
+            topics: storage::followed_topics(connection, account_id)?
+                .into_iter()
+                .map(|topic| (topic.id, topic.name))
+                .collect(),
+            message,
         })
     }
 }
