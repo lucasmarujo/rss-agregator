@@ -18,6 +18,14 @@
 .link-form { display: flex; gap: 18px; }
 .link-form .field { flex: 0 1 calc(100% - 124px); min-width: 0; }
 .link-form .button { padding: 16px 18px; }
+/* Os filtros da busca são listas com cara de botão. A seta é feita de três fileiras de quadradinhos. */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 28px; }
+.filters select.button {
+  --a: linear-gradient(currentColor 0 0) no-repeat; appearance: none; max-width: 100%; padding-right: 42px; text-overflow: ellipsis; cursor: pointer;
+  background: var(--a) right 18px top 18px / 10px 2px, var(--a) right 20px top 20px / 6px 2px, var(--a) right 22px top 22px / 2px 2px, var(--button-soft);
+}
+.filters option { background: var(--field); color: var(--text); }
+.field::-webkit-search-cancel-button { display: none; }
 .help { margin-top: 14px; font-size: 17.5px; line-height: 22px; color: var(--text-muted); }
 .found { margin: -10px 0 26px; padding-left: 20px; list-style: square; font-size: 17.5px; line-height: 26px; color: var(--text-muted); overflow-wrap: anywhere; }
 .ready { margin-top: 56px; }

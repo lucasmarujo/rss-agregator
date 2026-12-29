@@ -4,7 +4,7 @@ import { setUpNavigation } from "./navigate.ts";
 import { setUpPhotos } from "./photos.ts";
 import { setUpSaved } from "./saved.ts";
 import { setUpScenery } from "./scenery.ts";
-import { setUpSearch } from "./search.ts";
+import { setUpSearch, setUpSearchPage } from "./search.ts";
 import { setUpSettings } from "./settings.ts";
 import { setUpEditSource, setUpNewSource, setUpSourceList } from "./sources.ts";
 import { setUpStories } from "./stories.ts";
@@ -20,6 +20,7 @@ function setUpPage(): void {
   if (today) today.textContent = longDate(new Date());
   refreshSearch();
   setUpStories();
+  if ($("#search-form")) setUpSearchPage();
   if ($("#saved-notice")) setUpSaved();
   if ($("#test-source")) setUpNewSource();
   else if ($(".source-list")) setUpSourceList();

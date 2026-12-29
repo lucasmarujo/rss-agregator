@@ -8,11 +8,14 @@ use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
 
-use crate::domain::{Article, ReadySource, Source, Topic};
+use crate::domain::{Article, ReadySource, Search, Source, Topic};
 
 pub use choices::{AccountChoices, TestError};
 pub use sample::SampleFeed;
 pub use stored::StoredFeed;
+
+/// Quantas notícias a busca mostra, no máximo.
+pub const MAX_RESULTS: usize = 50;
 
 /// `account` é o número da conta de quem está lendo.
 pub trait FeedRepository: Send + Sync {
@@ -38,6 +41,11 @@ pub trait FeedRepository: Send + Sync {
         });
         Ok(articles)
     }
+
+    /// O que combina com a busca, do mais novo para o mais antigo.
+    ///
+    /// Traz até uma notícia a mais que [`MAX_RESULTS`], para a página saber que há outras.
+    fn search(&self, account: i64, search: &Search) -> Result<Vec<Article>, RepositoryError>;
 
     /// O que o leitor salvou, do mais recente para o mais antigo.
     fn saved(&self, account: i64) -> Result<Vec<Article>, RepositoryError>;

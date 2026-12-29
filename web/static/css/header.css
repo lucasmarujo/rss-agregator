@@ -16,7 +16,8 @@
 }
 
 .top-search { display: none; align-items: center; flex: 0 1 260px; min-width: 0; height: 46px; margin: 0 0 0 auto; border: 2px solid; background: light-dark(rgb(255 249 236 / .9), rgb(23 23 27 / .8)); color: var(--on-sand); }
-.js .home .top-search { display: flex; }
+:is(.home, [data-style="jornal"]) .top-search { display: flex; }
+:is(.home, [data-style="jornal"]) .search-tab { display: none; }
 .top-search:focus-within { outline: 3px solid var(--pink); outline-offset: 2px; }
 .top-search input { flex: 1; min-width: 0; height: 100%; padding: 0 0 0 16px; border: 0; outline: 0; appearance: none; background: none; color: inherit; font: var(--body-weight) 18px var(--font-body); }
 .top-search input::-webkit-search-cancel-button { display: none; }

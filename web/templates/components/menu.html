@@ -4,4 +4,6 @@
   <a href="/topics"{% if current == "topics" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Temas</span></a>
   <a href="/sources"{% if current == "sources" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Suas fontes</span></a>
   <a href="/settings"{% if current == "settings" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Configurações</span></a>
+  {# Só na água da Orla. Em Hoje e no Jornal, a busca é o campo do alto. #}
+  <a class="search-tab" href="/search"{% if current == "search" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Busca</span></a>
 </nav>

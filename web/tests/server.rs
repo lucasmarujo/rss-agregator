@@ -11,7 +11,7 @@ use rss_agregator::storage;
 use rss_agregator_web::auth::{Access, Login};
 use rss_agregator_web::config::SITE_NAME;
 use rss_agregator_web::data::{AccountChoices, FeedRepository, RepositoryError, SampleFeed};
-use rss_agregator_web::domain::{Article, ReadySource, Source, Topic};
+use rss_agregator_web::domain::{Article, ReadySource, Search, Source, Topic};
 use rss_agregator_web::routes;
 use tokio::net::TcpListener;
 
@@ -196,6 +196,10 @@ impl FeedRepository for FakeFeed {
         self.answer()
     }
 
+    fn search(&self, _: i64, _: &Search) -> Result<Vec<Article>, RepositoryError> {
+        self.answer()
+    }
+
     fn saved(&self, _account: i64) -> Result<Vec<Article>, RepositoryError> {
         self.answer()
     }
@@ -235,6 +239,52 @@ async fn saved_page_shows_news_and_videos() {
         assert!(response.contains(text), "faltou {text:?} em {response}");
     }
     assert!(!response.contains("data-id=\"3\""), "{response}");
+}
+
+#[tokio::test]
+async fn search_page_starts_with_the_field_and_the_filters() {
+    let response = get("/search").await;
+    for text in [
+        "Procure em tudo",
+        "<option value=\"\">Últimos 30 dias</option>",
+        "<option value=\"2\">Agentes</option>",
+        "<option value=\"\">Todas as fontes</option>",
+        "class=\"search-tab\" href=\"/search\" aria-current=\"page\"",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+    assert!(!response.contains("class=\"rows\""), "{response}");
+}
+
+#[tokio::test]
+async fn search_page_shows_what_it_found() {
+    let response = get("/search?q=GEMINI&topic=2&days=7&source=").await;
+    for text in [
+        "1 resultado para “GEMINI”.",
+        "value=\"GEMINI\"",
+        "<option value=\"2\" selected>Agentes</option>",
+        "<option value=\"7\" selected>Últimos 7 dias</option>",
+        "href=\"/articles/6\"",
+        ">Menos disso</button>",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+    assert!(!response.contains("Amazon deve"), "{response}");
+}
+
+#[tokio::test]
+async fn search_page_survives_strange_addresses() {
+    let nothing = get("/search?q=%3Cb%3Ezzz").await;
+    assert!(
+        nothing.contains("Nada encontrado para “&#60;b&#62;zzz”."),
+        "{nothing}"
+    );
+    // Filtros que não existem e nomes repetidos não viram erro.
+    for path in ["/search?topic=999&days=x&source=-1", "/search?q=a&q=b"] {
+        let response = get(path).await;
+        assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+        assert!(response.contains("Procure em tudo"), "{path}: {response}");
+    }
 }
 
 #[tokio::test]
@@ -406,6 +456,7 @@ async fn data_error_hides_the_details() {
         "/sources/1/edit",
         "/articles/1",
         "/saved",
+        "/search",
         "/topics",
         "/topics/2",
         "/topics/2/edit",
@@ -457,6 +508,7 @@ async fn menu_marks_only_the_current_page() {
         ("/sources/new", "Suas fontes"),
         ("/sources/3/edit", "Suas fontes"),
         ("/settings", "Configurações"),
+        ("/search", "Busca"),
     ] {
         let response = get(path).await;
         assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
