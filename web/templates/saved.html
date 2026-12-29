@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Salvos{% endblock %}
+{% block content %}
+<h1 tabindex="-1">Salvos</h1>
+{% if articles.is_empty() %}
+<p class="intro">Nada salvo ainda. Use Salvar em qualquer notícia para guardar aqui e ler com calma.</p>
+{% else %}
+<p class="intro">{% if articles.len() == 1 %}1 notícia guardada{% else %}{{ articles.len() }} notícias guardadas{% endif %}. As salvas continuam aqui mesmo depois de 30 dias.</p>
+{% endif %}
+<p class="notice" id="saved-notice" role="status" hidden></p>
+{% if articles.is_empty() %}
+<p class="actions"><a class="button" href="/">Ver as notícias de hoje</a></p>
+{% else %}
+{% if mixed %}
+<fieldset class="choice saved-filter">
+  <legend class="hidden-label">Mostrar</legend>
+  <div class="options">
+    <label class="option"><input type="radio" name="show" value="all" autocomplete="off" checked><span>Tudo</span></label>
+    <label class="option"><input type="radio" name="show" value="news" autocomplete="off"><span>Notícias</span></label>
+    <label class="option"><input type="radio" name="show" value="videos" autocomplete="off"><span>Vídeos</span></label>
+  </div>
+</fieldset>
+{% endif %}
+<ul class="rows saved-list">
+  {% for item in articles %}
+  <li class="news with-photo{% if item.is_video() %} video{% endif %}" data-id="{{ item.id }}">
+    <div class="news-text">
+      {% if let Some(topic) = item.topic %}
+      <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+      {% endif %}
+      <h2><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h2>
+      <p class="summary">{{ item.summary }}</p>
+      <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+      <div class="source-actions">
+        {% if item.is_video() %}
+        <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="Assistir {{ item.title }}">Assistir</a>
+        {% else %}
+        <a href="/articles/{{ item.id }}" aria-label="Ler {{ item.title }}">Ler</a>
+        {% endif %}
+        <button class="remove" type="button" aria-label="Tirar dos salvos {{ item.title }}">Tirar dos salvos</button>
+      </div>
+    </div>
+    {% include "components/photo.html" %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

@@ -11,6 +11,7 @@ mod images;
 mod migrations;
 mod preferences;
 mod reading;
+mod saved;
 mod scores;
 mod sources;
 mod stories;
@@ -38,8 +39,9 @@ pub use images::{ImageSearch, articles_without_image, save_image};
 pub use preferences::{pill_position, save_pill_position};
 pub use reading::{
     FollowedSource, FollowedTopic, ReadStory, ReadySource, StoryFilter, followed_sources,
-    followed_topics, ready_sources, top_stories,
+    followed_topics, ready_sources, saved_sources, top_stories,
 };
+pub use saved::{MAX_SAVED, SavedStory, save_story, saved_stories, unsave_story};
 pub use scores::update_scores;
 pub use sources::{
     DueSource, NewSource, add_source, due_sources, mark_failed, mark_fetched, mark_unchanged,

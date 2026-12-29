@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "10");
+    assert_eq!(pragma(&connection, "user_version"), "11");
 }
 
 #[test]
@@ -232,6 +232,14 @@ fn common_queries_use_the_indexes() {
         (
             "account_source_by_source",
             "SELECT 1 FROM account_source WHERE source_id = 1 AND removed = 0 AND paused = 0",
+        ),
+        (
+            "account_story_by_story",
+            "SELECT 1 FROM account_story WHERE story_id = 1",
+        ),
+        (
+            "account_story_by_article",
+            "SELECT 1 FROM account_story WHERE article_id = 1",
         ),
         (
             "story_topic_by_topic",

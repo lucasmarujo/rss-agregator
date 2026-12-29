@@ -38,6 +38,12 @@ pub trait FeedRepository: Send + Sync {
         Ok(articles)
     }
 
+    /// O que o leitor salvou, do mais recente para o mais antigo.
+    fn saved(&self, account: i64) -> Result<Vec<Article>, RepositoryError>;
+
+    /// Diz se o leitor salvou a notícia.
+    fn is_saved(&self, account: i64, id: u64) -> Result<bool, RepositoryError>;
+
     /// Fontes que o leitor acompanha, inclusive as pausadas.
     fn sources(&self, account: i64) -> Result<Vec<Source>, RepositoryError>;
     fn source(&self, account: i64, id: u64) -> Result<Option<Source>, RepositoryError> {

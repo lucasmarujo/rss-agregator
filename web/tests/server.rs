@@ -180,6 +180,14 @@ impl FeedRepository for FakeFeed {
         self.answer()
     }
 
+    fn saved(&self, _account: i64) -> Result<Vec<Article>, RepositoryError> {
+        self.answer()
+    }
+
+    fn is_saved(&self, _: i64, _: u64) -> Result<bool, RepositoryError> {
+        Ok(false)
+    }
+
     fn sources(&self, _account: i64) -> Result<Vec<Source>, RepositoryError> {
         self.answer()
     }
@@ -193,6 +201,31 @@ impl FeedRepository for FakeFeed {
 async fn home_without_news_says_so() {
     let response = get_from(Arc::new(FakeFeed(Ok(()))), "/").await;
     assert!(response.contains("Nenhuma notícia por enquanto."));
+}
+
+#[tokio::test]
+async fn saved_page_shows_news_and_videos() {
+    let response = get("/saved").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    for text in [
+        "href=\"/saved\" aria-current=\"page\"",
+        "2 notícias guardadas.",
+        "value=\"videos\"",
+        "<li class=\"news with-photo\" data-id=\"1\">",
+        "<li class=\"news with-photo video\" data-id=\"2\">",
+        ">Ler</a>",
+        ">Assistir</a>",
+    ] {
+        assert!(response.contains(text), "faltou {text:?} em {response}");
+    }
+    assert!(!response.contains("data-id=\"3\""), "{response}");
+}
+
+#[tokio::test]
+async fn saved_page_without_news_says_so() {
+    let response = get_from(Arc::new(FakeFeed(Ok(()))), "/saved").await;
+    assert!(response.contains("Nada salvo ainda."), "{response}");
+    assert!(!response.contains("saved-filter"), "{response}");
 }
 
 #[tokio::test]
@@ -351,6 +384,7 @@ async fn data_error_hides_the_details() {
         "/sources/new",
         "/sources/1/edit",
         "/articles/1",
+        "/saved",
         "/topics",
         "/topics/2",
         "/topics/2/edit",
@@ -395,6 +429,7 @@ async fn settings_offers_the_reading_choices() {
 async fn menu_marks_only_the_current_page() {
     for (path, name) in [
         ("/", "Hoje"),
+        ("/saved", "Salvos"),
         ("/topics", "Temas"),
         ("/topics/2/edit", "Temas"),
         ("/sources", "Suas fontes"),
