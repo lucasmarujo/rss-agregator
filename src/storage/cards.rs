@@ -116,8 +116,8 @@ pub fn mark_shown(connection: &Connection, link: &str, now: i64) -> Result<(), S
     Ok(())
 }
 
-/// Quanto cada "Menos" tira do peso do tema, que vai de 0 a 40.
-const LESS: i64 = 5;
+/// Quanto cada "Menos" tira do peso do tema, que vai de 0 a 40. Vale no computador e no site.
+pub(super) const LESS: u8 = 5;
 
 /// O que a pessoa fez com o cartão.
 #[derive(Debug, Clone, PartialEq, Eq)]

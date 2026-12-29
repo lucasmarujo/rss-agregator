@@ -5,6 +5,8 @@
 {% if !topic.keywords.is_empty() %}
 <p class="intro">Mostra o que fala de {{ topic.keywords_text() }}.</p>
 {% endif %}
+<p class="actions topic-actions"><a class="button small" href="/topics/{{ topic.id }}/edit">Editar tema</a><button class="button soft small" id="leave-topic" type="button" data-id="{{ topic.id }}" data-name="{{ topic.name }}">Deixar de seguir</button></p>
+<p class="notice" id="topic-notice" role="status" hidden></p>
 {% if articles.is_empty() %}
 <p class="message">Nenhuma notícia deste tema por enquanto.</p>
 {% else %}
@@ -12,9 +14,13 @@
   {% for item in articles %}
   <li class="news with-photo">
     <div class="news-text">
-      <h2><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h2>
+      {% if let Some(topic) = item.topic %}
+      <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+      {% endif %}
+      <h2 id="title-{{ item.id }}"><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h2>
       <p class="summary">{{ item.summary }}</p>
       <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+      {% include "components/story_actions.html" %}
     </div>
     {% include "components/photo.html" %}
   </li>

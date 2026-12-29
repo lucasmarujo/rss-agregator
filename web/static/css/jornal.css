@@ -57,6 +57,7 @@
   &[data-images="off"] :is(.card, .card:first-child) { grid-template-columns: minmax(0, 1fr); }
   .card h3 { font-size: 28.7px; }
   .card:not(:first-child) :is(.kicker, .watch) { display: none; }
+  .card .source-actions { margin-top: 7px; }
   .kicker { font-weight: 600; font-size: 16px; line-height: 21px; color: var(--link); }
   .card:first-child h3 { margin-top: 5px; font-size: 46px; line-height: .95; }
   .watch { margin-top: 17px; padding: 10px 16px 11px; font-size: 16px; }

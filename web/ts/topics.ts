@@ -1,4 +1,4 @@
-import { attempt, send, submit } from "./api.ts";
+import { attempt, once, send, submit } from "./api.ts";
 import { $ } from "./dom.ts";
 import { go, refresh } from "./navigate.ts";
 import { leaveNotice, say, showNotice } from "./notice.ts";
@@ -114,10 +114,24 @@ export function setUpTopicList(): void {
   }));
 }
 
+/** Tira o tema da conta e volta para a lista, onde dá para desfazer. */
+function setUpRemove(button: HTMLElement, place: HTMLElement, id: string, name: string): void {
+  button.addEventListener("click", () => void once(button, place, async () => {
+    await send("DELETE", pathOf(id));
+    leaveNotice({ text: `${name} saiu dos seus temas.`, removed: id });
+    go("/topics");
+  }));
+}
+
+/** Liga "Deixar de seguir", na página do tema. */
+export function setUpTopic(): void {
+  const leave = $("#leave-topic")!;
+  setUpRemove(leave, $("#topic-notice")!, leave.dataset.id!, leave.dataset.name!);
+}
+
 export function setUpEditTopic(): void {
   const form = $<HTMLFormElement>("#edit-topic")!;
   const path = pathOf(form.dataset.id!);
-  const current = form.dataset.name!;
   const result = $("#topic-result", form)!;
   showWeight(form, slider(form).valueAsNumber);
   nameWeight(form);
@@ -125,11 +139,7 @@ export function setUpEditTopic(): void {
   setUpWeights(form, () => {});
   form.hidden = false;
 
-  $("#remove-topic", form)!.addEventListener("click", () => void attempt(result, async () => {
-    await send("DELETE", path);
-    leaveNotice({ text: `${current} saiu dos seus temas.`, removed: form.dataset.id });
-    go("/topics");
-  }));
+  setUpRemove($("#remove-topic", form)!, result, form.dataset.id!, form.dataset.name!);
   form.addEventListener("input", () => say(result, ""));
   form.addEventListener("submit", (event) => {
     event.preventDefault();

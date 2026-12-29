@@ -1,0 +1,12 @@
+<div class="source-actions story-actions" data-id="{{ item.id }}"{% if saved.contains(&item.id) %} data-saved{% endif %}>
+  {% if item.is_video() %}
+  <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="Assistir {{ item.title }}">Assistir</a>
+  {% else %}
+  <a href="/articles/{{ item.id }}" aria-label="Ler {{ item.title }}">Ler</a>
+  {% endif %}
+  <button class="save-story" type="button" aria-describedby="title-{{ item.id }}">{% if saved.contains(&item.id) %}Tirar dos salvos{% else %}Salvar{% endif %}</button>
+  {% if let Some(topic) = item.topic %}
+  <button class="less-topic" type="button" data-topic="{{ topic.id }}" data-name="{{ topic.name }}" aria-label="Menos disso: diminuir o peso de {{ topic.name }}">Menos disso</button>
+  {% endif %}
+</div>
+<p class="notice" role="status" hidden></p>

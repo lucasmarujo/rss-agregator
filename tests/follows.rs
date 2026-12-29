@@ -5,8 +5,8 @@ use std::path::Path;
 use rss_agregator::feed::Adapter;
 use rss_agregator::pipeline::Article;
 use rss_agregator::storage::{
-    self, FollowedTopic, GoogleProfile, MAX_SOURCES, MAX_TOPICS, NewSource, SavedSource,
-    SavedTopic, SourceChoices, StoryFilter,
+    self, FollowedTopic, GoogleProfile, LoweredTopic, MAX_SOURCES, MAX_TOPICS, NewSource,
+    SavedSource, SavedTopic, SourceChoices, StoryFilter,
 };
 use rusqlite::Connection;
 
@@ -425,6 +425,26 @@ fn an_account_has_a_limit_of_topics() {
     }
     let saved = storage::create_topic(&mut connection, ANA, "Mais um", &words(&["x"]), 30).unwrap();
     assert_eq!(saved, SavedTopic::Full);
+}
+
+#[test]
+fn less_lowers_the_topic_of_one_account_down_to_zero() {
+    let mut connection = database();
+    let id = topic(&connection, ANA, "Modelos").id;
+    let of_bia = topic(&connection, BIA, "Modelos").weight;
+    storage::weigh_topic(&connection, ANA, id, 7).unwrap();
+    for (before, weight) in [(7, 2), (2, 0), (0, 0)] {
+        let lowered = storage::lower_topic(&mut connection, ANA, id).unwrap();
+        assert_eq!(lowered, Some(LoweredTopic { before, weight }));
+        assert_eq!(topic(&connection, ANA, "Modelos").weight, weight);
+    }
+    assert_eq!(topic(&connection, BIA, "Modelos").weight, of_bia);
+
+    storage::remove_topic(&connection, ANA, id, true).unwrap();
+    for missing in [id, 999] {
+        let lowered = storage::lower_topic(&mut connection, ANA, missing).unwrap();
+        assert_eq!(lowered, None);
+    }
 }
 
 #[test]

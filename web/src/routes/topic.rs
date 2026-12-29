@@ -1,5 +1,7 @@
 //! Notícias de um tema.
 
+use std::collections::HashSet;
+
 use askama::Template;
 use axum::Extension;
 use axum::extract::{Path, State};
@@ -14,6 +16,8 @@ struct TopicPage {
     current: &'static str,
     topic: Topic,
     articles: Vec<Article>,
+    /// Números das notícias que o leitor salvou.
+    saved: HashSet<u64>,
 }
 
 pub async fn show(
@@ -22,11 +26,15 @@ pub async fn show(
     Path(id): Path<String>,
 ) -> Page {
     let id = id.parse().map_err(|_| AppError::NotFound)?;
-    let (topic, articles) = read(feed, move |feed| {
+    let (topic, articles, saved) = read(feed, move |feed| {
         let Some(topic) = feed.topic(account, id)? else {
             return Ok(None);
         };
-        Ok(Some((topic, feed.articles_by_topic(account, id)?)))
+        Ok(Some((
+            topic,
+            feed.articles_by_topic(account, id)?,
+            feed.saved_ids(account)?,
+        )))
     })
     .await?
     .ok_or(AppError::NotFound)?;
@@ -34,5 +42,6 @@ pub async fn show(
         current: "",
         topic,
         articles,
+        saved,
     })
 }

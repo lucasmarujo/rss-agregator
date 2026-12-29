@@ -43,7 +43,11 @@ export async function attempt(place: HTMLElement, action: () => Promise<void>): 
 
 /** Igual a `attempt`, com o botão de enviar parado enquanto isso, para um segundo clique não repetir o pedido. */
 export async function submit(form: HTMLFormElement, place: HTMLElement, action: () => Promise<void>): Promise<void> {
-  const button = $<HTMLButtonElement>('[type="submit"]', form)!;
+  await once($('[type="submit"]', form)!, place, action);
+}
+
+/** Igual a `submit`, para um botão que não envia um formulário. */
+export async function once(button: HTMLElement, place: HTMLElement, action: () => Promise<void>): Promise<void> {
   if (button.getAttribute("aria-disabled") === "true") return;
   // Um botão desligado de verdade perderia o foco do teclado.
   button.setAttribute("aria-disabled", "true");

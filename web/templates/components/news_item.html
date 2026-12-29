@@ -2,8 +2,9 @@
   {% if let Some(topic) = item.topic %}
   <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
   {% endif %}
-  <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
+  <h3 id="title-{{ item.id }}"><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
   <p class="summary">{{ item.summary }}</p>
   <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
+  {% include "components/story_actions.html" %}
 </div>
 {% include "components/photo.html" %}
