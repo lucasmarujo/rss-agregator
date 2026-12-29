@@ -264,6 +264,8 @@ async fn topic_shows_only_its_news() {
     for text in [
         "<h1 tabindex=\"-1\">Agentes</h1>",
         "Mostra o que fala de agent, MCP ou tool use.",
+        "href=\"/topics/2/edit\">Editar tema</a>",
+        "id=\"leave-topic\" type=\"button\" data-id=\"2\" data-name=\"Agentes\"",
         "Gemini repete",
         "href=\"/articles/6\"",
         "<p class=\"topic\"><a href=\"/topics/2\">Agentes</a></p>",

@@ -9,7 +9,7 @@ import { setUpSettings } from "./settings.ts";
 import { setUpEditSource, setUpNewSource, setUpSourceList } from "./sources.ts";
 import { setUpStories } from "./stories.ts";
 import { longDate } from "./today.ts";
-import { setUpEditTopic, setUpTopicList } from "./topics.ts";
+import { setUpEditTopic, setUpTopic, setUpTopicList } from "./topics.ts";
 
 const refreshScenery = setUpScenery();
 const refreshSearch = setUpSearch();
@@ -25,6 +25,7 @@ function setUpPage(): void {
   else if ($(".source-list")) setUpSourceList();
   if ($("#edit-source")) setUpEditSource();
   if ($(".topic-list")) setUpTopicList();
+  if ($("#leave-topic")) setUpTopic();
   if ($("#edit-topic")) setUpEditTopic();
   if ($("#settings")) setUpSettings();
   if ($("#install")) setUpInstall();

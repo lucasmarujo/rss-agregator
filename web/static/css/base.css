@@ -77,7 +77,7 @@ main:has(.saved-filter [value="news"]:checked) .video, main:has(.saved-filter [v
 .source.paused .source-about { opacity: .62; }
 .source-actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px 26px; font-weight: 600; font-size: 17px; line-height: 21px; color: var(--text-muted); }
 .source-actions button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-html:not(.js) :is(.source-actions, .story-actions) button { display: none; }
+html:not(.js) :is(.source-actions, .story-actions, .topic-actions) button { display: none; }
 .source-actions a { color: var(--link); }
 .source-actions > :hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .source h2 { font-size: 32px; line-height: 35px; }
