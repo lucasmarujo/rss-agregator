@@ -1,4 +1,4 @@
-//! Notícias, fontes e temas de exemplo, até o site ser ligado à coleta.
+//! Notícias, fontes e temas de exemplo, para os testes.
 //!
 //! Os links das notícias levam à página inicial de cada fonte, não à matéria. Os dos vídeos abrem o vídeo.
 
@@ -277,7 +277,7 @@ fn news(
         title: title.into(),
         summary: summary.into(),
         detail: None,
-        topic: topic.clone(),
+        topic: Some(topic.clone()),
         source: source.clone(),
         url: url.into(),
         author: None,
@@ -307,7 +307,8 @@ mod tests {
         let feed = SampleFeed::new();
         let topics = feed.topics().unwrap();
         for article in feed.articles().unwrap() {
-            assert!(topics.contains(&article.topic), "{}", article.title);
+            let topic = article.topic.unwrap();
+            assert!(topics.contains(&topic), "{}", article.title);
         }
     }
 

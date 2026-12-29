@@ -8,7 +8,9 @@
   <h1 tabindex="-1">{{ lead.title }}</h1>
   <div class="photo"></div>
   <div class="lead-text">
-    <p class="topic"><a href="/topics/{{ lead.topic.id }}">{{ lead.topic.name }}</a></p>
+    {% if let Some(topic) = lead.topic %}
+    <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+    {% endif %}
     <p class="summary">{{ lead.summary }}</p>
     {% if let Some(detail) = lead.detail %}
     <p class="detail">{{ detail }}</p>

@@ -22,7 +22,8 @@ pub struct Article {
     pub summary: String,
     /// Uma frase a mais, que aparece na manchete do Jornal.
     pub detail: Option<String>,
-    pub topic: Topic,
+    /// Vazio quando nenhuma palavra dos temas aparece na notícia.
+    pub topic: Option<Topic>,
     pub source: Source,
     /// Endereço para ler na fonte.
     pub url: String,

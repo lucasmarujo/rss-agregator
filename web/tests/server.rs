@@ -6,6 +6,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use rss_agregator::storage;
+use rss_agregator_web::auth::{Access, Login};
 use rss_agregator_web::config::SITE_NAME;
 use rss_agregator_web::data::{FeedRepository, RepositoryError, SampleFeed};
 use rss_agregator_web::domain::{Article, Source, Topic};
@@ -18,7 +20,9 @@ async fn get(path: &'static str) -> String {
 
 async fn get_from(feed: Arc<dyn FeedRepository>, path: &'static str) -> String {
     let static_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
-    let app = routes::router(feed, &static_dir);
+    let database = storage::open(Path::new(":memory:")).unwrap();
+    let access = Arc::new(Access::new(Login::Off, false, database));
+    let app = routes::router(feed, access, &static_dir);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await });

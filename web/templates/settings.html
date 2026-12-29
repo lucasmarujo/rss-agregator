@@ -2,7 +2,7 @@
 {% block title %}Configurações{% endblock %}
 {% block content %}
 <h1 tabindex="-1">Configurações</h1>
-<p class="intro">Suas escolhas ficam salvas neste navegador, sem precisar de conta.</p>
+<p class="intro">Suas escolhas ficam salvas neste navegador.</p>
 <noscript><p class="message">Ligue o JavaScript para mudar as opções.</p></noscript>
 <form id="settings">
   <fieldset class="group">
@@ -56,4 +56,16 @@
     </div>
   </section>
 </form>
+{% if let Some(account) = account %}
+<section class="group">
+  <h2>Sua conta</h2>
+  <div class="settings-list">
+    <form class="setting" method="post" action="/logout">
+      <span class="setting-name">{{ account.name }}</span>
+      <span class="setting-about">{{ account.email }}</span>
+      <button class="button soft small" type="submit">Sair</button>
+    </form>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

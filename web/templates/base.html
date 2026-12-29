@@ -26,7 +26,7 @@
   <header class="top">
     <div class="bar">
       {% include "components/logo.html" %}
-      {% include "components/menu.html" %}
+      {% block menu %}{% include "components/menu.html" %}{% endblock %}
     </div>
     <form class="top-search" role="search">
       <input id="search" type="search" maxlength="100" placeholder="Buscar notícias" aria-label="Buscar notícias" autocomplete="off">

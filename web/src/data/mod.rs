@@ -1,6 +1,7 @@
 //! De onde vêm as notícias. As páginas só conhecem o contrato [`FeedRepository`].
 
 mod sample;
+mod stored;
 
 use std::error::Error;
 use std::fmt;
@@ -8,6 +9,7 @@ use std::fmt;
 use crate::domain::{Article, Source, Topic};
 
 pub use sample::SampleFeed;
+pub use stored::StoredFeed;
 
 pub trait FeedRepository: Send + Sync {
     /// Notícias da mais importante para a menos importante.
@@ -18,7 +20,11 @@ pub trait FeedRepository: Send + Sync {
 
     fn articles_by_topic(&self, topic_id: u64) -> Result<Vec<Article>, RepositoryError> {
         let mut articles = self.articles()?;
-        articles.retain(|item| item.topic.id == topic_id);
+        articles.retain(|item| {
+            item.topic
+                .as_ref()
+                .is_some_and(|topic| topic.id == topic_id)
+        });
         Ok(articles)
     }
 

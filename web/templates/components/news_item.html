@@ -1,5 +1,7 @@
 <div class="news-text">
-  <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
+  {% if let Some(topic) = item.topic %}
+  <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+  {% endif %}
   <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
   <p class="summary">{{ item.summary }}</p>
   <p class="meta">{{ item.source.name }}, {{ item.published }}</p>

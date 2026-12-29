@@ -3,7 +3,7 @@
 use askama::Template;
 use axum::extract::{Path, State};
 
-use super::{Feed, Page, render};
+use super::{Feed, Page, read, render};
 use crate::domain::{Article, Block};
 use crate::error::AppError;
 
@@ -19,8 +19,14 @@ struct ArticlePage {
 
 pub async fn show(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
     let id = id.parse().map_err(|_| AppError::NotFound)?;
-    let article = feed.article(id)?.ok_or(AppError::NotFound)?;
-    let mut next = feed.articles()?;
+    let (article, mut next) = read(feed, move |feed| {
+        let Some(article) = feed.article(id)? else {
+            return Ok(None);
+        };
+        Ok(Some((article, feed.articles()?)))
+    })
+    .await?
+    .ok_or(AppError::NotFound)?;
     next.retain(|item| item.id != id && !item.is_video());
     next.truncate(NEXT_ARTICLES);
     render(ArticlePage {

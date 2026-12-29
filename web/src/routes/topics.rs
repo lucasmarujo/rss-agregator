@@ -6,7 +6,7 @@ use askama::Template;
 use axum::extract::{Path, State};
 
 use super::sources::is_browser_id;
-use super::{Feed, Page, render};
+use super::{Feed, Page, read, render};
 use crate::domain::Topic;
 use crate::error::AppError;
 
@@ -20,7 +20,7 @@ struct TopicsPage {
 pub async fn show(State(feed): State<Feed>) -> Page {
     render(TopicsPage {
         current: "topics",
-        topics: feed.topics()?,
+        topics: read(feed, |feed| feed.topics()).await?,
     })
 }
 
@@ -44,10 +44,11 @@ impl EditTopicPage {
 }
 
 pub async fn edit(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
-    let topic = match id.parse() {
-        Ok(number) => feed.topic(number)?,
-        Err(_) => None,
-    };
+    let topics = read(feed, |feed| feed.topics()).await?;
+    let topic = id
+        .parse()
+        .ok()
+        .and_then(|number: u64| topics.iter().find(|topic| topic.id == number).cloned());
     if topic.is_none() && !is_browser_id(&id) {
         return Err(AppError::NotFound);
     }
@@ -55,6 +56,6 @@ pub async fn edit(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
         current: "topics",
         id,
         topic,
-        topics: feed.topics()?,
+        topics,
     })
 }

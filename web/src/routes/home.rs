@@ -3,7 +3,7 @@
 use askama::Template;
 use axum::extract::State;
 
-use super::{Feed, Page, render};
+use super::{Feed, Page, read, render};
 use crate::domain::Article;
 
 /// Notícias antes dos vídeos: uma fileira do Jornal.
@@ -22,8 +22,10 @@ struct HomePage {
 }
 
 pub async fn show(State(feed): State<Feed>) -> Page {
-    let (videos, news): (Vec<_>, Vec<_>) =
-        feed.articles()?.into_iter().partition(Article::is_video);
+    let (videos, news): (Vec<_>, Vec<_>) = read(feed, |feed| feed.articles())
+        .await?
+        .into_iter()
+        .partition(Article::is_video);
     let news_count = news.len();
     let mut news = news.into_iter();
     render(HomePage {

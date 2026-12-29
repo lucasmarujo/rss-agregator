@@ -5,7 +5,7 @@
 use askama::Template;
 use axum::extract::{Path, State};
 
-use super::{Feed, Page, render};
+use super::{Feed, Page, read, render};
 use crate::domain::{Source, Topic};
 use crate::error::AppError;
 
@@ -19,7 +19,7 @@ struct SourcesPage {
 pub async fn show(State(feed): State<Feed>) -> Page {
     render(SourcesPage {
         current: "sources",
-        sources: feed.sources()?,
+        sources: read(feed, |feed| feed.sources()).await?,
     })
 }
 
@@ -35,11 +35,12 @@ struct NewSourcePage {
 }
 
 pub async fn add(State(feed): State<Feed>) -> Page {
+    let (sources, topics) = read(feed, |feed| Ok((feed.sources()?, feed.topics()?))).await?;
     render(NewSourcePage {
         current: "sources",
         source: None,
-        sources: feed.sources()?,
-        topics: feed.topics()?,
+        sources,
+        topics,
     })
 }
 
@@ -54,10 +55,15 @@ struct EditSourcePage {
 }
 
 pub async fn edit(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
-    let source = match id.parse() {
-        Ok(id) => feed.source(id)?,
-        Err(_) => None,
-    };
+    let number = id.parse().ok();
+    let (source, topics) = read(feed, move |feed| {
+        let source = match number {
+            Some(number) => feed.source(number)?,
+            None => None,
+        };
+        Ok((source, feed.topics()?))
+    })
+    .await?;
     if source.is_none() && !is_browser_id(&id) {
         return Err(AppError::NotFound);
     }
@@ -65,7 +71,7 @@ pub async fn edit(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
         current: "sources",
         id,
         source,
-        topics: feed.topics()?,
+        topics,
     })
 }
 
