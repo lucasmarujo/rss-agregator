@@ -4,8 +4,11 @@ use rusqlite::Connection;
 
 use crate::age::age;
 use crate::feed::Adapter;
+use crate::form::MAX_NAME;
 use crate::pipeline::Preview;
-use crate::storage::{self, CardStory, ListedSource, ListedStory, NewSource, StorageError};
+use crate::storage::{
+    self, CardStory, FollowedSource, ListedSource, ListedStory, NewSource, StorageError,
+};
 
 /// Quantas notícias a lista mostra.
 const LIST_SIZE: u32 = 50;
@@ -34,9 +37,6 @@ pub struct CardView {
     pub topic: Option<String>,
 }
 
-/// Quantas letras o nome de uma fonte pode ter.
-const MAX_NAME: usize = 80;
-
 /// O que a janela de fontes mostra.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourcesView {
@@ -47,6 +47,57 @@ pub struct SourcesView {
     pub topics: Vec<(i64, String)>,
     /// Por que a última mudança não valeu, ou o que acabou de ser salvo.
     pub message: Option<String>,
+    /// A fonte que acabou de sair da lista, para a pessoa poder desfazer.
+    pub undo: Option<i64>,
+}
+
+/// Uma fonte aberta para editar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditedSource {
+    pub id: i64,
+    pub name: String,
+    /// O tipo e o endereço.
+    pub about: String,
+    pub notify_level: String,
+    pub is_channel: bool,
+    pub shorts: bool,
+    pub paused: bool,
+    /// Todos os temas da conta: o número, o nome e se está marcado.
+    pub topics: Vec<(i64, String, bool)>,
+}
+
+impl EditedSource {
+    pub fn read(
+        connection: &Connection,
+        account_id: i64,
+        source: FollowedSource,
+    ) -> Result<Self, StorageError> {
+        let topics = storage::followed_topics(connection, account_id)?;
+        Ok(Self {
+            about: format!("{}: {}", kind_label(&source.kind), source.url),
+            is_channel: source.kind == Adapter::YouTube.kind(),
+            topics: topics
+                .into_iter()
+                .map(|topic| {
+                    let chosen = source.topic_ids.contains(&topic.id);
+                    (topic.id, topic.name, chosen)
+                })
+                .collect(),
+            id: source.id,
+            name: source.name,
+            notify_level: source.notify_level,
+            shorts: !source.hide_shorts,
+            paused: source.paused,
+        })
+    }
+}
+
+fn kind_label(kind: &str) -> &'static str {
+    match Adapter::from_kind(kind) {
+        Some(Adapter::YouTube) => "YouTube",
+        Some(Adapter::HackerNews) => "Hacker News",
+        Some(Adapter::Rss) | None => "RSS",
+    }
 }
 
 /// O que o teste de um link achou.
@@ -108,6 +159,7 @@ impl SourcesView {
                 .map(|topic| (topic.id, topic.name))
                 .collect(),
             message,
+            undo: None,
         })
     }
 }
@@ -117,11 +169,7 @@ impl SourceRow {
         Self {
             id: source.id,
             name: source.name,
-            kind: match source.kind.as_str() {
-                "youtube" => "YouTube",
-                "hackernews" => "Hacker News",
-                _ => "RSS",
-            },
+            kind: kind_label(&source.kind),
             notice: match source.notify_level.as_str() {
                 _ if !source.is_on => "Pausada",
                 "tudo" => "Avisa de tudo",

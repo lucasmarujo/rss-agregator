@@ -11,13 +11,15 @@ use rusqlite::Connection;
 use tokio::sync::mpsc;
 use tokio::task::LocalSet;
 
-use super::view::{CardView, FoundSource, SourcesView, View};
+use super::view::{CardView, EditedSource, FoundSource, SourcesView, View};
 use crate::feed::Fetcher;
 use crate::notify::QuietHours;
 use crate::pipeline;
 use crate::platform;
 use crate::scheduler;
-use crate::storage::{self, CardAction, NewSource, SavedSource, SourceChoices, StorageError};
+use crate::storage::{
+    self, CardAction, FollowedSource, NewSource, SavedSource, SourceChoices, StorageError,
+};
 
 /// Quantos pedidos das janelas podem esperar na fila.
 const MAX_WAITING: usize = 16;
@@ -25,6 +27,7 @@ const MAX_WAITING: usize = 16;
 const MAX_LINK: usize = 300;
 const ALREADY_FOLLOWED: &str = "Você já segue esta fonte.";
 const FULL: &str = "Você já segue 100 fontes, que é o limite.";
+const GONE: &str = "Esta fonte não existe mais.";
 const FAILED: &str = "Algo deu errado. Tente de novo.";
 
 /// O que a thread de trabalho manda para as janelas.
@@ -38,8 +41,10 @@ pub enum Event {
     Sources(SourcesView),
     /// O que o teste deste link achou, ou por que não deu certo.
     Tested(String, Result<FoundSource, String>),
-    /// A fonte nova foi salva, e estas são as fontes agora. O erro diz por que não foi.
-    Added(Result<SourcesView, &'static str>),
+    /// A fonte que a pessoa pediu para editar.
+    Editing(EditedSource),
+    /// A mudança foi salva, e estas são as fontes agora. O erro diz por que não foi.
+    Saved(Result<SourcesView, &'static str>),
 }
 
 /// O que a pessoa fez numa janela. Os textos são o link da notícia, e os números, a fonte.
@@ -50,7 +55,18 @@ enum Command {
     ReadSources,
     UseSource(i64, bool),
     TestSource(String),
-    AddSource(NewSource, SourceChoices),
+    EditSource(i64),
+    ChangeSources(Change),
+}
+
+/// Uma mudança nas fontes da pessoa. Os números são a fonte.
+pub enum Change {
+    Add(NewSource, SourceChoices),
+    Edit(i64, SourceChoices),
+    Pause(i64, bool),
+    Remove(i64),
+    /// Desfaz a remoção.
+    Restore(i64),
 }
 
 /// Por onde as janelas falam com a thread de trabalho.
@@ -132,9 +148,14 @@ impl Worker {
         self.send(Command::TestSource(link));
     }
 
-    /// Salva a fonte testada. A resposta chega como [`Event::Added`]. Nunca espera.
-    pub fn add_source(&self, source: NewSource, choices: SourceChoices) {
-        self.send(Command::AddSource(source, choices));
+    /// Pede o que editar na fonte, que chega como [`Event::Editing`]. Nunca espera.
+    pub fn edit_source(&self, id: i64) {
+        self.send(Command::EditSource(id));
+    }
+
+    /// Muda as fontes. A resposta chega como [`Event::Saved`]. Nunca espera.
+    pub fn change_sources(&self, change: Change) {
+        self.send(Command::ChangeSources(change));
     }
 
     fn send(&self, command: Command) {
@@ -235,19 +256,29 @@ fn run(
             let message = match storage::use_source(connection, account_id, id, on)? {
                 SavedSource::Done(_) | SavedSource::AlreadyFollowed => None,
                 SavedSource::Full => Some(FULL.into()),
-                SavedSource::Unknown => Some("Esta fonte não existe mais.".into()),
+                SavedSource::Unknown => Some(GONE.into()),
             };
             // Com outras fontes, a nota das notícias muda.
             storage::update_scores(connection, account_id, now)?;
             let view = SourcesView::read(connection, account_id, message)?;
             return Ok(Some(Event::Sources(view)));
         }
-        Command::AddSource(source, choices) => {
-            let added = add(connection, account_id, &source, &choices).unwrap_or_else(|error| {
-                tracing::error!(?error, "falha ao salvar a fonte");
+        Command::EditSource(id) => {
+            return Ok(Some(match followed(connection, account_id, id)? {
+                Some(source) => Event::Editing(EditedSource::read(connection, account_id, source)?),
+                None => Event::Sources(SourcesView::read(
+                    connection,
+                    account_id,
+                    Some(GONE.into()),
+                )?),
+            }));
+        }
+        Command::ChangeSources(change) => {
+            let saved = save(connection, account_id, change, now).unwrap_or_else(|error| {
+                tracing::error!(?error, "falha ao mudar as fontes");
                 Err(FAILED)
             });
-            return Ok(Some(Event::Added(added)));
+            return Ok(Some(Event::Saved(saved)));
         }
         // Precisa da rede, então `obey` cuida dele.
         Command::TestSource(_) => {}
@@ -255,22 +286,73 @@ fn run(
     Ok(None)
 }
 
-fn add(
+fn followed(
+    connection: &Connection,
+    account_id: i64,
+    id: i64,
+) -> Result<Option<FollowedSource>, StorageError> {
+    let sources = storage::followed_sources(connection, account_id)?;
+    Ok(sources.into_iter().find(|source| source.id == id))
+}
+
+/// Faz a mudança e diz o que aconteceu. O erro de dentro é o texto que a pessoa lê.
+fn save(
     connection: &mut Connection,
     account_id: i64,
-    source: &NewSource,
-    choices: &SourceChoices,
+    change: Change,
+    now: i64,
 ) -> Result<Result<SourcesView, &'static str>, StorageError> {
-    let message = match storage::follow_new_source(connection, account_id, source, choices)? {
-        SavedSource::Done(_) => format!(
-            "{} está na sua lista. As notícias chegam em alguns minutos.",
-            choices.name
-        ),
-        SavedSource::AlreadyFollowed => return Ok(Err(ALREADY_FOLLOWED)),
-        SavedSource::Full => return Ok(Err(FULL)),
-        SavedSource::Unknown => return Ok(Err(FAILED)),
+    let mut undo = None;
+    let message = match change {
+        Change::Add(source, choices) => {
+            match storage::follow_new_source(connection, account_id, &source, &choices)? {
+                SavedSource::Done(_) => format!(
+                    "{} está na sua lista. As notícias chegam em alguns minutos.",
+                    choices.name
+                ),
+                SavedSource::AlreadyFollowed => return Ok(Err(ALREADY_FOLLOWED)),
+                SavedSource::Full => return Ok(Err(FULL)),
+                SavedSource::Unknown => return Ok(Err(FAILED)),
+            }
+        }
+        Change::Edit(id, choices) => {
+            if !storage::change_source(connection, account_id, id, &choices)? {
+                return Ok(Err(GONE));
+            }
+            format!("Mudanças em {} salvas.", choices.name)
+        }
+        Change::Pause(id, paused) => {
+            let Some(source) = followed(connection, account_id, id)? else {
+                return Ok(Err(GONE));
+            };
+            storage::pause_source(connection, account_id, id, paused)?;
+            if paused {
+                format!(
+                    "{} está pausada. As notícias dela não aparecem.",
+                    source.name
+                )
+            } else {
+                format!("{} voltou.", source.name)
+            }
+        }
+        Change::Remove(id) => {
+            let Some(source) = followed(connection, account_id, id)? else {
+                return Ok(Err(GONE));
+            };
+            storage::remove_source(connection, account_id, id)?;
+            undo = Some(id);
+            format!("{} saiu da sua lista.", source.name)
+        }
+        Change::Restore(id) => match storage::follow_source(connection, account_id, id)? {
+            SavedSource::Done(_) | SavedSource::AlreadyFollowed => String::new(),
+            SavedSource::Full => return Ok(Err(FULL)),
+            SavedSource::Unknown => return Ok(Err(GONE)),
+        },
     };
-    SourcesView::read(connection, account_id, Some(message)).map(Ok)
+    // Com outras fontes ou outros temas, a nota das notícias muda.
+    storage::update_scores(connection, account_id, now)?;
+    let view = SourcesView::read(connection, account_id, Some(message))?;
+    Ok(Ok(SourcesView { undo, ..view }))
 }
 
 /// Lembra o que as janelas mostram, para avisar só quando algo muda.
@@ -462,11 +544,8 @@ mod tests {
             topic_ids: vec![50],
         };
         let save = || {
-            let command = Command::AddSource(found.source.clone(), choices.clone());
-            match run(&mut connection.borrow_mut(), ACCOUNT, command, 100) {
-                Ok(Some(Event::Added(added))) => added,
-                other => panic!("{other:?}"),
-            }
+            let change = Change::Add(found.source.clone(), choices.clone());
+            save(&mut connection.borrow_mut(), ACCOUNT, change, 100).unwrap()
         };
         let view = save().unwrap();
         let blog = view.own.last().unwrap();
@@ -478,6 +557,58 @@ mod tests {
         let error = try_link("OpenAI").unwrap_err();
         assert_eq!(error, "Não deu certo: isto não parece um link.");
         assert!(try_link(&"a".repeat(MAX_LINK + 1)).is_err());
+    }
+
+    #[test]
+    fn edits_pauses_removes_and_restores_a_source() {
+        let mut connection = database(100);
+        let stories = |connection: &Connection| {
+            let view = View::read(connection, ACCOUNT, 100).unwrap();
+            view.stories.len()
+        };
+        let edited = |connection: &mut Connection| match run(
+            connection,
+            ACCOUNT,
+            Command::EditSource(1),
+            100,
+        ) {
+            Ok(Some(Event::Editing(source))) => source,
+            other => panic!("{other:?}"),
+        };
+        let first = edited(&mut connection);
+        assert_eq!(first.about, "RSS: https://one.example");
+        assert!(first.shorts && !first.is_channel && !first.paused);
+
+        let choices = SourceChoices {
+            name: "Renamed".into(),
+            notify_level: "nunca".into(),
+            hide_shorts: true,
+            topic_ids: vec![50],
+        };
+        let mut change = |change| save(&mut connection, ACCOUNT, change, 100).unwrap();
+        let view = change(Change::Edit(1, choices)).unwrap();
+        assert_eq!(view.own[0].name, "Renamed");
+        assert_eq!(view.own[0].notice, "Nunca avisa");
+        assert_eq!(view.message.unwrap(), "Mudanças em Renamed salvas.");
+        assert_eq!(
+            change(Change::Pause(1, true)).unwrap().own[0].notice,
+            "Pausada"
+        );
+
+        let source = edited(&mut connection);
+        assert!(source.paused && !source.shorts);
+        let chosen = source.topics.iter().filter(|topic| topic.2);
+        assert_eq!(chosen.map(|topic| topic.0).collect::<Vec<_>>(), [50]);
+        assert_eq!(stories(&connection), 0);
+
+        let mut change = |change| save(&mut connection, ACCOUNT, change, 100).unwrap();
+        change(Change::Pause(1, false)).unwrap();
+        let view = change(Change::Remove(1)).unwrap();
+        assert_eq!((view.own.len(), view.undo), (0, Some(1)));
+        assert_eq!(change(Change::Remove(1)), Err(GONE));
+        let view = change(Change::Restore(1)).unwrap();
+        assert_eq!((view.own[0].notice, view.undo), ("Nunca avisa", None));
+        assert_eq!(stories(&connection), 1);
     }
 
     #[test]

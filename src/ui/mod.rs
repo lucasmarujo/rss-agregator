@@ -118,7 +118,8 @@ pub fn run(
                 }
                 Event::Tested(link, found) => sources.show_test(&link, found),
                 Event::Sources(view) => report(sources.show(view)),
-                Event::Added(added) => report(sources.finish(added)),
+                Event::Editing(source) => sources.edit(source),
+                Event::Saved(saved) => report(sources.finish(saved)),
             }
         }
     })?;

@@ -1,7 +1,9 @@
 import { Palette, ScrollView } from "std-widgets.slint";
-import { Button, Label } from "controls.slint";
-import { Found, NewSource, Topic } from "new-source.slint";
+import { Button, Label, Link, Press } from "controls.slint";
+import { Edited, EditSource } from "edit-source.slint";
+import { Found, NewSource } from "new-source.slint";
 import { Shape } from "pixel-box.slint";
+import { Topic } from "source-fields.slint";
 import { Theme } from "theme.slint";
 
 export struct Source {
@@ -14,6 +16,8 @@ export struct Source {
     note: string,
     on: bool,
 }
+
+export enum Page { list, new, edit }
 
 component Switch inherits Rectangle {
     in property <bool> on;
@@ -95,33 +99,22 @@ component CatalogRow inherits Rectangle {
         }
     }
 
-    scope := FocusScope {
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.toggled();
-                return accept;
-            }
-            reject
+    scope := Press {
+        clicked => {
+            root.toggled();
         }
-        changed has-focus => {
-            if (self.has-focus) {
-                root.focused();
-            }
-        }
-
-        TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                root.toggled();
-            }
+        focused => {
+            root.focused();
         }
     }
 }
 
 component SourceCard inherits Rectangle {
     in property <Source> source;
+    callback edited;
+    callback focused;
 
-    height: 98px;
+    height: 124px;
     accessible-role: groupbox;
     accessible-label: root.source.name;
 
@@ -153,6 +146,19 @@ component SourceCard inherits Rectangle {
         y: 64px;
         text: root.source.notice;
     }
+
+    Link {
+        x: 14px;
+        y: 88px;
+        text: "Editar";
+        label: "Editar " + root.source.name;
+        clicked => {
+            root.edited();
+        }
+        focused => {
+            root.focused();
+        }
+    }
 }
 
 // Janela de fontes. Abre pelo ícone perto do relógio.
@@ -161,19 +167,31 @@ export component SourcesWindow inherits Window {
     in property <[Source]> catalog;
     // Por que a última mudança não valeu, ou o que acabou de ser salvo.
     in property <string> message;
+    // A última removida, para "Desfazer". Zero quando não há.
+    in property <int> undo;
     callback used(id: int, on: bool);
+    callback edit(id: int);
+    callback restored(id: int);
 
-    // Página de adicionar
-    in-out property <bool> adding;
-    in-out property <string> link;
-    in-out property <string> new-message;
-    in-out property <bool> testing;
-    in-out property <Found> found;
+    // Páginas de adicionar e editar
+    in-out property <Page> page;
+    in-out property <string> form-message;
     in property <[Topic]> topics;
-    callback tested(link: string);
-    callback saved(notify: string);
     // Voltou para a lista sem salvar.
     callback cancelled;
+
+    // Página de adicionar
+    in-out property <string> link;
+    in-out property <bool> testing;
+    in-out property <Found> found;
+    callback tested(link: string);
+    callback saved(notify: string);
+
+    // Página de editar
+    in-out property <Edited> edited;
+    callback changed-source;
+    callback paused;
+    callback removed;
 
     property <length> list-top: 116px;
     property <length> row-height: 46px;
@@ -190,9 +208,9 @@ export component SourcesWindow inherits Window {
         Palette.color-scheme = ColorScheme.light;
     }
 
-    if root.adding: NewSource {
+    if root.page == Page.new: NewSource {
         link <=> root.link;
-        message <=> root.new-message;
+        message <=> root.form-message;
         testing <=> root.testing;
         found <=> root.found;
         topics: root.topics;
@@ -203,12 +221,31 @@ export component SourcesWindow inherits Window {
             root.saved(notify);
         }
         cancelled => {
-            root.adding = false;
+            root.page = Page.list;
             root.cancelled();
         }
     }
 
-    if !root.adding: Rectangle {
+    if root.page == Page.edit: EditSource {
+        edited <=> root.edited;
+        message <=> root.form-message;
+        topics: root.topics;
+        saved => {
+            root.changed-source();
+        }
+        paused => {
+            root.paused();
+        }
+        removed => {
+            root.removed();
+        }
+        cancelled => {
+            root.page = Page.list;
+            root.cancelled();
+        }
+    }
+
+    if root.page == Page.list: Rectangle {
         Label {
             x: 48px;
             y: 14px;
@@ -221,10 +258,20 @@ export component SourcesWindow inherits Window {
         Label {
             x: 200px;
             y: 30px;
-            width: root.width - self.x - 48px;
+            width: root.width - self.x - 48px - (root.undo != 0 ? undo.width : 0px);
             text: root.message;
             font-weight: 600;
             horizontal-alignment: right;
+        }
+
+        undo := Link {
+            x: root.width - self.width - 40px;
+            y: 25px;
+            visible: root.undo != 0;
+            text: "Desfazer";
+            clicked => {
+                root.restored(root.undo);
+            }
         }
 
         Label {
@@ -254,20 +301,26 @@ export component SourcesWindow inherits Window {
             wrap: word-wrap;
         }
 
-        ScrollView {
+        cards := ScrollView {
             x: 48px;
             y: root.list-top;
             // Mais larga que os cartões, para a barra de rolagem ficar na margem.
             width: 360px;
             height: root.height - self.y - 90px;
             content-width: 340px;
-            content-height: root.own.length * 110px;
+            content-height: root.own.length * 140px - 16px;
 
             for source[index] in root.own: SourceCard {
                 x: 0;
-                y: index * 110px;
+                y: index * 140px;
                 width: 340px;
                 source: source;
+                edited => {
+                    root.edit(source.id);
+                }
+                focused => {
+                    cards.content-y = clamp(cards.content-y, -self.y, cards.height - self.y - self.height);
+                }
             }
         }
 
@@ -302,10 +355,10 @@ export component SourcesWindow inherits Window {
             strong: true;
             clicked => {
                 root.link = "";
-                root.new-message = "";
+                root.form-message = "";
                 root.testing = false;
                 root.found = { };
-                root.adding = true;
+                root.page = Page.new;
             }
         }
     }

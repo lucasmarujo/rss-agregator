@@ -1,4 +1,4 @@
-//! Janela de fontes: mostra as da pessoa, liga ou desliga as do catálogo e adiciona outras.
+//! Janela de fontes: mostra, adiciona e edita as da pessoa, e liga ou desliga as do catálogo.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
@@ -6,9 +6,10 @@ use std::rc::Rc;
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Model, ModelRc, PlatformError, SharedString, VecModel};
 
-use super::view::{FoundSource, SourceRow, SourcesView};
-use super::windows::{Found, Source, SourcesWindow, Topic};
-use super::worker::Worker;
+use super::view::{EditedSource, FoundSource, SourceRow, SourcesView};
+use super::windows::{Edited, Found, Page, Source, SourcesWindow, Topic};
+use super::worker::{Change, Worker};
+use crate::form;
 use crate::platform;
 use crate::storage::{NewSource, SourceChoices};
 
@@ -51,14 +52,11 @@ impl Sources {
         replace(&window.get_own(), view.own);
         replace(&window.get_catalog(), view.catalog);
         window.set_message(view.message.unwrap_or_default().into());
-        // Quem está adicionando não perde os temas que já marcou.
-        if !window.get_adding() {
-            let topics = view.topics.into_iter().map(|(id, name)| Topic {
-                id: id.try_into().unwrap_or_default(),
-                name: name.into(),
-                chosen: false,
-            });
-            window.set_topics(ModelRc::new(VecModel::from_iter(topics)));
+        window.set_undo(view.undo.map(number).unwrap_or_default());
+        // Quem está adicionando ou editando não perde os temas que já marcou.
+        if window.get_page() == Page::List {
+            let topics = view.topics.into_iter();
+            window.set_topics(topics_model(topics.map(|(id, name)| (id, name, false))));
         }
         if opening {
             window.show()?;
@@ -78,7 +76,7 @@ impl Sources {
         window.set_testing(false);
         match found {
             Ok(found) => {
-                window.set_new_message("Funciona. Confira e salve.".into());
+                window.set_form_message("Funciona. Confira e salve.".into());
                 let titles = found.titles.into_iter().map(SharedString::from);
                 window.set_found(Found {
                     name: (&found.source.name).into(),
@@ -87,22 +85,48 @@ impl Sources {
                 });
                 self.tested.replace(Some(found.source));
             }
-            Err(message) => window.set_new_message(message.into()),
+            Err(message) => window.set_form_message(message.into()),
         }
     }
 
-    /// Volta para a lista, já com a fonte nova, ou diz por que ela não foi salva.
-    pub fn finish(&self, added: Result<SourcesView, &'static str>) -> Result<(), PlatformError> {
+    /// Abre a página de editar, se a pessoa ainda está na lista.
+    pub fn edit(&self, source: EditedSource) {
+        let Some(window) = self.window.get() else {
+            return;
+        };
+        if window.get_page() != Page::List {
+            return;
+        }
+        window.set_topics(topics_model(source.topics.into_iter()));
+        window.set_form_message(SharedString::new());
+        window.set_edited(Edited {
+            id: number(source.id),
+            name: source.name.into(),
+            about: source.about.into(),
+            notify: source.notify_level.into(),
+            is_channel: source.is_channel,
+            shorts: source.shorts,
+            paused: source.paused,
+        });
+        window.set_page(Page::Edit);
+    }
+
+    /// Volta para a lista, já com a mudança, ou diz por que ela não foi salva.
+    pub fn finish(&self, saved: Result<SourcesView, &'static str>) -> Result<(), PlatformError> {
         let Some(window) = self.window.get() else {
             return Ok(());
         };
-        match added {
+        match saved {
             Ok(view) => {
-                window.set_adding(false);
+                window.set_page(Page::List);
                 self.show(view)
             }
             Err(message) => {
-                window.set_new_message(message.into());
+                if window.get_page() == Page::List {
+                    window.set_message(message.into());
+                } else {
+                    window.set_form_message(message.into());
+                }
                 Ok(())
             }
         }
@@ -124,19 +148,80 @@ impl Sources {
         let tested = Rc::clone(&self.tested);
         window.on_saved(move |notify| {
             if let (Some(window), Some(source)) = (weak.upgrade(), tested.borrow().clone()) {
-                let topics = window.get_topics();
-                let chosen = topics.iter().filter(|topic| topic.chosen);
                 let choices = SourceChoices {
                     name: source.name.clone(),
                     notify_level: notify.into(),
                     hide_shorts: false,
-                    topic_ids: chosen.map(|topic| topic.id.into()).collect(),
+                    topic_ids: chosen_topics(&window),
                 };
-                worker.add_source(source, choices);
+                worker.change_sources(Change::Add(source, choices));
             }
         });
+        self.connect_edit(&window);
         Ok(window)
     }
+
+    fn connect_edit(&self, window: &SourcesWindow) {
+        let worker = Rc::clone(&self.worker);
+        window.on_edit(move |id| worker.edit_source(id.into()));
+        let worker = Rc::clone(&self.worker);
+        window.on_restored(move |id| worker.change_sources(Change::Restore(id.into())));
+
+        let (weak, worker) = (window.as_weak(), Rc::clone(&self.worker));
+        window.on_changed_source(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let edited = window.get_edited();
+            match form::check_name(&edited.name) {
+                Ok(name) => {
+                    let choices = SourceChoices {
+                        name,
+                        notify_level: edited.notify.into(),
+                        hide_shorts: !edited.shorts,
+                        topic_ids: chosen_topics(&window),
+                    };
+                    worker.change_sources(Change::Edit(edited.id.into(), choices));
+                }
+                Err(message) => window.set_form_message(message.into()),
+            }
+        });
+
+        let (weak, worker) = (window.as_weak(), Rc::clone(&self.worker));
+        window.on_paused(move || {
+            if let Some(window) = weak.upgrade() {
+                let edited = window.get_edited();
+                worker.change_sources(Change::Pause(edited.id.into(), !edited.paused));
+            }
+        });
+
+        let (weak, worker) = (window.as_weak(), Rc::clone(&self.worker));
+        window.on_removed(move || {
+            if let Some(window) = weak.upgrade() {
+                worker.change_sources(Change::Remove(window.get_edited().id.into()));
+            }
+        });
+    }
+}
+
+fn topics_model(topics: impl Iterator<Item = (i64, String, bool)>) -> ModelRc<Topic> {
+    let topics = topics.map(|(id, name, chosen)| Topic {
+        id: number(id),
+        name: name.into(),
+        chosen,
+    });
+    ModelRc::new(VecModel::from_iter(topics))
+}
+
+fn chosen_topics(window: &SourcesWindow) -> Vec<i64> {
+    let topics = window.get_topics();
+    let chosen = topics.iter().filter(|topic| topic.chosen);
+    chosen.map(|topic| topic.id.into()).collect()
+}
+
+/// Os números das fontes e dos temas começam em 1 e nunca chegam perto do limite.
+fn number(id: i64) -> i32 {
+    id.try_into().unwrap_or_default()
 }
 
 /// Troca só as linhas que mudaram, para o teclado continuar na mesma.
@@ -179,8 +264,7 @@ fn bring_to_front(window: &SourcesWindow) -> Result<(), PlatformError> {
 impl From<SourceRow> for Source {
     fn from(row: SourceRow) -> Self {
         Self {
-            // Os números das fontes começam em 1 e nunca chegam perto do limite.
-            id: row.id.try_into().unwrap_or_default(),
+            id: number(row.id),
             name: row.name.into(),
             kind: row.kind.into(),
             notice: row.notice.into(),

@@ -1,0 +1,123 @@
+import { Button, Field, Label } from "controls.slint";
+import { SourceFields, Topic } from "source-fields.slint";
+import { Theme } from "theme.slint";
+
+// A fonte aberta para editar, com o que a pessoa já mudou.
+export struct Edited {
+    id: int,
+    name: string,
+    // De onde ela vem.
+    about: string,
+    notify: string,
+    is-channel: bool,
+    shorts: bool,
+    paused: bool,
+}
+
+// Página de editar fonte, dentro da janela de fontes.
+export component EditSource inherits Rectangle {
+    in-out property <Edited> edited;
+    in-out property <string> message;
+    in property <[Topic]> topics;
+    callback saved;
+    callback paused;
+    callback removed;
+    callback cancelled;
+
+    property <length> left: min(500px, root.width - 96px);
+
+    init => {
+        field.focus();
+    }
+
+    Label {
+        x: 48px;
+        y: 14px;
+        text: "Editar fonte";
+        font-size: 36px;
+        font-weight: 700;
+    }
+
+    pause := Button {
+        x: remove.x - self.width - 8px;
+        y: 20px;
+        text: root.edited.paused ? "Retomar fonte" : "Pausar fonte";
+        clicked => {
+            root.paused();
+        }
+    }
+
+    remove := Button {
+        x: root.width - self.width - 48px;
+        y: 20px;
+        text: "Remover fonte";
+        clicked => {
+            root.removed();
+        }
+    }
+
+    Label {
+        x: 48px;
+        y: 76px;
+        text: "Nome";
+        color: Theme.text-muted;
+        font-size: 17px;
+        accessible-role: none;
+    }
+
+    field := Field {
+        x: 48px;
+        y: 106px;
+        width: root.left;
+        label: "Nome";
+        text <=> root.edited.name;
+        edited => {
+            root.message = "";
+        }
+        accepted => {
+            root.saved();
+        }
+    }
+
+    Label {
+        x: 48px;
+        y: 162px;
+        width: root.width - 96px;
+        text: root.message != "" ? root.message : root.edited.about;
+        color: root.message != "" ? Theme.text : Theme.text-muted;
+        font-weight: root.message != "" ? 600 : 400;
+        accessible-role: text;
+    }
+
+    SourceFields {
+        x: 48px;
+        y: 212px;
+        width: root.left + 20px;
+        height: root.height - self.y - 90px;
+        topics: root.topics;
+        notify <=> root.edited.notify;
+        has-shorts: root.edited.is-channel;
+        shorts <=> root.edited.shorts;
+    }
+
+    save := Button {
+        x: 48px;
+        y: root.height - 72px;
+        height: 48px;
+        text: "Salvar mudanças";
+        strong: true;
+        clicked => {
+            root.saved();
+        }
+    }
+
+    Button {
+        x: save.x + save.width + 8px;
+        y: save.y;
+        height: 48px;
+        text: "Cancelar";
+        clicked => {
+            root.cancelled();
+        }
+    }
+}

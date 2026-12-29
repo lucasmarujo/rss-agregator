@@ -8,7 +8,69 @@ export component Label inherits Text {
     overflow: elide;
 }
 
-// O desenho e o teclado dos botões. Quem usa diz o que ele é para os leitores de tela.
+// Clique, espaço ou Enter, para o que se comporta como botão.
+export component Press inherits FocusScope {
+    callback clicked;
+    // O teclado chegou aqui.
+    callback focused;
+
+    key-pressed(event) => {
+        if (event.text == " " || event.text == Key.Return) {
+            root.clicked();
+            return accept;
+        }
+        reject
+    }
+    changed has-focus => {
+        if (self.has-focus) {
+            root.focused();
+        }
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Botão que é só uma palavra. `label` é o que o leitor de tela diz.
+export component Link inherits Rectangle {
+    in property <string> text;
+    in property <string> label: root.text;
+    callback clicked;
+    callback focused;
+
+    width: word.preferred-width + 16px;
+    height: 30px;
+    border-width: scope.has-focus ? 3px : 0px;
+    border-color: Theme.focus;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    word := Label {
+        text: root.text;
+        color: Theme.link;
+        font-weight: 600;
+        accessible-role: none;
+    }
+
+    scope := Press {
+        clicked => {
+            root.clicked();
+        }
+        focused => {
+            root.focused();
+        }
+    }
+}
+
+// O desenho dos botões. Quem usa diz o que ele é para os leitores de tela.
 component Plate inherits Rectangle {
     in property <string> text;
     in property <bool> strong;
@@ -45,27 +107,13 @@ component Plate inherits Rectangle {
         border-color: Theme.focus;
     }
 
-    scope := FocusScope {
+    scope := Press {
         enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
-            }
-            reject
+        clicked => {
+            root.clicked();
         }
-        changed has-focus => {
-            if (self.has-focus) {
-                root.focused();
-            }
-        }
-
-        TouchArea {
-            enabled: root.enabled;
-            mouse-cursor: pointer;
-            clicked => {
-                root.clicked();
-            }
+        focused => {
+            root.focused();
         }
     }
 }
