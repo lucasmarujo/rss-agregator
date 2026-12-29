@@ -14,34 +14,72 @@ use std::path::Path;
 use std::sync::Arc;
 
 use askama::Template;
+use axum::extract::FromRef;
 use axum::response::Html;
-use axum::routing::{get, post};
-use axum::{Router, middleware};
+use axum::routing::{get, post, put};
+use axum::{Extension, Router, middleware};
 use tower_http::services::ServeDir;
 
 use crate::auth::Access;
-use crate::data::{FeedRepository, RepositoryError};
-use crate::error::AppError;
+use crate::data::{AccountChoices, FeedRepository, RepositoryError};
+use crate::error::{AppError, Refusal};
 
 type Feed = Arc<dyn FeedRepository>;
+type Choices = Arc<AccountChoices>;
 type Page = Result<Html<String>, AppError>;
 
-pub fn router(feed: Feed, access: Arc<Access>, static_dir: &Path) -> Router {
+/// Número da conta de quem fez o pedido. Só existe depois de `login::require_account`.
+#[derive(Clone, Copy)]
+struct Reader(i64);
+
+/// O que as páginas leem e o que elas mudam. Cada rota pede só a parte que usa.
+#[derive(Clone)]
+struct Data {
+    feed: Feed,
+    choices: Choices,
+}
+
+impl FromRef<Data> for Feed {
+    fn from_ref(data: &Data) -> Self {
+        Arc::clone(&data.feed)
+    }
+}
+
+impl FromRef<Data> for Choices {
+    fn from_ref(data: &Data) -> Self {
+        Arc::clone(&data.choices)
+    }
+}
+
+pub fn router(feed: Feed, choices: Choices, access: Arc<Access>, static_dir: &Path) -> Router {
     let pages = Router::new()
         .route("/", get(home::show))
         .route("/articles/{id}", get(article::show))
-        .route("/topics", get(topics::show))
-        .route("/topics/{id}", get(topic::show))
+        .route("/topics", get(topics::show).post(topics::create))
+        .route(
+            "/topics/{id}",
+            get(topic::show).put(topics::change).delete(topics::remove),
+        )
         .route("/topics/{id}/edit", get(topics::edit))
-        .route("/sources", get(sources::show))
+        .route("/topics/{id}/weight", put(topics::weigh))
+        .route("/topics/{id}/enabled", put(topics::turn))
+        .route("/topics/{id}/restore", put(topics::restore))
+        .route("/sources", get(sources::show).post(sources::create))
+        .route("/sources/test", post(sources::test))
         .route("/sources/new", get(sources::add))
+        .route(
+            "/sources/{id}",
+            put(sources::change).delete(sources::remove),
+        )
         .route("/sources/{id}/edit", get(sources::edit))
+        .route("/sources/{id}/follow", put(sources::follow))
+        .route("/sources/{id}/paused", put(sources::pause))
         .route("/settings", get(settings::show))
         .route_layer(middleware::from_fn_with_state(
             Arc::clone(&access),
             login::require_account,
         ))
-        .with_state(feed);
+        .with_state(Data { feed, choices });
     let login = Router::new()
         .route("/login", get(login::show))
         .route("/auth/google", post(login::start))
@@ -63,10 +101,24 @@ async fn read<T: Send + 'static>(
     feed: Feed,
     query: impl FnOnce(&dyn FeedRepository) -> Result<T, RepositoryError> + Send + 'static,
 ) -> Result<T, AppError> {
-    let result = tokio::task::spawn_blocking(move || query(&*feed))
+    Ok(blocking(move || query(&*feed)).await?)
+}
+
+/// Grava uma mudança da conta, também fora da thread que atende os pedidos.
+async fn save<T: Send + 'static>(
+    choices: Choices,
+    Extension(Reader(account)): Extension<Reader>,
+    action: impl FnOnce(&AccountChoices, i64) -> Result<T, RepositoryError> + Send + 'static,
+) -> Result<T, Refusal> {
+    Ok(blocking(move || action(&choices, account)).await?)
+}
+
+async fn blocking<T: Send + 'static>(
+    action: impl FnOnce() -> Result<T, RepositoryError> + Send + 'static,
+) -> Result<T, RepositoryError> {
+    tokio::task::spawn_blocking(action)
         .await
-        .map_err(|error| RepositoryError(error.to_string()))?;
-    Ok(result?)
+        .map_err(|error| RepositoryError(error.to_string()))?
 }
 
 fn render(template: impl Template) -> Page {

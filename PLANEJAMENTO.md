@@ -639,12 +639,17 @@ erDiagram
 | Índice | Para quê |
 |---|---|
 | `source(enabled, next_fetch_at)` | Achar fontes vencidas |
-| `article(canonical_url)` único | Barrar repetidas |
+| `article(source_id, canonical_url)` único | Barrar o mesmo link na mesma fonte |
+| `article(canonical_url)` | Juntar numa notícia o mesmo link de várias fontes |
+| `article(source_id, published_at)` | Ler as notícias das fontes de uma conta |
+| `article(image_tries, published_at)`, só sem foto | Achar de quais notícias buscar a foto |
 | `article(source_id, external_id)` único | Barrar o mesmo item da mesma fonte |
 | `article(story_id)` | Listar as fontes de uma notícia |
 | `story(first_seen_at, id)` | Paginar a lista por data |
 | `story_topic(topic_id, story_id)` | Filtrar por tema |
 | `notification(shown_at)` | Contar avisos da última hora |
+| `account_source(source_id, removed, paused)` | Saber se alguém ainda segue uma fonte |
+| `topic(account_id)` | Listar os temas de uma conta |
 | `filtered_article(filtered_at)` | Apagar o que foi barrado há mais de 30 dias |
 
 ### Regras do banco
@@ -655,6 +660,9 @@ erDiagram
 - Apagar notícias com mais de 30 dias, menos as salvas. O que o filtro de assunto barrou também sai depois de 30 dias.
 - Em `SOURCE`: `kind` é o adaptador (`rss`, `youtube`, `x`, `github`, `hackernews`), `origin` é `catalogo` ou `usuario`, `external_ref` guarda o identificador na plataforma (id do canal, @ do perfil) e `notify_level` é `tudo`, `importante` ou `nunca`. Configuração específica de adaptador vai num campo JSON versionado, não em colunas novas a cada plataforma.
 - As contas do site ficam em `ACCOUNT` e `SESSION`, vazias no desktop. Da sessão, só o resumo do código é guardado.
+- O que cada conta segue fica em `ACCOUNT_SOURCE`, `ACCOUNT_TOPIC` e `ACCOUNT_SOURCE_TOPIC`. A fonte é buscada uma vez só, mesmo com muitas contas seguindo. Um tema pronto que a pessoa edita vira uma cópia dela.
+- No máximo 100 fontes e 50 temas por conta.
+- Quando o feed não manda a foto, o site abre a página da notícia e usa a imagem de compartilhamento dela (`og:image`). São até 3 tentativas por notícia.
 - Quando os bots entrarem, entram `DELIVERY_CHANNEL` (desktop, web, telegram, whatsapp, mcp) e `DELIVERY` (item × canal, com estado e horário), para nenhum canal repetir item e as ações valerem em todos. Essas tabelas não existem no MVP local.
 
 ## 9. Segurança e privacidade
@@ -752,9 +760,6 @@ Conferido no código em 29/12/2026.
 
 **No site**
 
-- Salvar fontes e temas na conta. Hoje as mudanças ficam no navegador e não alteram as notícias, que são iguais para todos.
-- Buscar de verdade a fonte adicionada, com o teste antes de salvar (seção 6.2).
-- Mostrar as fotos das notícias. O endereço delas já está no banco.
 - Salvar notícia e "menos disso".
 
 **No desktop**

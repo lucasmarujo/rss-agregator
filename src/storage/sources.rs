@@ -53,7 +53,8 @@ pub fn add_source(connection: &Connection, source: &NewSource) -> Result<bool, S
 
 /// Lista as fontes vencidas, começando pela que espera há mais tempo.
 ///
-/// Fonte de uma plataforma que ainda não sabemos ler fica de fora.
+/// Fonte de uma plataforma que ainda não sabemos ler fica de fora, e também a que alguém
+/// adicionou pelo site e ninguém mais segue.
 pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, StorageError> {
     let mut statement = connection.prepare_cached(
         "SELECT id, url, etag, last_modified, content_hash, failure_count,
@@ -62,6 +63,10 @@ pub fn due_sources(connection: &Connection, now: i64) -> Result<Vec<DueSource>, 
                 coalesce(settings ->> 'only_ai', 0)
          FROM source
          WHERE enabled = 1 AND next_fetch_at <= ?1
+           AND (origin = 'catalogo'
+                OR NOT EXISTS (SELECT 1 FROM account_source WHERE source_id = source.id)
+                OR EXISTS (SELECT 1 FROM account_source
+                           WHERE source_id = source.id AND removed = 0 AND paused = 0))
          ORDER BY next_fetch_at, id",
     )?;
     let sources = statement.query_map([now], |row| {

@@ -6,11 +6,12 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use rss_agregator::feed::Fetcher;
 use rss_agregator::storage;
 use rss_agregator_web::auth::{Access, Login};
 use rss_agregator_web::config::SITE_NAME;
-use rss_agregator_web::data::{FeedRepository, RepositoryError, SampleFeed};
-use rss_agregator_web::domain::{Article, Source, Topic};
+use rss_agregator_web::data::{AccountChoices, FeedRepository, RepositoryError, SampleFeed};
+use rss_agregator_web::domain::{Article, ReadySource, Source, Topic};
 use rss_agregator_web::routes;
 use tokio::net::TcpListener;
 
@@ -20,9 +21,10 @@ async fn get(path: &'static str) -> String {
 
 async fn get_from(feed: Arc<dyn FeedRepository>, path: &'static str) -> String {
     let static_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
-    let database = storage::open(Path::new(":memory:")).unwrap();
-    let access = Arc::new(Access::new(Login::Off, false, database));
-    let app = routes::router(feed, access, &static_dir);
+    let database = || storage::open(Path::new(":memory:")).unwrap();
+    let access = Arc::new(Access::new(Login::Off, false, database()));
+    let choices = Arc::new(AccountChoices::new(database(), Fetcher::new().unwrap()));
+    let app = routes::router(feed, choices, access, &static_dir);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await });
@@ -123,10 +125,10 @@ async fn unknown_page_answers_404() {
         "/topics/abc",
         "/topics/999/edit",
         "/topics/abc/edit",
-        "/topics/n/edit",
+        "/topics/n1/edit",
         "/sources/999/edit",
         "/sources/abc/edit",
-        "/sources/n/edit",
+        "/sources/n1/edit",
     ] {
         let response = get(path).await;
         assert!(response.starts_with("HTTP/1.1 404 Not Found"), "{response}");
@@ -170,15 +172,19 @@ impl FakeFeed {
 }
 
 impl FeedRepository for FakeFeed {
-    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+    fn articles(&self, _account: i64) -> Result<Vec<Article>, RepositoryError> {
         self.answer()
     }
 
-    fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
+    fn ready_sources(&self, _account: i64) -> Result<Vec<ReadySource>, RepositoryError> {
         self.answer()
     }
 
-    fn topics(&self) -> Result<Vec<Topic>, RepositoryError> {
+    fn sources(&self, _account: i64) -> Result<Vec<Source>, RepositoryError> {
+        self.answer()
+    }
+
+    fn topics(&self, _account: i64) -> Result<Vec<Topic>, RepositoryError> {
         self.answer()
     }
 }
@@ -246,7 +252,7 @@ async fn topic_names_link_to_their_page() {
 #[tokio::test]
 async fn topics_lists_every_topic_with_its_weight() {
     let response = get("/topics").await;
-    for topic in SampleFeed::new().topics().unwrap() {
+    for topic in SampleFeed::new().topics(1).unwrap() {
         let link = format!("<a href=\"/topics/{}\">{}</a>", topic.id, topic.name);
         assert!(response.contains(&link), "faltou {link} em {response}");
     }
@@ -276,24 +282,16 @@ async fn edit_topic_page_fills_the_form() {
         "value=\"Agentes\"",
         "value=\"agent, MCP, tool use\"",
         "min=\"0\" max=\"40\" value=\"30\"",
-        "data-name=\"Modelos\"",
+        "data-name=\"Agentes\"",
     ] {
         assert!(response.contains(text), "faltou {text:?} em {response}");
     }
 }
 
 #[tokio::test]
-async fn edit_page_waits_for_the_browser_when_the_topic_is_there() {
-    let response = get("/topics/n1/edit").await;
-    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
-    assert!(response.contains("Este tema não está salvo neste navegador."));
-    assert!(response.contains("data-id=\"n1\""), "{response}");
-}
-
-#[tokio::test]
 async fn sources_lists_every_source() {
     let response = get("/sources").await;
-    for source in SampleFeed::new().sources().unwrap() {
+    for source in SampleFeed::new().sources(1).unwrap() {
         let title = format!("<h2>{}</h2>", source.name);
         assert!(response.contains(&title), "faltou {title} em {response}");
     }
@@ -321,7 +319,8 @@ async fn new_source_page_has_the_form_choices() {
     let response = get("/sources/new").await;
     for text in [
         "Cole o link ou o @. Testamos antes de salvar.",
-        "data-link=\"youtube.com/@lucas.marujo\"",
+        "aria-label=\"Seguir arXiv cs.AI\"",
+        "name=\"shorts\" checked>",
         "<span>Agentes</span>",
         "value=\"important\" checked><span>Só o importante</span>",
     ] {
@@ -338,18 +337,10 @@ async fn edit_source_page_fills_the_form() {
         "value=\"1\"><span>Modelos</span>",
         "value=\"all\" checked>",
         "name=\"shorts\">",
-        "name=\"lives\" checked>",
+        "data-channel",
     ] {
         assert!(response.contains(text), "faltou {text:?} em {response}");
     }
-}
-
-#[tokio::test]
-async fn edit_page_waits_for_the_browser_when_the_source_is_there() {
-    let response = get("/sources/n1/edit").await;
-    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
-    assert!(response.contains("Esta fonte não está salva neste navegador."));
-    assert!(response.contains("data-id=\"n1\""), "{response}");
 }
 
 #[tokio::test]
@@ -419,4 +410,24 @@ async fn menu_marks_only_the_current_page() {
         assert!(!rest.contains("aria-current"), "{path} marcou duas abas");
     }
     assert!(!get("/nao-existe").await.contains("aria-current"));
+}
+
+#[tokio::test]
+async fn news_show_the_photo_of_the_source() {
+    let photo = "<img src=\"https://images.example/lead.jpg?w=1&#38;h=2\" alt=\"\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">";
+    let home = get("/").await;
+    // A manchete e a cópia dela que a busca usa.
+    assert_eq!(home.matches(photo).count(), 2, "{home}");
+    assert!(home.contains("https://i.ytimg.com/vi/sIHSBcusXvQ/hqdefault.jpg"));
+    assert!(get("/articles/1").await.contains(photo));
+}
+
+#[tokio::test]
+async fn news_without_a_photo_leave_no_empty_frame() {
+    for path in ["/articles/7", "/topics/6"] {
+        let response = get(path).await;
+        assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+        assert!(!response.contains("article-photo"), "{path}");
+        assert!(!response.contains("<div class=\"photo\"></div>"), "{path}");
+    }
 }

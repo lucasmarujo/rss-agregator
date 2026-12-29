@@ -1,7 +1,8 @@
 //! Gravação dos artigos.
 
-use rusqlite::{Connection, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
+use super::images::MAX_IMAGE_TRIES;
 use super::{StorageError, topics};
 use crate::pipeline::{Article, SIMILAR_WINDOW, TitleIndex};
 
@@ -10,9 +11,9 @@ const KEEP: i64 = 30 * 24 * 60 * 60;
 
 /// Grava os artigos novos de uma fonte e devolve quantos entraram.
 ///
-/// Fica de fora o que já está ou já esteve no banco, pelo link ou pelo identificador da
-/// fonte, e o que foi publicado há mais de 30 dias.
-/// Título parecido com o de outro artigo entra na mesma notícia.
+/// Fica de fora o que esta fonte já mandou, pelo link ou pelo identificador, o que já foi
+/// apagado e o que foi publicado há mais de 30 dias.
+/// Link igual ou título parecido com o de outro artigo entra na mesma notícia.
 /// Recebe a transação para quem chama gravar tudo da fonte de uma vez só.
 pub fn save_articles(
     transaction: &Transaction<'_>,
@@ -21,16 +22,20 @@ pub fn save_articles(
     now: i64,
 ) -> Result<usize, StorageError> {
     let mut is_known = transaction.prepare_cached(
-        "SELECT EXISTS (SELECT 1 FROM article WHERE canonical_url = ?1)
+        "SELECT EXISTS (SELECT 1 FROM article WHERE source_id = ?2 AND canonical_url = ?1)
              OR EXISTS (SELECT 1 FROM article WHERE source_id = ?2 AND external_id = ?3)
              OR EXISTS (SELECT 1 FROM expired_link WHERE canonical_url = ?1)",
     )?;
+    let mut story_of_link = transaction
+        .prepare_cached("SELECT story_id FROM article WHERE canonical_url = ?1 LIMIT 1")?;
     let mut insert_story =
         transaction.prepare_cached("INSERT INTO story (title, first_seen_at) VALUES (?1, ?2)")?;
     let mut insert_article = transaction.prepare_cached(
         "INSERT INTO article (source_id, story_id, external_id, canonical_url, title,
-                              summary, author, image_url, published_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                              summary, author, image_url, published_at, image_tries)
+         SELECT id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                iif(coalesce(settings ->> 'page_image', 1), 0, ?10)
+         FROM source WHERE id = ?1",
     )?;
 
     let matcher = topics::matcher(transaction)?;
@@ -61,7 +66,10 @@ pub fn save_articles(
             // O primeiro artigo novo é o mais antigo deles.
             None => titles.insert(titles_since(transaction, date - SIMILAR_WINDOW)?),
         };
-        let story_id = match titles.find(date, &article.title) {
+        let same_link = story_of_link
+            .query_row([&article.canonical_url], |row| row.get(0))
+            .optional()?;
+        let story_id = match same_link.or_else(|| titles.find(date, &article.title)) {
             Some(story_id) => story_id,
             None => insert_story.insert(params![article.title, now])?,
         };
@@ -76,6 +84,7 @@ pub fn save_articles(
             article.author,
             article.image_url,
             article.published_at,
+            MAX_IMAGE_TRIES,
         ])?;
         let summary = article.summary.as_deref().unwrap_or_default();
         topics::tag(transaction, &matcher, story_id, &article.title, summary)?;

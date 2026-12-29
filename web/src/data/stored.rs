@@ -13,7 +13,7 @@ use rss_agregator::storage::{
 use rusqlite::Connection;
 
 use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Notify, Source, SourceKind, Topic};
+use crate::domain::{Article, Notify, ReadySource, Source, SourceKind, Topic};
 
 /// Quantas notícias uma página mostra, no máximo.
 const PAGE_SIZE: u32 = 50;
@@ -58,12 +58,18 @@ impl StoredFeed {
         Ok(query(&connection)?)
     }
 
-    fn stories(&self, filter: StoryFilter, limit: u32) -> Result<Vec<Article>, RepositoryError> {
+    fn stories(
+        &self,
+        account: i64,
+        filter: StoryFilter,
+        limit: u32,
+    ) -> Result<Vec<Article>, RepositoryError> {
+        let now = unix_now();
         let (stories, sources, topics) = self.read(|connection| {
             Ok((
-                storage::top_stories(connection, filter, limit)?,
-                storage::followed_sources(connection)?,
-                storage::followed_topics(connection)?,
+                storage::top_stories(connection, account, filter, limit, now)?,
+                storage::followed_sources(connection, account)?,
+                storage::followed_topics(connection, account)?,
             ))
         })?;
         let sources: HashMap<i64, Source> = sources
@@ -74,7 +80,6 @@ impl StoredFeed {
             .into_iter()
             .map(|topic| (topic.id, topic.into()))
             .collect();
-        let now = unix_now();
         Ok(stories
             .into_iter()
             .filter_map(|story| {
@@ -87,35 +92,46 @@ impl StoredFeed {
 }
 
 impl FeedRepository for StoredFeed {
-    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
-        self.stories(StoryFilter::All, PAGE_SIZE)
+    fn articles(&self, account: i64) -> Result<Vec<Article>, RepositoryError> {
+        self.stories(account, StoryFilter::All, PAGE_SIZE)
     }
 
-    fn article(&self, id: u64) -> Result<Option<Article>, RepositoryError> {
+    fn article(&self, account: i64, id: u64) -> Result<Option<Article>, RepositoryError> {
         let Ok(id) = i64::try_from(id) else {
             return Ok(None);
         };
-        Ok(self.stories(StoryFilter::Story(id), 1)?.pop())
+        Ok(self.stories(account, StoryFilter::Story(id), 1)?.pop())
     }
 
-    fn articles_by_topic(&self, topic_id: u64) -> Result<Vec<Article>, RepositoryError> {
+    fn articles_by_topic(
+        &self,
+        account: i64,
+        topic_id: u64,
+    ) -> Result<Vec<Article>, RepositoryError> {
         let Ok(id) = i64::try_from(topic_id) else {
             return Ok(Vec::new());
         };
-        self.stories(StoryFilter::Topic(id), PAGE_SIZE)
+        self.stories(account, StoryFilter::Topic(id), PAGE_SIZE)
     }
 
-    fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
-        let sources = self.read(storage::followed_sources)?;
+    fn sources(&self, account: i64) -> Result<Vec<Source>, RepositoryError> {
+        let sources = self.read(|connection| storage::followed_sources(connection, account))?;
+        Ok(sources.into_iter().map(Source::from).collect())
+    }
+
+    fn ready_sources(&self, account: i64) -> Result<Vec<ReadySource>, RepositoryError> {
+        let sources = self.read(|connection| storage::ready_sources(connection, account))?;
         Ok(sources
             .into_iter()
-            .filter(|source| source.enabled)
-            .map(Source::from)
+            .map(|source| ReadySource {
+                id: source.id.unsigned_abs(),
+                name: source.name,
+            })
             .collect())
     }
 
-    fn topics(&self) -> Result<Vec<Topic>, RepositoryError> {
-        let topics = self.read(storage::followed_topics)?;
+    fn topics(&self, account: i64) -> Result<Vec<Topic>, RepositoryError> {
+        let topics = self.read(|connection| storage::followed_topics(connection, account))?;
         Ok(topics.into_iter().map(Topic::from).collect())
     }
 }
@@ -146,9 +162,13 @@ impl From<FollowedSource> for Source {
                 "nunca" => Notify::Never,
                 _ => Notify::Important,
             },
-            topic_ids: Vec::new(),
+            topic_ids: source
+                .topic_ids
+                .iter()
+                .map(|id| id.unsigned_abs())
+                .collect(),
             shorts: !source.hide_shorts,
-            lives: true,
+            paused: source.paused,
         }
     }
 }
@@ -160,6 +180,7 @@ impl From<FollowedTopic> for Topic {
             name: topic.name,
             keywords: topic.keywords,
             weight: topic.weight,
+            enabled: topic.enabled,
         }
     }
 }
@@ -174,6 +195,8 @@ fn article(story: ReadStory, source: Source, topic: Option<Topic>, now: i64) -> 
         source,
         url: story.link,
         author: story.author,
+        // Numa página segura, o navegador bloqueia ou troca o endereço sem HTTPS.
+        image: story.image_url.filter(|url| url.starts_with("https://")),
         published: age(now - story.date),
         published_full: full_date(story.date),
         blocks: Vec::new(),
@@ -181,7 +204,7 @@ fn article(story: ReadStory, source: Source, topic: Option<Topic>, now: i64) -> 
     }
 }
 
-/// Deixa o endereço como em `ts/link.ts`: sem "https://", sem "www." e sem a barra do fim.
+/// Deixa o endereço curto: sem "https://", sem "www." e sem a barra do fim.
 fn short_link(url: &str) -> String {
     let link = url.split_once("://").map_or(url, |(_, link)| link);
     let link = link.strip_prefix("www.").unwrap_or(link);
@@ -216,7 +239,7 @@ mod tests {
     }
 
     #[test]
-    fn shortens_the_link_like_the_browser() {
+    fn shortens_the_link() {
         for (url, link) in [
             ("https://www.theverge.com/rss/", "theverge.com/rss"),
             ("https://example.com", "example.com"),

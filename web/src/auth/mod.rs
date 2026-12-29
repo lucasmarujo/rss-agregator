@@ -57,6 +57,11 @@ impl Access {
         self.with(|connection| storage::account_of_session(connection, &token.hash(), now))
     }
 
+    /// A conta de quem usa o site sem login, neste computador.
+    pub fn local_account(&self, now: i64) -> Result<i64, StorageError> {
+        self.with(|connection| storage::local_account(connection, now))
+    }
+
     pub fn sign_out(&self, token: &Token) -> Result<(), StorageError> {
         self.with(|connection| storage::close_session(connection, &token.hash()))
     }

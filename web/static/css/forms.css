@@ -17,6 +17,10 @@
 .link-form .field { flex: 0 1 calc(100% - 124px); min-width: 0; }
 .link-form .button { padding: 16px 18px; }
 .help { margin-top: 14px; font-size: 17.5px; line-height: 22px; color: var(--text-muted); }
+.found { margin: -10px 0 26px; padding-left: 20px; list-style: square; font-size: 17.5px; line-height: 26px; color: var(--text-muted); overflow-wrap: anywhere; }
+.ready { margin-top: 56px; }
+.ready .source { min-height: 76px; }
+[type="submit"][aria-disabled="true"] { opacity: .55; cursor: progress; }
 .options { display: flex; flex-wrap: wrap; gap: 8px; }
 .option { position: relative; }
 .option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }

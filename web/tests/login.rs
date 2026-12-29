@@ -9,9 +9,10 @@ use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use reqwest::{Client, Response, Url, redirect};
+use rss_agregator::feed::Fetcher;
 use rss_agregator::storage;
 use rss_agregator_web::auth::{Access, Endpoints, Google, Login};
-use rss_agregator_web::data::SampleFeed;
+use rss_agregator_web::data::{AccountChoices, SampleFeed};
 use rss_agregator_web::routes;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
@@ -85,10 +86,12 @@ async fn profile(headers: HeaderMap) -> impl IntoResponse {
 
 async fn site_with(login: Login) -> String {
     let static_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
-    let database = storage::open(Path::new(":memory:")).unwrap();
-    let access = Arc::new(Access::new(login, true, database));
+    let database = || storage::open(Path::new(":memory:")).unwrap();
+    let access = Arc::new(Access::new(login, true, database()));
+    let choices = AccountChoices::new(database(), Fetcher::new().unwrap());
     serve(routes::router(
         Arc::new(SampleFeed::new()),
+        Arc::new(choices),
         access,
         &static_dir,
     ))

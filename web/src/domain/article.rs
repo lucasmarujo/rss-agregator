@@ -28,6 +28,8 @@ pub struct Article {
     /// Endereço para ler na fonte.
     pub url: String,
     pub author: Option<String>,
+    /// Endereço da foto, no site da fonte.
+    pub image: Option<String>,
     /// Data curta, como "há 1 h".
     pub published: String,
     /// Data completa, quando a fonte informa.

@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use rss_agregator::feed::{Adapter, Validators};
 use rss_agregator::pipeline::Article;
-use rss_agregator::storage::{self, DueSource, NewSource, StorageError};
-use rusqlite::Connection;
+use rss_agregator::storage::{self, DueSource, ImageSearch, NewSource, StorageError};
+use rusqlite::{Connection, OptionalExtension};
 
 /// Pasta temporária, apagada no fim do teste.
 struct TempDir(PathBuf);
@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "9");
+    assert_eq!(pragma(&connection, "user_version"), "10");
 }
 
 #[test]
@@ -221,6 +221,19 @@ fn common_queries_use_the_indexes() {
             "SELECT source_id FROM article WHERE story_id = 1",
         ),
         (
+            "article_by_link",
+            "SELECT story_id FROM article WHERE canonical_url = 'a'",
+        ),
+        (
+            "article_by_source",
+            "SELECT id FROM article WHERE source_id = 1
+             ORDER BY published_at DESC, id DESC LIMIT 50",
+        ),
+        (
+            "account_source_by_source",
+            "SELECT 1 FROM account_source WHERE source_id = 1 AND removed = 0 AND paused = 0",
+        ),
+        (
             "story_topic_by_topic",
             "SELECT story_id FROM story_topic WHERE topic_id = 1",
         ),
@@ -331,10 +344,15 @@ fn does_not_save_the_same_article_again() {
 
     assert_eq!(save(&mut connection, 1, &first), 0);
     assert_eq!(save(&mut connection, 1, &[same_id]), 0);
-    assert_eq!(save(&mut connection, 2, &[same_link]), 0);
+    assert_eq!(
+        save(&mut connection, 1, std::slice::from_ref(&same_link)),
+        0
+    );
+    // Outra fonte com o mesmo link entra na mesma notícia: alguém pode seguir só ela.
+    assert_eq!(save(&mut connection, 2, &[same_link]), 1);
     assert_eq!(save(&mut connection, 1, &[new.clone(), new]), 1);
     // Nenhuma notícia fica sem artigo.
-    assert_eq!(count(&connection, "article"), 3);
+    assert_eq!(count(&connection, "article"), 4);
     assert_eq!(count(&connection, "story"), 3);
 }
 
@@ -583,4 +601,142 @@ fn returns_what_the_last_fetch_saved() {
         }]
     );
     assert!(!storage::mark_fetched(&connection, 9, &validators, "hash", NOW, NOW).unwrap());
+}
+
+/// Banco como estava antes da migração `version + 1`.
+fn at_version(dir: &TempDir, version: usize) -> Connection {
+    let migrations = [
+        include_str!("../src/storage/migrations/001_initial.sql"),
+        include_str!("../src/storage/migrations/002_source_error.sql"),
+        include_str!("../src/storage/migrations/003_expired_link.sql"),
+        include_str!("../src/storage/migrations/004_initial_topics.sql"),
+        include_str!("../src/storage/migrations/005_filtered_article.sql"),
+        include_str!("../src/storage/migrations/006_first_fetch.sql"),
+        include_str!("../src/storage/migrations/007_card_weights.sql"),
+        include_str!("../src/storage/migrations/008_preference.sql"),
+        include_str!("../src/storage/migrations/009_account.sql"),
+    ];
+    let connection = Connection::open(dir.database()).unwrap();
+    for sql in &migrations[..version] {
+        connection.execute_batch(sql).unwrap();
+    }
+    connection
+        .pragma_update(None, "user_version", version as u32)
+        .unwrap();
+    connection
+}
+
+#[test]
+fn accounts_that_already_exist_keep_what_they_saw() {
+    let dir = TempDir::new("old-accounts");
+    let old = at_version(&dir, 9);
+    old.execute_batch(
+        "INSERT INTO source (id, name, url, kind, origin, enabled) VALUES
+             (1, 'Ready', 'https://1.example', 'rss', 'catalogo', 1),
+             (2, 'Off', 'https://2.example', 'rss', 'catalogo', 0),
+             (3, 'Private', 'https://3.example', 'rss', 'usuario', 1);
+         INSERT INTO account VALUES (7, '42', 'ana@example.com', 'Ana', 5);
+         INSERT INTO session VALUES (x'01', 7, 9);
+         INSERT INTO story (id, title, first_seen_at) VALUES (1, 'A', 5), (2, 'B', 5);
+         INSERT INTO article (source_id, story_id, external_id, canonical_url, title, image_url)
+         VALUES (1, 1, 'a', 'https://example.com/a', 'A', 'https://avatars.githubusercontent.com/u/1'),
+                (1, 2, 'b', 'https://example.com/b', 'B', 'https://example.com/b.jpg');
+         INSERT INTO story_topic (story_id, topic_id, in_title) VALUES (1, 2, 0);
+         INSERT INTO notification (story_id, shown_at) VALUES (1, 5);",
+    )
+    .unwrap();
+    drop(old);
+
+    let connection = storage::open(&dir.database()).unwrap();
+
+    let sources = storage::followed_sources(&connection, 7).unwrap();
+    assert_eq!(sources.len(), 1);
+    assert_eq!(sources[0].name, "Ready");
+    let topics = storage::followed_topics(&connection, 7).unwrap();
+    assert_eq!(topics.len(), 6);
+    assert_eq!(topics[0].weight, 35);
+    assert!(topics.iter().all(|topic| !topic.keywords.is_empty()));
+    for (table, rows) in [
+        ("session", 1),
+        ("story", 2),
+        ("article", 2),
+        ("story_topic", 1),
+        ("notification", 1),
+    ] {
+        assert_eq!(count(&connection, table), rows, "{table}");
+    }
+    // O rosto de quem publicou sai, e a foto de verdade fica.
+    let waiting = storage::articles_without_image(&connection, 10).unwrap();
+    assert_eq!(waiting, [(1, "https://example.com/a".into())]);
+    let broken: Option<String> = connection
+        .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
+        .optional()
+        .unwrap();
+    assert_eq!(broken, None);
+}
+
+#[test]
+fn gives_up_on_a_photo_after_three_failures() {
+    let dir = TempDir::new("images");
+    let mut connection = with_sources(&dir);
+    let without = |id, published_at| Article {
+        image_url: None,
+        published_at: Some(published_at),
+        ..article(id, None)
+    };
+    save(
+        &mut connection,
+        1,
+        &[
+            without("b", NOW - 9),
+            without("a", NOW - 5),
+            article("c", None),
+        ],
+    );
+    let waiting = |connection: &Connection| -> Vec<i64> {
+        let articles = storage::articles_without_image(connection, 10).unwrap();
+        articles.into_iter().map(|(id, _)| id).collect()
+    };
+    assert_eq!(waiting(&connection), [2, 1]);
+
+    storage::save_image(&connection, 2, &ImageSearch::Failed).unwrap();
+    assert_eq!(waiting(&connection), [1, 2], "quem falhou espera a vez");
+    storage::save_image(&connection, 1, &ImageSearch::Missing).unwrap();
+    for _ in 0..2 {
+        assert_eq!(waiting(&connection), [2]);
+        storage::save_image(&connection, 2, &ImageSearch::Failed).unwrap();
+    }
+    assert!(waiting(&connection).is_empty());
+
+    connection
+        .execute("UPDATE source SET settings = '{\"page_image\":false}'", [])
+        .unwrap();
+    save(&mut connection, 1, &[without("d", NOW)]);
+    assert!(
+        waiting(&connection).is_empty(),
+        "a fonte não tem foto na página"
+    );
+}
+
+#[test]
+fn stops_fetching_what_nobody_follows() {
+    let dir = TempDir::new("nobody");
+    let mut connection = with_sources(&dir);
+    let account = storage::local_account(&mut connection, NOW).unwrap();
+    let due = |connection: &Connection| -> Vec<i64> {
+        let sources = storage::due_sources(connection, NOW).unwrap();
+        sources.into_iter().map(|source| source.id).collect()
+    };
+    assert_eq!(due(&connection), [1, 2]);
+
+    storage::pause_source(&connection, account, 2, true).unwrap();
+    assert_eq!(due(&connection), [1]);
+    storage::pause_source(&connection, account, 2, false).unwrap();
+    storage::remove_source(&connection, account, 1).unwrap();
+    storage::remove_source(&connection, account, 2).unwrap();
+    assert_eq!(
+        due(&connection),
+        [1],
+        "a fonte pronta continua para as outras contas"
+    );
 }

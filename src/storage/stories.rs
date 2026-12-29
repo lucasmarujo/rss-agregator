@@ -46,7 +46,8 @@ pub fn latest_stories(
 ) -> Result<Vec<ListedStory>, StorageError> {
     let mut statement = connection.prepare_cached(
         "WITH latest AS (
-             SELECT story.id, story.title, state, score, count(DISTINCT source_id) AS sources,
+             SELECT story.id, story.title, state, score,
+                    min(count(DISTINCT source_id), count(DISTINCT canonical_url)) AS sources,
                     max(coalesce(published_at, first_seen_at)) AS date
              FROM story JOIN article ON story_id = story.id
              GROUP BY story.id

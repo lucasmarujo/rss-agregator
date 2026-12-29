@@ -6,10 +6,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use rss_agregator::config::Config as CoreConfig;
+use rss_agregator::feed::Fetcher;
 use rss_agregator::storage;
 use rss_agregator_web::auth::{Access, Endpoints, Google, Login};
 use rss_agregator_web::config::{Config, LoginConfig};
-use rss_agregator_web::data::StoredFeed;
+use rss_agregator_web::data::{AccountChoices, StoredFeed};
 use rss_agregator_web::{collector, routes};
 use rusqlite::Connection;
 use tokio::net::TcpListener;
@@ -34,12 +35,13 @@ async fn run() -> Result<(), Box<dyn Error>> {
     // A primeira conexão aplica as migrações, então vem antes das outras.
     let collecting = storage::open_for_collecting(&database)?;
     let feed = Arc::new(StoredFeed::new(storage::open(&database)?));
+    let choices = AccountChoices::new(storage::open(&database)?, Fetcher::new()?);
     let address = config.address();
     let access = Arc::new(access(config.login, storage::open(&database)?)?);
 
     let listener = TcpListener::bind(address).await?;
     println!("Site aberto em http://{}", listener.local_addr()?);
-    let app = routes::router(feed, access, &config.static_dir);
+    let app = routes::router(feed, Arc::new(choices), access, &config.static_dir);
     let stopped = collector::start(collecting)?;
     tokio::select! {
         result = axum::serve(listener, app) => Ok(result?),

@@ -9,9 +9,9 @@ use reqwest::Url;
 use rusqlite::Connection;
 use tokio::task::JoinSet;
 
-use crate::feed::{FeedError, Fetched, Fetcher, Validators, youtube};
+use crate::feed::{FeedError, Fetched, Fetcher, Validators, discover, youtube};
 use crate::pipeline::{Article, is_about_ai};
-use crate::storage::{self, DueSource, StorageError};
+use crate::storage::{self, DueSource, ImageSearch, StorageError};
 
 const MINUTE: i64 = 60;
 const HOUR: i64 = 60 * MINUTE;
@@ -27,6 +27,8 @@ const MAX_BACKOFF: i64 = 6 * HOUR;
 const MAX_RETRY_AFTER: i64 = DAY;
 /// Quantas fontes são buscadas ao mesmo tempo.
 const MAX_FETCHES: usize = 4;
+/// Quantas páginas são abertas por volta atrás de foto.
+const IMAGES_PER_ROUND: u32 = 40;
 /// De quanto em quanto tempo o agendador procura fontes vencidas.
 const TICK: Duration = Duration::from_secs(60);
 
@@ -124,6 +126,65 @@ pub async fn run_due(
                 )?;
             }
         }
+    }
+}
+
+/// Procura na página de cada notícia a foto que o feed não mandou, para sempre.
+///
+/// Só o site mostra fotos, então o desktop não chama isto. Pode rodar junto com [`run`].
+pub async fn run_images(fetcher: &Fetcher, connection: &RefCell<Connection>) {
+    loop {
+        match find_images(fetcher, connection).await {
+            Ok(0) => {}
+            Ok(images) => tracing::info!(images, "fotos encontradas"),
+            Err(error) => tracing::error!(?error, "falha no banco durante a busca de fotos"),
+        }
+        tokio::time::sleep(TICK).await;
+    }
+}
+
+/// Abre as páginas dos artigos mais novos sem foto e devolve quantas fotos achou.
+pub async fn find_images(
+    fetcher: &Fetcher,
+    connection: &RefCell<Connection>,
+) -> Result<usize, StorageError> {
+    let articles = storage::articles_without_image(&connection.borrow(), IMAGES_PER_ROUND)?;
+    let mut waiting = articles.into_iter();
+    let mut running = JoinSet::new();
+    let mut found = 0;
+    loop {
+        while running.len() < MAX_FETCHES
+            && let Some((article_id, link)) = waiting.next()
+        {
+            let fetcher = fetcher.clone();
+            running.spawn(async move { (article_id, search_image(&fetcher, &link).await) });
+        }
+        match running.join_next().await {
+            None => return Ok(found),
+            Some(Ok((article_id, search))) => {
+                found += usize::from(matches!(search, ImageSearch::Found(_)));
+                storage::save_image(&connection.borrow(), article_id, &search)?;
+            }
+            Some(Err(error)) => tracing::error!(%error, "defeito ao procurar uma foto"),
+        }
+    }
+}
+
+async fn search_image(fetcher: &Fetcher, link: &str) -> ImageSearch {
+    let Ok(url) = Url::parse(link) else {
+        return ImageSearch::Missing;
+    };
+    match fetcher.fetch(&url, &Validators::default()).await {
+        Ok(Fetched::Content { bytes, url, .. }) => {
+            match discover::page_image(&String::from_utf8_lossy(&bytes), &url) {
+                Some(image) => ImageSearch::Found(image.into()),
+                None => ImageSearch::Missing,
+            }
+        }
+        Ok(Fetched::NotModified) | Err(FeedError::BlockedAddress | FeedError::TooLarge) => {
+            ImageSearch::Missing
+        }
+        Err(_) => ImageSearch::Failed,
     }
 }
 

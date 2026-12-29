@@ -1,13 +1,21 @@
-//! Fontes que o leitor acompanha: a lista, adicionar e editar.
-//!
-//! O que a pessoa muda fica no navegador, em `ts/store.ts`.
+//! Fontes que o leitor acompanha: a lista, adicionar, editar e o que cada uma salva na conta.
 
 use askama::Template;
 use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::{Extension, Json};
+use rss_agregator::feed::Adapter;
+use rss_agregator::pipeline::Preview;
+use rss_agregator::storage::SavedSource;
+use serde::{Deserialize, Serialize};
 
-use super::{Feed, Page, read, render};
-use crate::domain::{Source, Topic};
-use crate::error::AppError;
+use super::{Choices, Feed, Page, Reader, read, render, save};
+use crate::data::TestError;
+use crate::domain::{ReadySource, Source, SourceForm, SourceKind, Topic};
+use crate::error::{AppError, Refusal};
+
+const MAX_LINK: usize = 300;
+const ALREADY_FOLLOWED: &str = "Você já segue esta fonte.";
 
 #[derive(Template)]
 #[template(path = "sources.html")]
@@ -16,10 +24,10 @@ struct SourcesPage {
     sources: Vec<Source>,
 }
 
-pub async fn show(State(feed): State<Feed>) -> Page {
+pub async fn show(State(feed): State<Feed>, Extension(Reader(account)): Extension<Reader>) -> Page {
     render(SourcesPage {
         current: "sources",
-        sources: read(feed, |feed| feed.sources()).await?,
+        sources: read(feed, move |feed| feed.sources(account)).await?,
     })
 }
 
@@ -29,17 +37,19 @@ struct NewSourcePage {
     current: &'static str,
     /// Sempre vazio: os campos são os mesmos da página de editar.
     source: Option<Source>,
-    /// Para avisar quando a pessoa já segue a fonte.
-    sources: Vec<Source>,
+    ready: Vec<ReadySource>,
     topics: Vec<Topic>,
 }
 
-pub async fn add(State(feed): State<Feed>) -> Page {
-    let (sources, topics) = read(feed, |feed| Ok((feed.sources()?, feed.topics()?))).await?;
+pub async fn add(State(feed): State<Feed>, Extension(Reader(account)): Extension<Reader>) -> Page {
+    let (ready, topics) = read(feed, move |feed| {
+        Ok((feed.ready_sources(account)?, feed.topics(account)?))
+    })
+    .await?;
     render(NewSourcePage {
         current: "sources",
         source: None,
-        sources,
+        ready,
         topics,
     })
 }
@@ -48,36 +58,177 @@ pub async fn add(State(feed): State<Feed>) -> Page {
 #[template(path = "source_edit.html")]
 struct EditSourcePage {
     current: &'static str,
-    id: String,
-    /// Vazio quando a fonte só existe no navegador de quem a adicionou.
+    edited: Source,
+    /// A mesma fonte, para os campos que a página de adicionar também usa.
     source: Option<Source>,
     topics: Vec<Topic>,
 }
 
-pub async fn edit(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
-    let number = id.parse().ok();
+pub async fn edit(
+    State(feed): State<Feed>,
+    Extension(Reader(account)): Extension<Reader>,
+    Path(id): Path<String>,
+) -> Page {
+    let id = id.parse().map_err(|_| AppError::NotFound)?;
     let (source, topics) = read(feed, move |feed| {
-        let source = match number {
-            Some(number) => feed.source(number)?,
-            None => None,
-        };
-        Ok((source, feed.topics()?))
+        Ok((feed.source(account, id)?, feed.topics(account)?))
     })
     .await?;
-    if source.is_none() && !is_browser_id(&id) {
-        return Err(AppError::NotFound);
-    }
     render(EditSourcePage {
         current: "sources",
-        id,
+        edited: source.clone().ok_or(AppError::NotFound)?,
         source,
         topics,
     })
 }
 
-/// Fontes e temas criados no navegador têm um "n" antes do número, como em `ts/store.ts`.
-pub(super) fn is_browser_id(id: &str) -> bool {
-    id.strip_prefix('n').is_some_and(|number| {
-        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+#[derive(Deserialize)]
+pub struct Link {
+    link: String,
+}
+
+/// O que o teste achou, para a pessoa conferir antes de salvar.
+#[derive(Serialize)]
+pub struct Found {
+    name: String,
+    kind: &'static str,
+    /// Só canais do YouTube têm Shorts.
+    is_channel: bool,
+    /// Títulos mais novos da fonte.
+    titles: Vec<String>,
+}
+
+pub async fn test(
+    State(choices): State<Choices>,
+    reader: Extension<Reader>,
+    Json(Link { link }): Json<Link>,
+) -> Result<Json<Found>, Refusal> {
+    let preview = preview(&choices, &link).await?;
+    let url = preview.source.url;
+    if save(choices, reader, move |choices, account| {
+        choices.follows(account, &url)
     })
+    .await?
+    {
+        return Err(Refusal::Because(ALREADY_FOLLOWED));
+    }
+    let kind = match preview.source.adapter {
+        Adapter::YouTube => SourceKind::Youtube,
+        Adapter::Rss | Adapter::HackerNews => SourceKind::Feed,
+    };
+    Ok(Json(Found {
+        name: preview.source.name,
+        kind: kind.label(),
+        is_channel: kind == SourceKind::Youtube,
+        titles: preview
+            .articles
+            .into_iter()
+            .map(|article| article.title)
+            .collect(),
+    }))
+}
+
+#[derive(Deserialize)]
+pub struct NewSourceForm {
+    link: String,
+    #[serde(flatten)]
+    form: SourceForm,
+}
+
+/// Testa de novo antes de salvar: o endereço que vale é o que o teste acha, e não o que o
+/// navegador manda.
+pub async fn create(
+    State(choices): State<Choices>,
+    reader: Extension<Reader>,
+    Json(NewSourceForm { link, form }): Json<NewSourceForm>,
+) -> Result<StatusCode, Refusal> {
+    let form = form.check().map_err(Refusal::Because)?;
+    let source = preview(&choices, &link).await?.source;
+    let saved = save(choices, reader, move |choices, account| {
+        choices.add_source(account, &source, form)
+    })
+    .await?;
+    answer(saved)
+}
+
+pub async fn follow(
+    State(choices): State<Choices>,
+    reader: Extension<Reader>,
+    Path(id): Path<i64>,
+) -> Result<StatusCode, Refusal> {
+    let saved = save(choices, reader, move |choices, account| {
+        choices.follow_source(account, id)
+    });
+    answer(saved.await?)
+}
+
+pub async fn change(
+    State(choices): State<Choices>,
+    reader: Extension<Reader>,
+    Path(id): Path<i64>,
+    Json(form): Json<SourceForm>,
+) -> Result<StatusCode, Refusal> {
+    let form = form.check().map_err(Refusal::Because)?;
+    let changed = save(choices, reader, move |choices, account| {
+        choices.change_source(account, id, form)
+    });
+    done(changed.await?)
+}
+
+#[derive(Deserialize)]
+pub struct Paused {
+    paused: bool,
+}
+
+pub async fn pause(
+    State(choices): State<Choices>,
+    reader: Extension<Reader>,
+    Path(id): Path<i64>,
+    Json(Paused { paused }): Json<Paused>,
+) -> Result<StatusCode, Refusal> {
+    let changed = save(choices, reader, move |choices, account| {
+        choices.pause_source(account, id, paused)
+    });
+    done(changed.await?)
+}
+
+pub async fn remove(
+    State(choices): State<Choices>,
+    reader: Extension<Reader>,
+    Path(id): Path<i64>,
+) -> Result<StatusCode, Refusal> {
+    let removed = save(choices, reader, move |choices, account| {
+        choices.remove_source(account, id)
+    });
+    done(removed.await?)
+}
+
+async fn preview(choices: &Choices, link: &str) -> Result<Preview, Refusal> {
+    if link.chars().count() > MAX_LINK {
+        return Err(Refusal::Because("Este link é comprido demais."));
+    }
+    choices.test(link).await.map_err(|error| match error {
+        TestError::Busy => Refusal::Busy,
+        TestError::Feed(error) => Refusal::Failed(format!("Não deu certo: {error}.")),
+    })
+}
+
+fn answer(saved: SavedSource) -> Result<StatusCode, Refusal> {
+    match saved {
+        SavedSource::Done(_) => Ok(StatusCode::NO_CONTENT),
+        SavedSource::AlreadyFollowed => Err(Refusal::Because(ALREADY_FOLLOWED)),
+        SavedSource::Full => Err(Refusal::Because(
+            "Você já segue 100 fontes, que é o máximo. Remova uma para adicionar outra.",
+        )),
+        SavedSource::Unknown => Err(Refusal::NotFound),
+    }
+}
+
+/// A mudança só vale se a fonte ou o tema for da conta.
+pub(super) fn done(changed: bool) -> Result<StatusCode, Refusal> {
+    if changed {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(Refusal::NotFound)
+    }
 }

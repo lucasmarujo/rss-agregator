@@ -1,8 +1,11 @@
 //! Contas do site e as sessões abertas nelas.
 
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use super::StorageError;
+
+/// Conta de quem usa o site sem login, neste computador. O Google só usa números.
+const LOCAL: &str = "local";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
@@ -22,6 +25,7 @@ pub struct GoogleProfile {
 
 /// Cria a conta, ou atualiza o nome e o e-mail dela, e abre uma sessão até `expires_at`.
 ///
+/// A conta nova já começa com as fontes e os temas prontos.
 /// Aproveita para apagar as sessões vencidas.
 pub fn sign_in(
     connection: &mut Connection,
@@ -31,6 +35,7 @@ pub fn sign_in(
     expires_at: i64,
 ) -> Result<(), StorageError> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let is_new = account_id(&transaction, &profile.id)?.is_none();
     let account_id: i64 = transaction.query_row(
         "INSERT INTO account (google_id, email, name, created_at) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT (google_id) DO UPDATE SET email = excluded.email, name = excluded.name
@@ -38,12 +43,65 @@ pub fn sign_in(
         params![profile.id, profile.email, profile.name, now],
         |row| row.get(0),
     )?;
+    if is_new {
+        start_following(&transaction, account_id, "origin = 'catalogo'")?;
+    }
     transaction.execute("DELETE FROM session WHERE expires_at <= ?1", [now])?;
     transaction.execute(
         "INSERT INTO session (token_hash, account_id, expires_at) VALUES (?1, ?2, ?3)",
         params![token_hash, account_id, expires_at],
     )?;
     transaction.commit()?;
+    Ok(())
+}
+
+/// Devolve a conta de quem usa o site sem login. Na primeira vez, ela é criada com todas as
+/// fontes ligadas neste computador.
+pub fn local_account(connection: &mut Connection, now: i64) -> Result<i64, StorageError> {
+    if let Some(id) = account_id(connection, LOCAL)? {
+        return Ok(id);
+    }
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    // Outra página pode ter criado enquanto esta esperava.
+    if let Some(id) = account_id(&transaction, LOCAL)? {
+        return Ok(id);
+    }
+    transaction.execute(
+        "INSERT INTO account (google_id, email, name, created_at) VALUES (?1, '', '', ?2)",
+        params![LOCAL, now],
+    )?;
+    let id = transaction.last_insert_rowid();
+    start_following(&transaction, id, "TRUE")?;
+    transaction.commit()?;
+    Ok(id)
+}
+
+fn account_id(connection: &Connection, google_id: &str) -> Result<Option<i64>, StorageError> {
+    let mut statement = connection.prepare_cached("SELECT id FROM account WHERE google_id = ?1")?;
+    Ok(statement
+        .query_row([google_id], |row| row.get(0))
+        .optional()?)
+}
+
+/// Põe na conta as fontes ligadas que atendem a `condition` e os temas prontos.
+fn start_following(
+    transaction: &Transaction<'_>,
+    account_id: i64,
+    condition: &'static str,
+) -> Result<(), StorageError> {
+    transaction.execute(
+        &format!(
+            "INSERT INTO account_source (account_id, source_id, notify_level, hide_shorts)
+             SELECT ?1, id, notify_level, coalesce(settings ->> 'hide_shorts', 0)
+             FROM source WHERE enabled = 1 AND {condition}"
+        ),
+        [account_id],
+    )?;
+    transaction.execute(
+        "INSERT INTO account_topic (account_id, topic_id, weight, enabled)
+         SELECT ?1, id, weight, enabled FROM topic WHERE account_id IS NULL",
+        [account_id],
+    )?;
     Ok(())
 }
 

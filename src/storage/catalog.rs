@@ -90,7 +90,7 @@ const CATALOG: [CatalogSource; 11] = [
         // São centenas de artigos por dia: desligada, sem avisos e buscada uma vez por dia.
         enabled: false,
         notify_level: "nunca",
-        settings: r#"{"version":1,"fetch_interval":86400}"#,
+        settings: r#"{"version":1,"fetch_interval":86400,"page_image":false}"#,
         ..CatalogSource::new("arXiv cs.AI", "https://rss.arxiv.org/rss/cs.AI")
     },
 ];
