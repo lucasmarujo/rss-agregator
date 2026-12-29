@@ -14,6 +14,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/006_first_fetch.sql"),
     include_str!("migrations/007_card_weights.sql"),
     include_str!("migrations/008_preference.sql"),
+    include_str!("migrations/009_account.sql"),
 ];
 
 /// Aplica o que falta, tudo ou nada. O `user_version` guarda quantas já entraram.

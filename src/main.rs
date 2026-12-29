@@ -9,9 +9,7 @@ use std::process::ExitCode;
 use rss_agregator::config::Config;
 use rss_agregator::feed::Fetcher;
 use rss_agregator::platform::Instance;
-use rss_agregator::storage::StorageError;
 use rss_agregator::{scheduler, storage, terminal, ui};
-use rusqlite::Connection;
 
 const USAGE: &str = "Uso:
   rss-agregator                    abre a pílula e busca as notícias
@@ -52,7 +50,7 @@ fn run(link: Option<&str>) -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&config.data_dir)?;
 
     if let Some(link) = link {
-        let connection = open_database(&config)?;
+        let connection = storage::open_for_collecting(&config.database())?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
@@ -70,16 +68,8 @@ fn run(link: Option<&str>) -> Result<(), Box<dyn Error>> {
         println!("O programa já está aberto. A pílula voltou para a tela.");
         return Ok(());
     };
-    let connection = open_database(&config)?;
+    let connection = storage::open_for_collecting(&config.database())?;
     println!("Banco em {}", config.database().display());
     println!("Buscando notícias. Para parar, aperte Ctrl+C.");
     ui::run(Fetcher::new()?, connection, instance)
-}
-
-/// Abre o banco com as fontes prontas e os temas em dia.
-fn open_database(config: &Config) -> Result<Connection, StorageError> {
-    let mut connection = storage::open(&config.database())?;
-    storage::add_catalog(&mut connection)?;
-    storage::retag_stories(&mut connection)?;
-    Ok(connection)
 }
