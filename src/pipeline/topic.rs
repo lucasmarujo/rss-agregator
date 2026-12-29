@@ -82,7 +82,7 @@ pub(super) fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn without_accent(letter: char) -> char {
+pub(super) fn without_accent(letter: char) -> char {
     match letter {
         'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
         'é' | 'è' | 'ê' | 'ë' => 'e',
