@@ -2,6 +2,7 @@
 
 mod card;
 mod placement;
+mod sources;
 mod view;
 mod worker;
 
@@ -23,6 +24,7 @@ use crate::platform::{self, Area, Instance};
 use crate::scheduler;
 use crate::storage::{self, StorageError};
 use card::CardWindow;
+use sources::Sources;
 use view::{Row, View};
 use worker::{Event, Worker};
 
@@ -88,6 +90,10 @@ pub fn run(
     card.connect(&worker);
     follow_pill(&pill, &list, &worker);
 
+    let sources = Rc::new(Sources::new(&worker));
+    let opener = Rc::clone(&sources);
+    tray.on_open_sources(move || opener.open());
+
     let list_weak = list.as_weak();
     list.on_opened(move |link| {
         worker.mark_opened(link.into());
@@ -108,6 +114,11 @@ pub fn run(
                 Event::Card(view) => {
                     if let Err(error) = card.show(view, pill.window()) {
                         tracing::error!(%error, "o cartão não abriu");
+                    }
+                }
+                Event::Sources(view) => {
+                    if let Err(error) = sources.show(view) {
+                        tracing::error!(%error, "a janela de fontes não abriu");
                     }
                 }
             }

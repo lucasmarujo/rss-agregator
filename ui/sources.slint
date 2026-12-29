@@ -1,0 +1,270 @@
+import { Palette, ScrollView } from "std-widgets.slint";
+import { Shape } from "pixel-box.slint";
+import { Theme } from "theme.slint";
+
+export struct Source {
+    id: int,
+    name: string,
+    // De onde ela vem e quando avisa. O catálogo não mostra.
+    kind: string,
+    notice: string,
+    // Vazio quando não há o que explicar.
+    note: string,
+    on: bool,
+}
+
+component Label inherits Text {
+    color: Theme.text;
+    font-family: Theme.font;
+    font-size: 15px;
+    overflow: elide;
+}
+
+component Switch inherits Rectangle {
+    in property <bool> on;
+
+    width: 60px;
+    height: 28px;
+    border-width: 2px;
+    border-color: root.on ? Theme.switch-line : Theme.switch-off;
+    background: root.on ? Theme.switch-on : Theme.switch-back;
+
+    // A faixa clara é a espuma da onda que empurra a chave.
+    if root.on: Rectangle {
+        x: 30px;
+        y: 4px;
+        width: 4px;
+        height: 20px;
+        background: Theme.foam;
+    }
+
+    Rectangle {
+        x: root.on ? 34px : 4px;
+        y: 4px;
+        width: 22px;
+        height: 20px;
+        background: root.on ? white : Theme.switch-off;
+    }
+}
+
+component CatalogRow inherits Rectangle {
+    in property <Source> source;
+    callback toggled;
+    // O teclado chegou aqui.
+    callback focused;
+
+    height: 46px;
+    accessible-role: switch;
+    accessible-label: root.source.name;
+    accessible-description: root.source.note;
+    accessible-checkable: true;
+    accessible-checked: root.source.on;
+    accessible-action-default => {
+        root.toggled();
+    }
+
+    Rectangle {
+        y: root.height - self.height;
+        height: 2px;
+        background: Theme.row-line;
+    }
+
+    name := Label {
+        x: 0;
+        height: root.height;
+        text: root.source.name;
+        color: root.source.on ? Theme.text : Theme.text-muted;
+        font-size: 18px;
+        font-weight: root.source.on ? 600 : 400;
+        vertical-alignment: center;
+    }
+
+    Label {
+        x: name.width + 24px;
+        width: max(0px, root.width - self.x - 80px);
+        height: root.height;
+        text: root.source.note;
+        color: Theme.text-muted;
+        vertical-alignment: center;
+    }
+
+    Rectangle {
+        x: root.width - 66px;
+        width: 66px;
+        height: 34px;
+        border-width: scope.has-focus ? 3px : 0px;
+        border-color: Theme.focus;
+
+        Switch {
+            on: root.source.on;
+        }
+    }
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.toggled();
+                return accept;
+            }
+            reject
+        }
+        changed has-focus => {
+            if (self.has-focus) {
+                root.focused();
+            }
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.toggled();
+            }
+        }
+    }
+}
+
+component SourceCard inherits Rectangle {
+    in property <Source> source;
+
+    height: 98px;
+    accessible-role: groupbox;
+    accessible-label: root.source.name;
+
+    Shape {
+        width: 100%;
+        height: 100%;
+        step: 4px;
+        fill: Theme.card;
+    }
+
+    Label {
+        x: 22px;
+        y: 14px;
+        width: root.width - 44px;
+        text: root.source.name;
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    Label {
+        x: 22px;
+        y: 42px;
+        text: root.source.kind;
+        color: Theme.text-muted;
+    }
+
+    Label {
+        x: 22px;
+        y: 64px;
+        text: root.source.notice;
+    }
+}
+
+// Janela de fontes. Abre pelo ícone perto do relógio.
+export component SourcesWindow inherits Window {
+    in property <[Source]> own;
+    in property <[Source]> catalog;
+    // Vazio quando a última mudança deu certo.
+    in property <string> warning;
+    callback used(id: int, on: bool);
+
+    property <length> list-top: 116px;
+    property <length> row-height: 46px;
+
+    title: "Wave Tech: Fontes";
+    icon: @image-url("../web/static/img/hat-32.png");
+    background: Theme.sand;
+    preferred-width: 920px;
+    preferred-height: 660px;
+    min-width: 760px;
+    min-height: 420px;
+
+    init => {
+        Palette.color-scheme = ColorScheme.light;
+    }
+
+    Label {
+        x: 48px;
+        y: 14px;
+        text: "Fontes";
+        font-size: 36px;
+        font-weight: 700;
+        accessible-role: text;
+    }
+
+    Label {
+        x: 200px;
+        y: 30px;
+        width: root.width - self.x - 48px;
+        text: root.warning;
+        font-weight: 600;
+        horizontal-alignment: right;
+    }
+
+    Label {
+        x: 48px;
+        y: 80px;
+        text: "Suas fontes";
+        color: Theme.link;
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    Label {
+        x: 440px;
+        y: 80px;
+        text: "Catálogo";
+        color: Theme.link;
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    if root.own.length == 0: Label {
+        x: 48px;
+        y: root.list-top + 6px;
+        width: 330px;
+        text: "Você ainda não adicionou nenhuma fonte.";
+        color: Theme.text-muted;
+        wrap: word-wrap;
+    }
+
+    ScrollView {
+        x: 48px;
+        y: root.list-top;
+        // Mais larga que os cartões, para a barra de rolagem ficar na margem.
+        width: 360px;
+        height: root.height - self.y - 16px;
+        content-width: 340px;
+        content-height: root.own.length * 110px;
+
+        for source[index] in root.own: SourceCard {
+            x: 0;
+            y: index * 110px;
+            width: 340px;
+            source: source;
+        }
+    }
+
+    list := ScrollView {
+        x: 440px;
+        y: root.list-top - 6px;
+        width: root.width - self.x - 28px;
+        height: root.height - self.y - 16px;
+        content-width: self.width - 20px;
+        content-height: root.catalog.length * root.row-height;
+
+        for source[index] in root.catalog: CatalogRow {
+            x: 0;
+            y: index * root.row-height;
+            width: list.width - 20px;
+            source: source;
+            toggled => {
+                root.used(source.id, !source.on);
+            }
+            // Pelo teclado, a linha escolhida nunca fica escondida.
+            focused => {
+                list.content-y = clamp(list.content-y, -self.y, list.height - self.y - self.height);
+            }
+        }
+    }
+}

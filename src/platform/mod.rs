@@ -8,10 +8,10 @@ mod windows;
 #[cfg(windows)]
 pub use instance::Instance;
 #[cfg(windows)]
-pub use windows::{can_show_card, free_area, is_on_screen, never_take_focus};
+pub use windows::{can_show_card, free_area, is_on_screen, make_regular, never_take_focus};
 
 #[cfg(not(windows))]
-pub use other::{Instance, can_show_card, free_area, is_on_screen, never_take_focus};
+pub use other::{Instance, can_show_card, free_area, is_on_screen, make_regular, never_take_focus};
 
 /// Um pedaço da tela, em pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,4 +56,6 @@ mod other {
     }
 
     pub fn never_take_focus(_: &Window) {}
+
+    pub fn make_regular(_: &Window) {}
 }

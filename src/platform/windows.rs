@@ -2,6 +2,7 @@
 
 use super::Area;
 use slint::winit_030::winit::{
+    platform::windows::{Color, WindowExtWindows},
     raw_window_handle::{HasWindowHandle, RawWindowHandle},
     window::Window,
 };
@@ -19,6 +20,10 @@ use windows_sys::Win32::{
         GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_NOACTIVATE,
     },
 };
+
+/// As cores `sand` e `text` de `theme.slint`, para a barra do Windows seguir a janela.
+const TITLE_BAR: Color = Color::from_rgb(0xFB, 0xF0, 0xD9);
+const TITLE_TEXT: Color = Color::from_rgb(0x1B, 0x24, 0x40);
 
 /// Se a pessoa pode ver um cartão agora: não há jogo, vídeo ou apresentação em tela cheia,
 /// e a tela não está bloqueada.
@@ -73,6 +78,13 @@ pub fn never_take_focus(window: &Window) {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE as isize);
     }
+}
+
+/// Dá à janela o botão na barra de tarefas e a cor do programa na barra de cima.
+pub fn make_regular(window: &Window) {
+    window.set_skip_taskbar(false);
+    window.set_title_background_color(Some(TITLE_BAR));
+    window.set_title_text_color(TITLE_TEXT);
 }
 
 fn handle(window: &Window) -> Option<HWND> {

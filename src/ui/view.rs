@@ -3,7 +3,7 @@
 use rusqlite::Connection;
 
 use crate::age::age;
-use crate::storage::{self, CardStory, ListedStory, StorageError};
+use crate::storage::{self, CardStory, ListedSource, ListedStory, StorageError};
 
 /// Quantas notícias a lista mostra.
 const LIST_SIZE: u32 = 50;
@@ -30,6 +30,71 @@ pub struct Row {
 pub struct CardView {
     pub row: Row,
     pub topic: Option<String>,
+}
+
+/// O que a janela de fontes mostra.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourcesView {
+    /// As que a pessoa trouxe.
+    pub own: Vec<SourceRow>,
+    pub catalog: Vec<SourceRow>,
+    /// Por que a última mudança não valeu.
+    pub warning: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceRow {
+    pub id: i64,
+    pub name: String,
+    pub kind: &'static str,
+    /// Quando ela avisa, ou que está pausada.
+    pub notice: &'static str,
+    pub note: &'static str,
+    pub on: bool,
+}
+
+impl SourcesView {
+    pub fn read(
+        connection: &Connection,
+        account_id: i64,
+        warning: Option<&'static str>,
+    ) -> Result<Self, StorageError> {
+        let (catalog, own): (Vec<_>, Vec<_>) = storage::listed_sources(connection, account_id)?
+            .into_iter()
+            .partition(|source| source.is_catalog);
+        let rows = |sources: Vec<_>| sources.into_iter().map(SourceRow::new).collect();
+        Ok(Self {
+            own: rows(own),
+            catalog: rows(catalog),
+            warning,
+        })
+    }
+}
+
+impl SourceRow {
+    fn new(source: ListedSource) -> Self {
+        Self {
+            id: source.id,
+            name: source.name,
+            kind: match source.kind.as_str() {
+                "youtube" => "YouTube",
+                "hackernews" => "Hacker News",
+                _ => "RSS",
+            },
+            notice: match source.notify_level.as_str() {
+                _ if !source.is_on => "Pausada",
+                "tudo" => "Avisa de tudo",
+                "nunca" => "Nunca avisa",
+                _ => "Avisa só o importante",
+            },
+            note: if source.is_daily {
+                "Uma busca por dia"
+            } else {
+                ""
+            },
+            on: source.is_on,
+        }
+    }
 }
 
 impl CardView {

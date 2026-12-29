@@ -11,12 +11,12 @@ use rusqlite::Connection;
 use tokio::sync::mpsc;
 use tokio::task::LocalSet;
 
-use super::view::{CardView, View};
+use super::view::{CardView, SourcesView, View};
 use crate::feed::Fetcher;
 use crate::notify::QuietHours;
 use crate::platform;
 use crate::scheduler;
-use crate::storage::{self, CardAction, StorageError};
+use crate::storage::{self, CardAction, SavedSource, StorageError};
 
 /// Quantos pedidos das janelas podem esperar na fila.
 const MAX_WAITING: usize = 16;
@@ -28,13 +28,17 @@ pub enum Event {
     Changed(View),
     /// Uma notícia importante, para mostrar agora.
     Card(CardView),
+    /// As fontes, quando a janela pede ou depois de uma mudança feita nela.
+    Sources(SourcesView),
 }
 
-/// O que a pessoa fez numa janela. Os textos são o link da notícia.
+/// O que a pessoa fez numa janela. Os textos são o link da notícia, e os números, a fonte.
 enum Command {
     MarkOpened(String),
     ActOnCard(String, CardAction),
     MovePill(i32, i32),
+    ReadSources,
+    UseSource(i64, bool),
 }
 
 /// Por onde as janelas falam com a thread de trabalho.
@@ -96,6 +100,16 @@ impl Worker {
         self.send(Command::MovePill(x, y));
     }
 
+    /// Pede as fontes, que chegam como [`Event::Sources`]. Nunca espera.
+    pub fn read_sources(&self) {
+        self.send(Command::ReadSources);
+    }
+
+    /// Liga ou desliga a fonte. Nunca espera.
+    pub fn use_source(&self, id: i64, on: bool) {
+        self.send(Command::UseSource(id, on));
+    }
+
     fn send(&self, command: Command) {
         if let Err(error) = self.commands.try_send(command) {
             // Sem o link: os logs não guardam o que a pessoa lê.
@@ -119,30 +133,49 @@ async fn obey<F: FnMut(Event)>(
         let mut connection = connection.borrow_mut();
         let mut screen = screen.borrow_mut();
         match run(&mut connection, screen.account_id, command, now) {
-            Ok(()) => screen.update(&connection, now),
+            Ok(sources) => {
+                screen.update(&connection, now);
+                if let Some(sources) = sources {
+                    (screen.show)(Event::Sources(sources));
+                }
+            }
             Err(error) => tracing::error!(?error, "falha ao registrar o clique"),
         }
     }
 }
 
+/// Devolve as fontes, se foi a janela delas que pediu.
 fn run(
     connection: &mut Connection,
     account_id: i64,
     command: Command,
     now: i64,
-) -> Result<(), StorageError> {
+) -> Result<Option<SourcesView>, StorageError> {
     match command {
-        Command::MarkOpened(link) => storage::mark_opened(connection, &link),
-        Command::MovePill(x, y) => storage::save_pill_position(connection, (x, y)),
+        Command::MarkOpened(link) => storage::mark_opened(connection, &link)?,
+        Command::MovePill(x, y) => storage::save_pill_position(connection, (x, y))?,
         Command::ActOnCard(link, action) => {
             if !storage::act_on_card(connection, account_id, &link, &action, now)? {
                 tracing::error!("a notícia não coube nos salvos ou não existe mais");
             }
             // O peso do tema pode ter mudado.
             storage::update_scores(connection, account_id, now)?;
-            Ok(())
+        }
+        Command::ReadSources => {
+            return SourcesView::read(connection, account_id, None).map(Some);
+        }
+        Command::UseSource(id, on) => {
+            let warning = match storage::use_source(connection, account_id, id, on)? {
+                SavedSource::Done(_) | SavedSource::AlreadyFollowed => None,
+                SavedSource::Full => Some("Você já segue 100 fontes, que é o limite."),
+                SavedSource::Unknown => Some("Esta fonte não existe mais."),
+            };
+            // Com outras fontes, a nota das notícias muda.
+            storage::update_scores(connection, account_id, now)?;
+            return SourcesView::read(connection, account_id, warning).map(Some);
         }
     }
+    Ok(None)
 }
 
 /// Lembra o que as janelas mostram, para avisar só quando algo muda.
@@ -238,7 +271,7 @@ mod tests {
     fn new_stories(event: &Event) -> Option<u32> {
         match event {
             Event::Changed(view) => Some(view.new_stories),
-            Event::Card(_) => None,
+            Event::Card(_) | Event::Sources(_) => None,
         }
     }
 
@@ -284,6 +317,26 @@ mod tests {
             .unwrap();
         // Tema 35, confiança 10 e novidade 15.
         assert_eq!(score, 60);
+    }
+
+    #[test]
+    fn turning_a_source_off_empties_the_list_and_answers_the_window() {
+        let mut connection = database(100);
+        let mut shown = Vec::new();
+        for on in [false, true] {
+            let view = run(&mut connection, ACCOUNT, Command::UseSource(1, on), 100)
+                .unwrap()
+                .unwrap();
+            assert_eq!((view.own[0].on, view.warning), (on, None));
+            shown.push((
+                view.own[0].notice,
+                View::read(&connection, ACCOUNT, 100).unwrap().stories.len(),
+            ));
+        }
+        assert_eq!(shown, [("Pausada", 0), ("Avisa só o importante", 1)]);
+
+        let view = run(&mut connection, ACCOUNT, Command::UseSource(99, true), 100);
+        assert!(view.unwrap().unwrap().warning.is_some());
     }
 
     #[test]
