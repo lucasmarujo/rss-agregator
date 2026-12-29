@@ -22,7 +22,8 @@ use std::path::Path;
 use rusqlite::Connection;
 
 pub use account_topics::{
-    MAX_TOPICS, SavedTopic, change_topic, create_topic, remove_topic, use_topic, weigh_topic,
+    LoweredTopic, MAX_TOPICS, SavedTopic, change_topic, create_topic, lower_topic, remove_topic,
+    use_topic, weigh_topic,
 };
 pub use accounts::{
     Account, GoogleProfile, account_of_session, close_session, local_account, sign_in,

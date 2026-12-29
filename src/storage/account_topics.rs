@@ -6,6 +6,7 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde_json::json;
 
+use super::cards::LESS;
 use super::{StorageError, topics};
 use crate::pipeline::same_words;
 
@@ -21,6 +22,13 @@ pub enum SavedTopic {
     /// A conta já tem [`MAX_TOPICS`] temas.
     Full,
     Unknown,
+}
+
+/// O peso de um tema antes e depois de "Menos disso".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoweredTopic {
+    pub before: u8,
+    pub weight: u8,
 }
 
 /// Cria um tema da conta e marca com ele as notícias que já estão no banco.
@@ -120,6 +128,30 @@ pub fn weigh_topic(
         params![account_id, topic_id, weight],
     )?;
     Ok(changed == 1)
+}
+
+/// Diminui um pouco o peso do tema, até zero. Devolve `None` se ele não é da conta.
+pub fn lower_topic(
+    connection: &mut Connection,
+    account_id: i64,
+    topic_id: i64,
+) -> Result<Option<LoweredTopic>, StorageError> {
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let before: Option<u8> = transaction
+        .query_row(
+            "SELECT weight FROM account_topic
+             WHERE account_id = ?1 AND topic_id = ?2 AND removed = 0",
+            [account_id, topic_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(before) = before else {
+        return Ok(None);
+    };
+    let weight = before.saturating_sub(LESS);
+    weigh_topic(&transaction, account_id, topic_id, weight)?;
+    transaction.commit()?;
+    Ok(Some(LoweredTopic { before, weight }))
 }
 
 /// Liga ou desliga o tema na nota das notícias.
