@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Privacidade{% endblock %}
+{% block menu %}<nav class="menu" hidden></nav>{% endblock %}
+{% block content %}
+<h1 tabindex="-1">Privacidade</h1>
+<p class="intro">O que o {{ crate::config::SITE_NAME }} guarda sobre você, e para quê. Atualizado em 29 de dezembro de 2026.</p>
+<section class="group">
+  <h2>O que guardamos</h2>
+  <p class="message">Quando você entra com o Google, recebemos e guardamos o seu nome, o seu e-mail e o número da sua conta. Guardamos também o dia em que a sua conta foi criada aqui.</p>
+  <p class="message">Nunca recebemos a sua senha. Também não temos acesso aos seus e-mails, contatos ou arquivos.</p>
+</section>
+<section class="group">
+  <h2>Para que usamos</h2>
+  <p class="message">Só para reconhecer você e abrir a sua conta. Não vendemos os seus dados, não mostramos anúncios e não usamos os seus dados para treinar inteligência artificial.</p>
+</section>
+<section class="group">
+  <h2>Cookies</h2>
+  <p class="message">Um cookie mantém você conectado por até 30 dias. Outro protege a entrada com o Google e dura 10 minutos. As suas escolhas, como o modo escuro, ficam salvas no seu navegador.</p>
+</section>
+<section class="group">
+  <h2>Com quem dividimos</h2>
+  <p class="message">O site e o banco de dados ficam no Railway, a empresa que hospeda o projeto. Ela pode registrar dados técnicos dos acessos, como o endereço de internet. O login é feito pelo Google. Não enviamos os seus dados para mais ninguém.</p>
+</section>
+<section class="group">
+  <h2>Apagar a sua conta</h2>
+  <p class="message">Guardamos os seus dados enquanto a conta existir. Para ver, corrigir ou apagar o que temos, escreva para o e-mail de contato que aparece na tela de entrada do Google, ao tocar no nome do site.</p>
+</section>
+<p class="help"><a href="/">Voltar para o site</a></p>
+{% endblock %}
