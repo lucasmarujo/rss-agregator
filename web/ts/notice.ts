@@ -21,13 +21,17 @@ export function showNotice(place: HTMLElement, undo: (removed: string) => void):
   say(place, notice?.text ?? "");
   const removed = notice?.removed;
   notice = null;
-  if (!removed) return;
+  if (removed) offerUndo(place, () => undo(removed));
+}
+
+/** Põe "Desfazer" depois do recado que está em `place`. */
+export function offerUndo(place: HTMLElement, undo: () => void): void {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Desfazer";
   button.addEventListener("click", () => {
     say(place, "");
-    undo(removed);
+    undo();
   });
   place.append(button);
 }

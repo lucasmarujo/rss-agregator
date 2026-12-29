@@ -278,6 +278,34 @@ async fn a_story_is_saved_only_in_the_account_of_who_saved() {
 }
 
 #[tokio::test]
+async fn less_lowers_the_topic_of_the_story_for_who_asked() {
+    let site = Site::open("less").await;
+    let path = address_of(&site, "Um robô que dança").await;
+    let page = site.page(&path, &site.ana).await;
+    assert!(!page.contains("id=\"less\""), "sem tema: {page}");
+
+    let form = r#"{"name":"Robótica","keywords":["robô"],"weight":8}"#;
+    site.change(Method::POST, "/topics", Some(form)).await;
+    let page = site.page(&path, &site.ana).await;
+    let (_, button) = page.split_once("id=\"less\"").unwrap();
+    let (_, id) = button.split_once("data-topic=\"").unwrap();
+    let less = format!("/topics/{}/less", id.split_once('"').unwrap().0);
+    for answer in [
+        r#"{"before":8,"weight":3}"#,
+        r#"{"before":3,"weight":0}"#,
+        r#"{"before":0,"weight":0}"#,
+    ] {
+        let (status, text) = site.ask(Method::POST, &less, &site.ana, None).await;
+        assert_eq!((status, text.as_str()), (StatusCode::OK, answer));
+    }
+    let topics = site.page("/topics", &site.ana).await;
+    assert!(topics.contains("max=\"40\" value=\"0\""), "{topics}");
+    // O tema é da Ana, então Bia não mexe nele.
+    let (status, _) = site.ask(Method::POST, &less, &site.bia, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn refuses_what_is_not_valid() {
     let site = Site::open("invalid").await;
     for (method, path, body) in [
@@ -394,6 +422,7 @@ async fn changes_need_a_session() {
         (Method::DELETE, "/articles/1/saved"),
         (Method::POST, "/topics"),
         (Method::PUT, "/topics/1/weight"),
+        (Method::POST, "/topics/1/less"),
         (Method::DELETE, "/topics/1"),
     ] {
         let (status, _) = site.ask(method, path, "session=x", Some("{}")).await;

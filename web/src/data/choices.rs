@@ -6,7 +6,7 @@ use rss_agregator::feed::{FeedError, Fetcher};
 use rss_agregator::pipeline::{self, Preview};
 use rss_agregator::scheduler::unix_now;
 use rss_agregator::storage::{
-    self, NewSource, SavedSource, SavedStory, SavedTopic, SourceChoices, StorageError,
+    self, LoweredTopic, NewSource, SavedSource, SavedStory, SavedTopic, SourceChoices, StorageError,
 };
 use rusqlite::Connection;
 use tokio::sync::Semaphore;
@@ -120,6 +120,14 @@ impl AccountChoices {
 
     pub fn weigh_topic(&self, account: i64, id: i64, weight: u8) -> Result<bool, RepositoryError> {
         self.with(|connection| storage::weigh_topic(connection, account, id, weight))
+    }
+
+    pub fn lower_topic(
+        &self,
+        account: i64,
+        id: i64,
+    ) -> Result<Option<LoweredTopic>, RepositoryError> {
+        self.with(|connection| storage::lower_topic(connection, account, id))
     }
 
     pub fn use_topic(&self, account: i64, id: i64, enabled: bool) -> Result<bool, RepositoryError> {

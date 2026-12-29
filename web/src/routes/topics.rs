@@ -4,8 +4,8 @@ use askama::Template;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
-use rss_agregator::storage::SavedTopic;
-use serde::Deserialize;
+use rss_agregator::storage::{LoweredTopic, SavedTopic};
+use serde::{Deserialize, Serialize};
 
 use super::sources::done;
 use super::{Choices, Feed, Page, Reader, read, render, save};
@@ -87,6 +87,26 @@ pub async fn weigh(
         choices.weigh_topic(account, id, weight)
     });
     done(changed.await?)
+}
+
+/// O peso de antes serve para desfazer.
+#[derive(Serialize)]
+pub struct Lowered {
+    before: u8,
+    weight: u8,
+}
+
+/// "Menos disso": o tema passa a contar um pouco menos na escolha das notícias.
+pub async fn lower(
+    State(choices): State<Choices>,
+    reader: Extension<Reader>,
+    Path(id): Path<i64>,
+) -> Result<Json<Lowered>, Refusal> {
+    let lowered = save(choices, reader, move |choices, account| {
+        choices.lower_topic(account, id)
+    });
+    let LoweredTopic { before, weight } = lowered.await?.ok_or(Refusal::NotFound)?;
+    Ok(Json(Lowered { before, weight }))
 }
 
 #[derive(Deserialize)]

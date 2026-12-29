@@ -68,6 +68,7 @@ pub fn router(feed: Feed, choices: Choices, access: Arc<Access>, static_dir: &Pa
         )
         .route("/topics/{id}/edit", get(topics::edit))
         .route("/topics/{id}/weight", put(topics::weigh))
+        .route("/topics/{id}/less", post(topics::lower))
         .route("/topics/{id}/enabled", put(topics::turn))
         .route("/topics/{id}/restore", put(topics::restore))
         .route("/sources", get(sources::show).post(sources::create))

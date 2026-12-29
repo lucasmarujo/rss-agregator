@@ -16,6 +16,7 @@
   .article-head .meta { margin: 17px 0 23px; font-size: 18px; line-height: 26px; color: inherit; }
   .article-head .date { display: block; }
   .article-head .button { padding: 13px 18px; font-size: 18px; }
+  .article-head .notice button { color: inherit; }
   .article-head .button.soft { background: var(--on-water); color: var(--button-on-water); }
 
   .article-body { grid-area: 1 / 2 / 4 / 3; max-width: 940px; margin-left: 220px; padding: 44px 72px 72px 0; }
