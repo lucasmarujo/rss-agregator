@@ -5,8 +5,8 @@ use std::path::Path;
 use rss_agregator::feed::Adapter;
 use rss_agregator::pipeline::Article;
 use rss_agregator::storage::{
-    self, FollowedTopic, GoogleProfile, LoweredTopic, MAX_SOURCES, MAX_TOPICS, NewSource,
-    SavedSource, SavedTopic, SourceChoices, StoryFilter,
+    self, FollowedTopic, GoogleProfile, ListedSource, LoweredTopic, MAX_SOURCES, MAX_TOPICS,
+    NewSource, SavedSource, SavedTopic, SourceChoices, StoryFilter,
 };
 use rusqlite::Connection;
 
@@ -498,4 +498,46 @@ fn what_the_pill_saved_before_goes_to_the_account() {
         storage::delete_old_stories(&mut connection, later).unwrap(),
         1
     );
+}
+
+/// Número, se é do catálogo e se está ligada.
+fn listed(connection: &Connection, account: i64) -> Vec<(i64, bool, bool)> {
+    let sources = storage::listed_sources(connection, account).unwrap();
+    let row = |source: ListedSource| (source.id, source.is_catalog, source.is_on);
+    sources.into_iter().map(row).collect()
+}
+
+#[test]
+fn turns_the_sources_of_the_catalog_on_and_off() {
+    let mut connection = database();
+    // A 4 é de outra pessoa, e a 3 ninguém ligou ainda.
+    let first = [(1, true, true), (2, true, true), (3, true, false)];
+    assert_eq!(listed(&connection, ANA), first);
+
+    for (id, on) in [(1, false), (3, true)] {
+        let saved = storage::use_source(&mut connection, ANA, id, on).unwrap();
+        assert_eq!(saved, SavedSource::Done(id));
+    }
+    let changed = [(1, true, false), (2, true, true), (3, true, true)];
+    assert_eq!(listed(&connection, ANA), changed);
+    assert_eq!(listed(&connection, BIA), first);
+
+    // Uma fonte que saiu da lista no site também volta por aqui.
+    storage::remove_source(&connection, ANA, 1).unwrap();
+    assert_eq!(listed(&connection, ANA), changed);
+    storage::use_source(&mut connection, ANA, 1, true).unwrap();
+    assert_eq!(listed(&connection, ANA)[0], (1, true, true));
+
+    let other = storage::use_source(&mut connection, ANA, 4, true).unwrap();
+    assert_eq!(other, SavedSource::Unknown);
+}
+
+#[test]
+fn lists_the_sources_the_person_brought() {
+    let mut connection = database();
+    let local = storage::local_account(&mut connection, NOW).unwrap();
+    assert_eq!(listed(&connection, local)[3], (4, false, true));
+
+    storage::remove_source(&connection, local, 4).unwrap();
+    assert_eq!(listed(&connection, local).len(), 3);
 }

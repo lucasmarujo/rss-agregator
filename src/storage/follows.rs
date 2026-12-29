@@ -172,6 +172,28 @@ pub fn pause_source(
     Ok(changed == 1)
 }
 
+/// Liga a fonte, mesmo que a conta ainda não a siga, ou desliga sem perder as escolhas.
+///
+/// Desligada, ela fica pausada: continua na lista do site.
+pub fn use_source(
+    connection: &mut Connection,
+    account_id: i64,
+    source_id: i64,
+    on: bool,
+) -> Result<SavedSource, StorageError> {
+    if on {
+        let saved = follow_source(connection, account_id, source_id)?;
+        if matches!(saved, SavedSource::Full | SavedSource::Unknown) {
+            return Ok(saved);
+        }
+    }
+    Ok(if pause_source(connection, account_id, source_id, !on)? {
+        SavedSource::Done(source_id)
+    } else {
+        SavedSource::Unknown
+    })
+}
+
 /// Tira a fonte da conta. As escolhas ficam, para [`follow_source`] trazer tudo de volta.
 pub fn remove_source(
     connection: &Connection,

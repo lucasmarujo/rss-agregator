@@ -50,6 +50,20 @@ pub struct ReadySource {
     pub name: String,
 }
 
+/// Uma fonte da tela do computador: as do catálogo, e as que a pessoa trouxe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedSource {
+    pub id: i64,
+    pub name: String,
+    pub kind: String,
+    pub notify_level: String,
+    pub is_catalog: bool,
+    /// A conta a segue, e ela não está pausada.
+    pub is_on: bool,
+    /// Buscada só uma vez por dia.
+    pub is_daily: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FollowedTopic {
     pub id: i64,
@@ -311,6 +325,35 @@ pub fn ready_sources(
         Ok(ReadySource {
             id: row.get(0)?,
             name: row.get(1)?,
+        })
+    })?;
+    Ok(sources.collect::<Result<_, _>>()?)
+}
+
+/// Lista todas as fontes do catálogo e as que a conta trouxe, inclusive as pausadas.
+pub fn listed_sources(
+    connection: &Connection,
+    account_id: i64,
+) -> Result<Vec<ListedSource>, StorageError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT source.id, coalesce(own.name, source.name), kind,
+                coalesce(own.notify_level, source.notify_level), origin = 'catalogo',
+                coalesce(removed = 0 AND paused = 0, 0),
+                coalesce(settings ->> 'fetch_interval', 0) >= 86400
+         FROM source
+         LEFT JOIN account_source AS own ON own.account_id = ?1 AND own.source_id = source.id
+         WHERE origin = 'catalogo' OR removed = 0
+         ORDER BY source.id",
+    )?;
+    let sources = statement.query_map([account_id], |row| {
+        Ok(ListedSource {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            kind: row.get(2)?,
+            notify_level: row.get(3)?,
+            is_catalog: row.get(4)?,
+            is_on: row.get(5)?,
+            is_daily: row.get(6)?,
         })
     })?;
     Ok(sources.collect::<Result<_, _>>()?)
