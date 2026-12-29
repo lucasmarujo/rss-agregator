@@ -1,6 +1,7 @@
 import { $ } from "./dom.ts";
 import { setUpInstall } from "./install.ts";
 import { setUpNavigation } from "./navigate.ts";
+import { setUpPhotos } from "./photos.ts";
 import { setUpScenery } from "./scenery.ts";
 import { setUpSearch } from "./search.ts";
 import { setUpSettings } from "./settings.ts";
@@ -16,8 +17,8 @@ function setUpPage(): void {
   const today = $("#today");
   if (today) today.textContent = longDate(new Date());
   refreshSearch();
-  if ($(".source-list")) setUpSourceList();
   if ($("#test-source")) setUpNewSource();
+  else if ($(".source-list")) setUpSourceList();
   if ($("#edit-source")) setUpEditSource();
   if ($(".topic-list")) setUpTopicList();
   if ($("#edit-topic")) setUpEditTopic();
@@ -25,6 +26,7 @@ function setUpPage(): void {
   if ($("#install")) setUpInstall();
 }
 
+setUpPhotos();
 setUpPage();
 setUpNavigation(() => {
   setUpPage();

@@ -8,14 +8,27 @@
   <input class="field" id="source-link" name="link" maxlength="300" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="youtube.com/@lucas.marujo" aria-label="Link ou @ da fonte" aria-describedby="link-help">
   <button class="button" type="submit">Testar</button>
 </form>
-<p class="help" id="link-help">Aceita canal do YouTube, repositório do GitHub, blog, site ou feed RSS.</p>
+<p class="help" id="link-help">Aceita canal do YouTube, blog, site ou feed RSS.</p>
 <p class="notice" id="test-result" role="status" hidden></p>
 <form id="source-form" autocomplete="off" hidden>
   <h2 class="form-title" id="source-kind"></h2>
+  <ul class="found" id="found-titles" aria-label="Últimas publicações"></ul>
   {% include "components/source_fields.html" %}
+  <p class="notice" id="source-result" role="status" hidden></p>
   <p class="actions save"><button class="button" type="submit">Salvar fonte</button><a class="button soft" href="/sources">Cancelar</a></p>
 </form>
-{% for source in sources %}
-<template class="known" data-id="{{ source.id }}" data-name="{{ source.name }}" data-link="{{ source.link }}"></template>
-{% endfor %}
+{% if !ready.is_empty() %}
+<section class="ready">
+  <h2 class="form-title">Fontes prontas</h2>
+  <p class="notice" id="ready-result" role="status" hidden></p>
+  <ul class="source-list">
+    {% for source in ready %}
+    <li class="source" data-id="{{ source.id }}">
+      <div class="source-about"><h2>{{ source.name }}</h2></div>
+      <div class="source-actions"><button class="follow edit" type="button" aria-label="Seguir {{ source.name }}">Seguir</button></div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

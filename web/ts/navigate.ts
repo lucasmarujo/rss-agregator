@@ -2,6 +2,8 @@ import { $, smoothly } from "./dom.ts";
 
 /** Troca de página sem recarregar: busca o HTML da outra página e troca só o que muda. */
 const pages = new Map<string, Promise<Document>>();
+/** Por quanto tempo uma página buscada ainda serve: um minuto, que é o ritmo da coleta. */
+const FRESH = 60_000;
 const scrolls = new Map<number, number>();
 let showPage: () => void = () => {};
 let path = location.pathname;
@@ -19,11 +21,16 @@ function fetchPage(url: string): Promise<Document> {
     });
     page.catch(() => pages.delete(url));
     pages.set(url, page);
+    const saved = page;
+    setTimeout(() => { if (pages.get(url) === saved) pages.delete(url); }, FRESH);
   }
   return page;
 }
 
-async function open(url: URL, scroll: number, save: () => void): Promise<void> {
+/** Esquece as páginas já buscadas, porque o que elas mostram mudou. */
+export const forget = () => pages.clear();
+
+async function open(url: URL, scroll: number, save: () => void, focus = "main h1"): Promise<void> {
   const mine = ++turn;
   goal = url.pathname;
   let next: Document;
@@ -49,7 +56,7 @@ async function open(url: URL, scroll: number, save: () => void): Promise<void> {
     $("main")!.replaceWith(document.importNode(next.querySelector("main")!, true));
     showPage();
     scrollTo({ top: scroll, behavior: "instant" });
-    $("main h1")?.focus({ preventScroll: true });
+    ($(focus) ?? $("main h1"))?.focus({ preventScroll: true });
   });
 }
 
@@ -60,6 +67,11 @@ export function go(address: string): void {
     place += 1;
     history.pushState({ place }, "", url);
   });
+}
+
+/** Mostra de novo a página aberta, com o que está salvo agora, sem sair do lugar. `focus` diz o que fica com o foco do teclado. */
+export function refresh(focus?: string): void {
+  void open(new URL(location.href), scrollY, () => {}, focus);
 }
 
 export function setUpNavigation(show: () => void): void {

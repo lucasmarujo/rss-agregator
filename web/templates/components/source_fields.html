@@ -1,5 +1,6 @@
 <label class="field-label" for="source-name">Nome</label>
 <input class="field short" id="source-name" name="name" maxlength="80" required value="{% if let Some(source) = source %}{{ source.name }}{% endif %}">
+{% if !topics.is_empty() %}
 <fieldset class="choice">
   <legend>Temas</legend>
   <div class="options">
@@ -8,7 +9,9 @@
     {% endfor %}
     <button class="button soft small" id="other-topics" type="button">Outro tema</button>
   </div>
+  <p class="help">Tudo o que esta fonte publicar entra nos temas marcados.</p>
 </fieldset>
+{% endif %}
 <fieldset class="choice">
   <legend>Quando avisar no desktop</legend>
   <div class="options">
@@ -17,3 +20,6 @@
     {% endfor %}
   </div>
 </fieldset>
+<div class="switches" id="channel-options" hidden>
+  <label><span>Mostrar Shorts</span><input class="switch" type="checkbox" role="switch" name="shorts"{% if let Some(source) = source %}{% if source.shorts %} checked{% endif %}{% else %} checked{% endif %}></label>
+</div>

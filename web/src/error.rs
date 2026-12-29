@@ -1,8 +1,10 @@
 //! Transforma erros em páginas.
 
 use askama::Template;
+use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
+use serde::Serialize;
 
 use crate::data::RepositoryError;
 
@@ -22,6 +24,53 @@ impl From<RepositoryError> for AppError {
 impl From<askama::Error> for AppError {
     fn from(error: askama::Error) -> Self {
         Self::Render(error)
+    }
+}
+
+/// Uma mudança que não foi feita. Quem lê é o script da página, que mostra a mensagem.
+#[derive(Debug)]
+pub enum Refusal {
+    /// Falta algo no que a pessoa mandou, ou ela não pode fazer isso.
+    Because(&'static str),
+    Failed(String),
+    NotFound,
+    Busy,
+    Repository(RepositoryError),
+}
+
+#[derive(Serialize)]
+struct RefusalMessage {
+    message: String,
+}
+
+impl From<RepositoryError> for Refusal {
+    fn from(error: RepositoryError) -> Self {
+        Self::Repository(error)
+    }
+}
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        let (status, message) = match self {
+            Self::Because(reason) => (StatusCode::UNPROCESSABLE_ENTITY, reason.into()),
+            Self::Failed(reason) => (StatusCode::UNPROCESSABLE_ENTITY, reason),
+            Self::NotFound => (
+                StatusCode::NOT_FOUND,
+                "Isto não está mais na sua conta. Recarregue a página.".into(),
+            ),
+            Self::Busy => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Muita gente está testando fontes agora. Tente de novo em instantes.".into(),
+            ),
+            Self::Repository(error) => {
+                eprintln!("Erro ao salvar: {error}");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Não conseguimos salvar agora. Tente de novo daqui a pouco.".into(),
+                )
+            }
+        };
+        (status, Json(RefusalMessage { message })).into_response()
     }
 }
 

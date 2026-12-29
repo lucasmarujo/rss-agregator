@@ -7,24 +7,20 @@
 <p class="notice" id="topics-notice" role="status" hidden></p>
 <ul class="topic-list"{% if topics.is_empty() %} hidden{% endif %}>
   {% for topic in topics %}
-  <li class="topic-row" data-id="{{ topic.id }}" data-name="{{ topic.name }}">
+  <li class="topic-row{% if !topic.enabled %} off{% endif %}" data-id="{{ topic.id }}" data-name="{{ topic.name }}">
     <div class="topic-about">
       <h2><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></h2>
       <p><span class="keywords">{{ topic.keywords.join(", ") }}</span> <a class="edit" href="/topics/{{ topic.id }}/edit" aria-label="Editar {{ topic.name }}">Editar</a></p>
     </div>
     {% let weight = topic.weight %}
     {% include "components/weight.html" %}
-    <input class="switch" type="checkbox" role="switch" checked>
+    <input class="switch" type="checkbox" role="switch" aria-label="Usar o tema {{ topic.name }}"{% if topic.enabled %} checked{% endif %}>
   </li>
   {% endfor %}
 </ul>
-<p class="message no-topics"{% if !topics.is_empty() %} hidden{% endif %}>Nenhum tema por enquanto.</p>
-<template id="topic-row"><li class="topic-row">
-  <div class="topic-about"><h2></h2><p><span class="keywords"></span> <a class="edit">Editar</a></p></div>
-  {% let weight = crate::domain::Topic::INITIAL_WEIGHT %}
-  {% include "components/weight.html" %}
-  <input class="switch" type="checkbox" role="switch" checked>
-</li></template>
+{% if topics.is_empty() %}
+<p class="message no-topics">Nenhum tema por enquanto.</p>
+{% endif %}
 <form id="new-topic" data-weight="{{ crate::domain::Topic::INITIAL_WEIGHT }}" autocomplete="off">
   <h2 class="form-title">Criar tema</h2>
   <div class="topic-fields">

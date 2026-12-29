@@ -13,8 +13,11 @@
   <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}Assistir no YouTube{% else %}Ler em {{ article.source.name }}{% endif %}</a>
 </header>
 <div class="article-body">
+  {% if article.image.is_some() || !article.figures.is_empty() %}
   <div class="article-top">
-    <div class="photo article-photo"></div>
+    {% if let Some(image) = article.image %}
+    <div class="photo article-photo"><img src="{{ image }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>
+    {% endif %}
     {% if !article.figures.is_empty() %}
     <aside class="figures only-jornal">
       <h2>Em números</h2>
@@ -24,6 +27,7 @@
     </aside>
     {% endif %}
   </div>
+  {% endif %}
   <div class="article-text">
   {% if article.blocks.is_empty() %}
   <p class="long">{{ article.summary }}</p>
@@ -50,7 +54,7 @@
         <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
         <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
       </div>
-      <div class="photo"></div>
+      {% include "components/photo.html" %}
     </article>
     {% endfor %}
     </div>

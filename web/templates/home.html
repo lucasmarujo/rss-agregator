@@ -6,7 +6,8 @@
 {% if let Some(lead) = lead %}
 <section class="lead">
   <h1 tabindex="-1">{{ lead.title }}</h1>
-  <div class="photo"></div>
+  {% let item = lead %}
+  {% include "components/photo.html" %}
   <div class="lead-text">
     {% if let Some(topic) = lead.topic %}
     <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
@@ -48,6 +49,7 @@
       {% for item in videos %}
       <li class="card">
         <div class="photo">
+          {% if let Some(image) = item.image %}<img src="{{ image }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% endif %}
           <span class="play"><svg viewBox="0 0 6 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FFFFFF" d="M0 0h2v1h2v1h1v1h1v1H5v1H4v1H2v1H0z"/></svg></span>
         </div>
         <div class="card-text">

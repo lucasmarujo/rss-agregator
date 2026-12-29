@@ -1,9 +1,10 @@
 //! Página da notícia: resumo e botão para ler na fonte.
 
 use askama::Template;
+use axum::Extension;
 use axum::extract::{Path, State};
 
-use super::{Feed, Page, read, render};
+use super::{Feed, Page, Reader, read, render};
 use crate::domain::{Article, Block};
 use crate::error::AppError;
 
@@ -17,13 +18,17 @@ struct ArticlePage {
     next: Vec<Article>,
 }
 
-pub async fn show(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
+pub async fn show(
+    State(feed): State<Feed>,
+    Extension(Reader(account)): Extension<Reader>,
+    Path(id): Path<String>,
+) -> Page {
     let id = id.parse().map_err(|_| AppError::NotFound)?;
     let (article, mut next) = read(feed, move |feed| {
-        let Some(article) = feed.article(id)? else {
+        let Some(article) = feed.article(account, id)? else {
             return Ok(None);
         };
-        Ok(Some((article, feed.articles()?)))
+        Ok(Some((article, feed.articles(account)?)))
     })
     .await?
     .ok_or(AppError::NotFound)?;

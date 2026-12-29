@@ -5,21 +5,22 @@
 <p class="intro">De onde as notícias chegam. Edite as que já segue ou adicione outras.</p>
 <p class="actions"><a class="button" href="/sources/new">Adicionar fonte</a></p>
 <p class="notice" role="status" hidden></p>
+{% if sources.is_empty() %}
+<p class="message no-sources">Nenhuma fonte por enquanto.</p>
+{% endif %}
 <ul class="source-list"{% if sources.is_empty() %} hidden{% endif %}>
   {% for source in sources %}
-  <li class="source" data-id="{{ source.id }}">
+  <li class="source{% if source.paused %} paused{% endif %}" data-id="{{ source.id }}">
     <div class="source-about">
       <h2>{{ source.name }}</h2>
-      <p><span class="kind">{{ source.kind.label() }}</span>, <span class="notify">{{ source.notify.label() }}</span></p>
+      <p><span class="kind">{{ source.kind.label() }}</span>, <span class="notify">{% if source.paused %}Pausada{% else %}{{ source.notify.label() }}{% endif %}</span></p>
     </div>
     <div class="source-actions">
       <a class="edit" href="/sources/{{ source.id }}/edit" aria-label="Editar {{ source.name }}">Editar</a>
-      <button class="pause" type="button">Pausar</button>
-      <button class="remove" type="button">Remover</button>
+      <button class="pause" type="button" aria-label="{% if source.paused %}Retomar{% else %}Pausar{% endif %} {{ source.name }}">{% if source.paused %}Retomar{% else %}Pausar{% endif %}</button>
+      <button class="remove" type="button" aria-label="Remover {{ source.name }}">Remover</button>
     </div>
   </li>
   {% endfor %}
 </ul>
-<p class="message no-sources"{% if !sources.is_empty() %} hidden{% endif %}>Nenhuma fonte por enquanto.</p>
-<template id="source-row"><li class="source"><div class="source-about"><h2></h2><p><span class="kind"></span>, <span class="notify"></span></p></div><div class="source-actions"><a class="edit">Editar</a><button class="pause" type="button">Pausar</button><button class="remove" type="button">Remover</button></div></li></template>
 {% endblock %}

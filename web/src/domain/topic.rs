@@ -6,6 +6,8 @@ pub struct Topic {
     pub keywords: Vec<String>,
     /// Quanto o tema conta na escolha das notícias, de 0 a [`Topic::MAX_WEIGHT`].
     pub weight: u8,
+    /// Desligado, ele não conta na escolha das notícias.
+    pub enabled: bool,
 }
 
 impl Topic {
@@ -35,6 +37,7 @@ mod tests {
                 name: "Tema".into(),
                 keywords: words.iter().map(|word| word.to_string()).collect(),
                 weight: Topic::INITIAL_WEIGHT,
+                enabled: true,
             }
             .keywords_text()
         };

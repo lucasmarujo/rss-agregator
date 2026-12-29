@@ -1,26 +1,16 @@
-import { $, all } from "./dom.ts";
-import { go } from "./navigate.ts";
+import { attempt, send, submit } from "./api.ts";
+import { $ } from "./dom.ts";
+import { go, refresh } from "./navigate.ts";
 import { leaveNotice, say, showNotice } from "./notice.ts";
-import { isOwn, keep } from "./store.ts";
-import { fold, splitKeywords } from "./text.ts";
+import { splitKeywords } from "./text.ts";
 import { clampWeight, MAX_WEIGHT } from "./weight.ts";
 
-/** O que a pessoa mudou num tema, ou o tema inteiro que ela criou. */
-interface TopicChange {
-  name?: string;
-  keywords?: string[];
-  /** De 0 a 40. */
-  weight?: number;
-  /** Desligado: as palavras continuam salvas, mas não contam na escolha das notícias. */
-  off?: boolean;
-  /** Fora da lista. Os dados ficam, para dar para desfazer. */
-  removed?: boolean;
-}
-
-const { add, change, changes } = keep<TopicChange>("topics");
 /** Quanto cada clique em − ou + muda. Arrastar a onda muda de 1 em 1. */
 const STEP = 2;
+/** Espera depois do último clique em − ou +, para vários cliques virarem um pedido só. */
+const PAUSE = 400;
 
+const pathOf = (id: string) => `/topics/${id}`;
 const slider = (topic: HTMLElement) => $<HTMLInputElement>(".weight input", topic)!;
 
 function showWeight(topic: HTMLElement, weight: number): void {
@@ -33,7 +23,8 @@ function showWeight(topic: HTMLElement, weight: number): void {
 }
 
 /** O nome do tema diferencia os controles para quem usa leitor de tela. */
-function nameWeight(topic: HTMLElement, name: string): void {
+function nameWeight(topic: HTMLElement): void {
+  const name = topic.dataset.name!;
   slider(topic).setAttribute("aria-label", `Peso de ${name}`);
   $(".less", topic)!.setAttribute("aria-label", `Diminuir o peso de ${name}`);
   $(".more", topic)!.setAttribute("aria-label", `Aumentar o peso de ${name}`);
@@ -61,102 +52,46 @@ function setUpWeights(area: HTMLElement, save: (id: string, weight: number) => v
   });
 }
 
-/** Deixa as opções de tema de uma fonte iguais à lista de temas: com os criados, sem os apagados e com os nomes novos. */
-export function refreshTopicOptions(options: HTMLElement): void {
-  const saved = changes();
-  for (const input of all<HTMLInputElement>('[name="topic"]', options)) {
-    const label = input.closest<HTMLElement>(".option")!;
-    const values = saved[input.value];
-    if (values?.removed) label.remove();
-    else if (values?.name) $("span", label)!.textContent = values.name;
-  }
-  for (const [id, values] of Object.entries(saved)) {
-    if (!isOwn(id) || values.removed || !values.name) continue;
-    const label = document.createElement("label");
-    const input = document.createElement("input");
-    const name = document.createElement("span");
-    label.className = "option";
-    input.type = "checkbox";
-    input.name = "topic";
-    input.value = id;
-    name.textContent = values.name;
-    label.append(input, name);
-    $("#other-topics", options)!.before(label);
-  }
-  // Os três primeiros ficam sempre à vista, como no servidor.
-  all(".option", options).forEach((label, index) => label.classList.toggle("other", index > 2));
-}
-
-/** Diz se outro tema da lista já usa este nome. */
-function isTaken(name: string, id?: string): boolean {
-  const saved = changes();
-  const names = new Map(all("main [data-name]").map((topic) => [topic.dataset.id!, topic.dataset.name!]));
-  for (const [key, values] of Object.entries(saved)) if (values.name) names.set(key, values.name);
-  return [...names].some(([key, other]) => key !== id && !saved[key]?.removed && fold(other) === fold(name));
-}
-
 /** Lê o nome e as palavras. Devolve `null`, e mostra o motivo, quando algo não serve. */
-function read(form: HTMLFormElement, id?: string): { name: string; keywords: string[] } | null {
+function read(form: HTMLFormElement): { name: string; keywords: string[] } | null {
   const name = $<HTMLInputElement>("#topic-name", form)!;
   const words = $<HTMLInputElement>("#topic-keywords", form)!;
   // Só espaços e vírgulas passam pelo "required", mas não servem.
   name.value = name.value.trim();
   const keywords = splitKeywords(words.value);
   words.value = keywords.join(", ");
-  if (!form.reportValidity()) return null;
-  if (isTaken(name.value, id)) {
-    say($("#topic-result", form)!, "Você já tem um tema com este nome.");
-    name.focus();
-    return null;
-  }
-  return { name: name.value, keywords };
+  return form.reportValidity() ? { name: name.value, keywords } : null;
 }
 
-/** Junta os temas do servidor com o que foi mudado neste navegador. */
 export function setUpTopicList(): void {
   const list = $(".topic-list")!;
   const place = $("#topics-notice")!;
-  const model = $<HTMLTemplateElement>("#topic-row")!.content.firstElementChild as HTMLElement;
-  const fromServer = all(".topic-row", list);
+  const waiting = new Map<string, number>();
 
-  function row(from: HTMLElement, id: string, values: TopicChange): HTMLElement {
-    const topic = from.cloneNode(true) as HTMLElement;
-    topic.dataset.id = id;
-    if (values.name) ($("h2 a", topic) ?? $("h2", topic))!.textContent = values.name;
-    if (values.keywords) $(".keywords", topic)!.textContent = values.keywords.join(", ");
-    showWeight(topic, clampWeight(values.weight ?? slider(topic).valueAsNumber));
-    topic.classList.toggle("off", Boolean(values.off));
-    const name = $("h2", topic)!.textContent!;
-    const use = $<HTMLInputElement>(".switch", topic)!;
-    const edit = $<HTMLAnchorElement>(".edit", topic)!;
-    use.checked = !values.off;
-    use.setAttribute("aria-label", `Usar o tema ${name}`);
-    edit.href = `/topics/${id}/edit`;
-    edit.setAttribute("aria-label", `Editar ${name}`);
-    nameWeight(topic, name);
-    return topic;
+  for (const topic of list.querySelectorAll<HTMLElement>(".topic-row")) {
+    nameWeight(topic);
+    showWeight(topic, slider(topic).valueAsNumber);
   }
 
-  function show(): void {
-    const saved = changes();
-    const rows = fromServer
-      .filter((from) => !saved[from.dataset.id!]?.removed)
-      .map((from) => row(from, from.dataset.id!, saved[from.dataset.id!] ?? {}));
-    for (const [id, values] of Object.entries(saved)) {
-      if (isOwn(id) && !values.removed) rows.push(row(model, id, values));
+  /** Quando a mudança não é aceita, a página volta a mostrar o que está salvo. */
+  const change = async (path: string, body: object) => {
+    const saved = await attempt(place, async () => { await send("PUT", path, body); });
+    if (!saved) {
+      leaveNotice({ text: place.textContent! });
+      refresh();
     }
-    list.replaceChildren(...rows);
-    list.hidden = !rows.length;
-    $(".no-topics")!.hidden = rows.length > 0;
-  }
+  };
 
-  setUpWeights(list, (id, weight) => change(id, { weight }));
+  setUpWeights(list, (id, weight) => {
+    clearTimeout(waiting.get(id));
+    waiting.set(id, window.setTimeout(() => void change(`${pathOf(id)}/weight`, { weight }), PAUSE));
+  });
   list.addEventListener("change", (event) => {
     const input = event.target as HTMLInputElement;
     if (!input.matches(".switch")) return;
     const topic = input.closest<HTMLElement>(".topic-row")!;
     topic.classList.toggle("off", !input.checked);
-    change(topic.dataset.id!, { off: !input.checked });
+    void change(`${pathOf(topic.dataset.id!)}/enabled`, { enabled: input.checked });
   });
 
   const form = $<HTMLFormElement>("#new-topic")!;
@@ -166,54 +101,44 @@ export function setUpTopicList(): void {
     event.preventDefault();
     const values = read(form);
     if (!values) return;
-    add({ ...values, weight: Number(form.dataset.weight) });
-    show();
-    form.reset();
-    say(result, `${values.name} está nos seus temas.`);
+    void submit(form, result, async () => {
+      await send("POST", "/topics", { ...values, weight: Number(form.dataset.weight) });
+      leaveNotice({ text: `${values.name} está nos seus temas.` });
+      go("/topics");
+    });
   });
 
-  show();
-  showNotice(place, (removed) => {
-    change(removed, { removed: false });
-    show();
-    $(`[data-id="${removed}"] .edit`)?.focus();
-  });
+  showNotice(place, (removed) => void attempt(place, async () => {
+    await send("PUT", `${pathOf(removed)}/restore`);
+    refresh(`[data-id="${removed}"] .edit`);
+  }));
 }
 
 export function setUpEditTopic(): void {
   const form = $<HTMLFormElement>("#edit-topic")!;
-  const id = form.dataset.id!;
-  const saved: TopicChange = changes()[id] ?? {};
-  const name = $<HTMLInputElement>("#topic-name", form)!;
-  const keywords = $<HTMLInputElement>("#topic-keywords", form)!;
-  if (saved.name) name.value = saved.name;
-  // Sem dados do servidor nem do navegador, fica o recado de que o tema não está salvo.
-  if (!name.value) return;
-  if (saved.keywords) keywords.value = saved.keywords.join(", ");
-  const current = name.value;
-  $("#topic-state")!.textContent = saved.removed
-    ? `${current} está fora dos seus temas. Salve para voltar a usar.`
-    : `As notícias com estas palavras entram em ${current}.`;
-  $("#remove-topic", form)!.hidden = Boolean(saved.removed);
-  document.title = document.title.replace("Editar tema", `Editar ${current}`);
-  showWeight(form, clampWeight(saved.weight ?? slider(form).valueAsNumber));
-  nameWeight(form, current);
+  const path = pathOf(form.dataset.id!);
+  const current = form.dataset.name!;
+  const result = $("#topic-result", form)!;
+  showWeight(form, slider(form).valueAsNumber);
+  nameWeight(form);
   // Aqui o peso só é salvo com o resto, em "Salvar mudanças".
   setUpWeights(form, () => {});
   form.hidden = false;
 
-  $("#remove-topic", form)!.addEventListener("click", () => {
-    change(id, { removed: true });
-    leaveNotice({ text: `${current} saiu dos seus temas.`, removed: id });
+  $("#remove-topic", form)!.addEventListener("click", () => void attempt(result, async () => {
+    await send("DELETE", path);
+    leaveNotice({ text: `${current} saiu dos seus temas.`, removed: form.dataset.id });
     go("/topics");
-  });
-  form.addEventListener("input", () => say($("#topic-result", form)!, ""));
+  }));
+  form.addEventListener("input", () => say(result, ""));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const values = read(form, id);
+    const values = read(form);
     if (!values) return;
-    change(id, { ...values, weight: slider(form).valueAsNumber, removed: false });
-    leaveNotice({ text: `Mudanças em ${values.name} salvas.` });
-    go("/topics");
+    void submit(form, result, async () => {
+      await send("PUT", path, { ...values, weight: slider(form).valueAsNumber });
+      leaveNotice({ text: `Mudanças em ${values.name} salvas.` });
+      go("/topics");
+    });
   });
 }

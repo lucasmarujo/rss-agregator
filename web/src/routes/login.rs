@@ -19,6 +19,8 @@ use crate::auth::{
 use crate::data::RepositoryError;
 use crate::error::AppError;
 
+use super::Reader;
+
 const LOGIN_PATH: &str = "/login";
 
 #[derive(Template)]
@@ -29,16 +31,25 @@ struct LoginPage {
 }
 
 /// Deixa passar quem tem uma sessão. Os outros vão para a página de entrar.
+///
+/// Quem passa leva o número da conta, em [`Reader`]. Sem login, é a conta deste computador.
 pub async fn require_account(
     State(access): State<Arc<Access>>,
     mut request: Request,
     next: Next,
 ) -> Response {
     if matches!(access.login, Login::Off) {
-        return next.run(request).await;
+        return match with_accounts(access, |access| access.local_account(unix_now())).await {
+            Ok(id) => {
+                request.extensions_mut().insert(Reader(id));
+                next.run(request).await
+            }
+            Err(error) => error.into_response(),
+        };
     }
     match current_account(&access, request.headers()).await {
         Ok(Some(account)) => {
+            request.extensions_mut().insert(Reader(account.id));
             request.extensions_mut().insert(account);
             let mut response = next.run(request).await;
             // Depois de sair, o botão "voltar" pede a página de novo.

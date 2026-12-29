@@ -3,7 +3,7 @@
 //! Os links das notícias levam à página inicial de cada fonte, não à matéria. Os dos vídeos abrem o vídeo.
 
 use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Block, Figure, Notify, Source, SourceKind, Topic};
+use crate::domain::{Article, Block, Figure, Notify, ReadySource, Source, SourceKind, Topic};
 
 pub struct SampleFeed {
     articles: Vec<Article>,
@@ -45,6 +45,7 @@ impl SampleFeed {
         );
         lead.detail = Some("O texto apagado foi recuperado pelo Search Engine Roundtable.".into());
         lead.author = Some("Yuri Hildebrand".into());
+        lead.image = Some("https://images.example/lead.jpg?w=1&h=2".into());
         lead.published_full = Some("22 de dezembro de 2026, 18:48".into());
         lead.blocks = vec![
             Block::Paragraph("O Google publicou no blog do Google Cloud um texto em que reconhecia que as respostas de IA levam muito menos gente a abrir os sites originais. A publicação saiu do ar logo depois, mas o Search Engine Roundtable a recuperou.".into()),
@@ -208,15 +209,22 @@ impl Default for SampleFeed {
 }
 
 impl FeedRepository for SampleFeed {
-    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+    fn articles(&self, _account: i64) -> Result<Vec<Article>, RepositoryError> {
         Ok(self.articles.clone())
     }
 
-    fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
+    fn sources(&self, _account: i64) -> Result<Vec<Source>, RepositoryError> {
         Ok(self.sources.clone())
     }
 
-    fn topics(&self) -> Result<Vec<Topic>, RepositoryError> {
+    fn ready_sources(&self, _account: i64) -> Result<Vec<ReadySource>, RepositoryError> {
+        Ok(vec![ReadySource {
+            id: 20,
+            name: "arXiv cs.AI".into(),
+        }])
+    }
+
+    fn topics(&self, _account: i64) -> Result<Vec<Topic>, RepositoryError> {
         Ok(self.topics.clone())
     }
 }
@@ -227,6 +235,7 @@ fn topic(id: u64, name: &str, keywords: &[&str]) -> Topic {
         name: name.into(),
         keywords: keywords.iter().map(|word| word.to_string()).collect(),
         weight: Topic::INITIAL_WEIGHT,
+        enabled: true,
     }
 }
 
@@ -239,7 +248,7 @@ fn source(id: u64, name: &str, link: &str, topic_ids: &[u64]) -> Source {
         notify: Notify::Important,
         topic_ids: topic_ids.to_vec(),
         shorts: false,
-        lives: true,
+        paused: false,
     }
 }
 
@@ -260,7 +269,10 @@ fn video(
 ) -> Article {
     let summary = format!("Vídeo do canal {}.", channel.name);
     let url = format!("https://www.youtube.com/watch?v={video_id}");
-    news(id, title, &summary, topic, channel, &url, published)
+    Article {
+        image: Some(format!("https://i.ytimg.com/vi/{video_id}/hqdefault.jpg")),
+        ..news(id, title, &summary, topic, channel, &url, published)
+    }
 }
 
 fn news(
@@ -281,6 +293,7 @@ fn news(
         source: source.clone(),
         url: url.into(),
         author: None,
+        image: None,
         published: published.into(),
         published_full: None,
         blocks: Vec::new(),
@@ -296,7 +309,7 @@ mod tests {
 
     #[test]
     fn article_ids_are_unique() {
-        let articles = SampleFeed::new().articles().unwrap();
+        let articles = SampleFeed::new().articles(1).unwrap();
         let ids: HashSet<_> = articles.iter().map(|item| item.id).collect();
         assert_eq!(articles.len(), 14);
         assert_eq!(ids.len(), articles.len());
@@ -305,8 +318,8 @@ mod tests {
     #[test]
     fn every_article_has_a_listed_topic() {
         let feed = SampleFeed::new();
-        let topics = feed.topics().unwrap();
-        for article in feed.articles().unwrap() {
+        let topics = feed.topics(1).unwrap();
+        for article in feed.articles(1).unwrap() {
             let topic = article.topic.unwrap();
             assert!(topics.contains(&topic), "{}", article.title);
         }
@@ -315,10 +328,10 @@ mod tests {
     #[test]
     fn every_article_comes_from_a_listed_source() {
         let feed = SampleFeed::new();
-        let sources = feed.sources().unwrap();
+        let sources = feed.sources(1).unwrap();
         let ids: HashSet<_> = sources.iter().map(|item| item.id).collect();
         assert_eq!(ids.len(), sources.len());
-        for article in feed.articles().unwrap() {
+        for article in feed.articles(1).unwrap() {
             assert!(sources.contains(&article.source), "{}", article.title);
         }
     }

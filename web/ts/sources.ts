@@ -1,128 +1,76 @@
+import { attempt, send, submit } from "./api.ts";
 import { $, all } from "./dom.ts";
-import { type Link, readLink } from "./link.ts";
-import { go } from "./navigate.ts";
+import { go, refresh } from "./navigate.ts";
 import { leaveNotice, say, showNotice } from "./notice.ts";
-import { isOwn, type SourceChange, sourceStore } from "./store.ts";
-import { refreshTopicOptions } from "./topics.ts";
 
-const { add, change, changes } = sourceStore;
+/** O que o teste achou, como em `routes/sources.rs`. */
+interface Found { name: string; kind: string; is_channel: boolean; titles: string[] }
 
-const YOUTUBE = "Canal do YouTube";
-const notifyLabels: Record<string, string> = { all: "Avisa de tudo", important: "Avisa só o importante", never: "Só na lista" };
+const pathOf = (id: string) => `/sources/${id}`;
 
-/** Junta as fontes do servidor com o que foi mudado neste navegador. */
 export function setUpSourceList(): void {
   const list = $(".source-list")!;
   const place = $(".notice")!;
-  const model = $<HTMLTemplateElement>("#source-row")!.content.firstElementChild as HTMLElement;
-  const fromServer = all(".source", list);
-
-  function row(from: HTMLElement, id: string, values: SourceChange): HTMLElement {
-    const node = from.cloneNode(true) as HTMLElement;
-    const edit = $<HTMLAnchorElement>(".edit", node)!;
-    const pause = $(".pause", node)!;
-    node.dataset.id = id;
-    node.classList.toggle("paused", Boolean(values.paused));
-    if (values.name) $("h2", node)!.textContent = values.name;
-    if (values.kind) $(".kind", node)!.textContent = values.kind;
-    if (values.paused) $(".notify", node)!.textContent = "Pausada";
-    else if (values.notify) $(".notify", node)!.textContent = notifyLabels[values.notify];
-    edit.href = `/sources/${id}/edit`;
-    pause.textContent = values.paused ? "Retomar" : "Pausar";
-    // O nome da fonte diferencia os botões para quem usa leitor de tela.
-    for (const action of [edit, pause, $(".remove", node)!]) {
-      action.setAttribute("aria-label", `${action.textContent} ${$("h2", node)!.textContent}`);
-    }
-    return node;
-  }
-
-  function show(): void {
-    const saved = changes();
-    const rows = fromServer
-      .filter((from) => !saved[from.dataset.id!]?.removed)
-      .map((from) => row(from, from.dataset.id!, saved[from.dataset.id!] ?? {}));
-    for (const [id, values] of Object.entries(saved)) {
-      if (isOwn(id) && !values.removed) rows.push(row(model, id, values));
-    }
-    list.replaceChildren(...rows);
-    list.hidden = !rows.length;
-    $(".no-sources")!.hidden = rows.length > 0;
-  }
-
-  function undo(removed: string): void {
-    change(removed, { removed: false });
-    show();
-    $(`[data-id="${removed}"] .edit`)?.focus();
-  }
 
   list.addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLElement>(".pause, .remove");
     if (!button) return;
     const source = button.closest<HTMLElement>(".source")!;
     const id = source.dataset.id!;
-    if (button.matches(".pause")) {
-      change(id, { paused: !changes()[id]?.paused });
-      show();
-      $(`[data-id="${id}"] .pause`)!.focus();
-      return;
-    }
-    remove(id, $("h2", source)!.textContent!);
-    show();
-    showNotice(place, undo);
-    $("button", place)!.focus();
+    const name = $("h2", source)!.textContent!;
+    void attempt(place, async () => {
+      if (button.matches(".pause")) {
+        await send("PUT", `${pathOf(id)}/paused`, { paused: !source.classList.contains("paused") });
+        refresh(`[data-id="${id}"] .pause`);
+      } else {
+        await remove(id, name);
+        refresh(".notice button");
+      }
+    });
   });
 
-  show();
-  showNotice(place, undo);
+  showNotice(place, (removed) => void attempt(place, async () => {
+    await send("PUT", `${pathOf(removed)}/follow`);
+    refresh(`[data-id="${removed}"] .edit`);
+  }));
 }
 
-/** Tira a fonte da lista e deixa o recado com "Desfazer". */
-function remove(id: string, name: string): void {
-  change(id, { removed: true });
+/** Tira a fonte da conta e deixa o recado com "Desfazer". */
+async function remove(id: string, name: string): Promise<void> {
+  await send("DELETE", pathOf(id));
   leaveNotice({ text: `${name} saiu da sua lista.`, removed: id });
 }
 
-/** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". Vem antes de `fill`, que marca os temas. */
-function setUpTopics(form: HTMLFormElement): () => void {
-  const more = $("#other-topics", form)!;
-  const options = more.parentElement!;
-  refreshTopicOptions(options);
-  const others = all(".other", options);
-  // Quem apagou todos os temas não vê um título sem opções.
-  options.closest<HTMLElement>(".choice")!.hidden = !$(".option", options);
-  more.addEventListener("click", () => {
+/** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". */
+function foldTopics(form: HTMLFormElement): void {
+  const more = $("#other-topics", form);
+  if (!more) return;
+  const others = all(".other", more.parentElement!);
+  for (const label of others) label.hidden = !$<HTMLInputElement>("input", label)!.checked;
+  more.hidden = others.every((label) => !label.hidden);
+  more.onclick = () => {
     const hidden = others.filter((label) => label.hidden);
     for (const label of hidden) label.hidden = false;
     more.hidden = true;
     $("input", hidden[0])!.focus();
-  });
-  return () => {
-    for (const label of others) label.hidden = !$<HTMLInputElement>("input", label)!.checked;
-    more.hidden = others.every((label) => !label.hidden);
   };
 }
 
-const box = (form: HTMLFormElement, name: string) => $<HTMLInputElement>(`[name="${name}"]`, form);
-
-/** Põe no formulário o que foi salvo. O que não foi mudado fica como veio do servidor. */
-function fill(form: HTMLFormElement, values: SourceChange): void {
-  if (values.name) box(form, "name")!.value = values.name;
-  for (const input of all<HTMLInputElement>('[name="notify"]', form)) if (values.notify) input.checked = input.value === values.notify;
-  for (const input of all<HTMLInputElement>('[name="topic"]', form)) if (values.topics) input.checked = values.topics.includes(input.value);
-  for (const key of ["shorts", "lives"] as const) {
-    const input = box(form, key);
-    if (input && values[key] !== undefined) input.checked = values[key];
-  }
-}
+const box = (form: HTMLFormElement, name: string) => $<HTMLInputElement>(`[name="${name}"]`, form)!;
 
 /** Lê o formulário. Devolve `null`, e mostra o motivo, quando falta o nome. */
-function read(form: HTMLFormElement): SourceChange & { name: string } | null {
-  const name = box(form, "name")!;
+function read(form: HTMLFormElement) {
+  const name = box(form, "name");
   // Um nome só com espaços passa pelo "required", mas não serve.
   name.value = name.value.trim();
   if (!form.reportValidity()) return null;
   const choices = new FormData(form);
-  return { name: name.value, topics: choices.getAll("topic").map(String), notify: String(choices.get("notify")) };
+  return {
+    name: name.value,
+    topics: choices.getAll("topic").map(Number),
+    notify: String(choices.get("notify")),
+    shorts: box(form, "shorts").checked,
+  };
 }
 
 export function setUpNewSource(): void {
@@ -130,10 +78,7 @@ export function setUpNewSource(): void {
   const form = $<HTMLFormElement>("#source-form")!;
   const link = $<HTMLInputElement>("#source-link")!;
   const result = $("#test-result")!;
-  const foldTopics = setUpTopics(form);
-  let found: Link | null = null;
-  /** Preenchido quando a fonte já existe, mas saiu da lista. */
-  let known: string | undefined;
+  let tested = "";
 
   link.addEventListener("input", () => {
     form.hidden = true;
@@ -143,90 +88,80 @@ export function setUpNewSource(): void {
   test.addEventListener("submit", (event) => {
     event.preventDefault();
     form.hidden = true;
-    found = readLink(link.value);
-    if (!found) {
-      say(result, "Não entendemos este endereço. Cole o link inteiro do site ou do canal, ou o @ dele.");
-      link.focus();
-      return;
-    }
-    const { address, kind, name } = found;
-    const saved = changes();
-    const fromServer = all(".known").find((item) => item.dataset.link === address);
-    known = fromServer?.dataset.id ?? Object.keys(saved).find((id) => isOwn(id) && saved[id].link === address);
-    if (known && !saved[known]?.removed) {
-      say(result, "Você já segue esta fonte.");
-      return;
-    }
-    form.reset();
-    fill(form, { name: fromServer?.dataset.name ?? name, ...(known ? saved[known] : {}) });
-    foldTopics();
-    $("#source-kind")!.textContent = kind;
-    form.hidden = false;
-    say(result, "O endereço parece certo. O site ainda não busca na internet, então não há prévia.");
+    const typed = link.value.trim();
+    void submit(test, result, async () => {
+      say(result, "Testando. Pode levar alguns segundos.");
+      const found = await send("POST", "/sources/test", { link: typed }) as Found;
+      // A pessoa mudou o link enquanto o teste rodava.
+      if (link.value.trim() !== typed) return;
+      tested = typed;
+      form.reset();
+      box(form, "name").value = found.name.slice(0, box(form, "name").maxLength);
+      foldTopics(form);
+      $("#source-kind")!.textContent = found.kind;
+      $("#channel-options")!.hidden = !found.is_channel;
+      $("#found-titles")!.replaceChildren(...found.titles.map((title) => {
+        const item = document.createElement("li");
+        item.textContent = title;
+        return item;
+      }));
+      form.hidden = false;
+      say($("#source-result")!, "");
+      say(result, "Funciona. Confira as últimas publicações e salve.");
+    });
   });
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const values = found && read(form);
-    if (!found || !values) return;
-    if (known) change(known, { ...values, paused: false, removed: false });
-    else add({ ...values, kind: found.kind, link: found.address });
-    leaveNotice({ text: `${values.name} está na sua lista.` });
-    // Um segundo clique em "Salvar" não adiciona de novo.
-    found = null;
-    go("/sources");
+    const values = read(form);
+    if (!values) return;
+    void submit(form, $("#source-result")!, async () => {
+      await send("POST", "/sources", { link: tested, ...values });
+      leaveNotice({ text: `${values.name} está na sua lista. As notícias chegam em alguns minutos.` });
+      go("/sources");
+    });
+  });
+
+  $(".ready")?.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest(".follow");
+    if (!button) return;
+    const source = button.closest<HTMLElement>(".source")!;
+    void attempt($("#ready-result")!, async () => {
+      await send("PUT", `${pathOf(source.dataset.id!)}/follow`);
+      leaveNotice({ text: `${$("h2", source)!.textContent} está na sua lista.` });
+      go("/sources");
+    });
   });
 }
 
 export function setUpEditSource(): void {
   const form = $<HTMLFormElement>("#edit-source")!;
-  const id = form.dataset.id!;
-  const saved = changes()[id];
-  const kind = form.dataset.kind ?? saved?.kind;
-  const link = form.dataset.link ?? saved?.link;
-  // Sem dados do servidor nem do navegador, fica o recado de que a fonte não está salva.
-  if (!kind || !link) return;
+  const path = pathOf(form.dataset.id!);
+  const name = $("#source-title")!.textContent!;
+  const result = $("#source-result")!;
 
-  const title = $("#source-title")!;
-  const pause = $("#pause")!;
-  const isChannel = kind === YOUTUBE;
-
-  const show = () => {
-    const now = changes()[id] ?? {};
-    if (now.name) title.textContent = now.name;
-    $("#source-state")!.textContent = now.removed ? `${kind}. Fora da sua lista. Salve para voltar a seguir.`
-      : now.paused ? `${kind}. Pausada: não busca nada novo.`
-      : `${kind}: ${link}`;
-    pause.textContent = now.paused ? "Retomar fonte" : "Pausar fonte";
-    $(".actions.first", form)!.hidden = Boolean(now.removed);
-  };
-
-  const foldTopics = setUpTopics(form);
-  fill(form, saved ?? {});
-  foldTopics();
-  $("#channel-options")!.hidden = !isChannel;
-  show();
-  document.title = document.title.replace("Editar fonte", `Editar ${title.textContent}`);
+  foldTopics(form);
+  $("#channel-options")!.hidden = form.dataset.channel === undefined;
   form.hidden = false;
 
-  pause.addEventListener("click", () => {
-    change(id, { paused: !changes()[id]?.paused });
-    show();
-  });
-  $("#remove")!.addEventListener("click", () => {
-    remove(id, title.textContent!);
+  $("#pause")!.addEventListener("click", () => void attempt(result, async () => {
+    const paused = form.dataset.paused === undefined;
+    await send("PUT", `${path}/paused`, { paused });
+    leaveNotice({ text: paused ? `${name} está pausada. As notícias dela não aparecem.` : `${name} voltou.` });
     go("/sources");
-  });
+  }));
+  $("#remove")!.addEventListener("click", () => void attempt(result, async () => {
+    await remove(form.dataset.id!, name);
+    go("/sources");
+  }));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const values = read(form);
     if (!values) return;
-    if (isChannel) {
-      values.shorts = box(form, "shorts")!.checked;
-      values.lives = box(form, "lives")!.checked;
-    }
-    change(id, { ...values, removed: false });
-    leaveNotice({ text: `Mudanças em ${values.name} salvas.` });
-    go("/sources");
+    void submit(form, result, async () => {
+      await send("PUT", path, values);
+      leaveNotice({ text: `Mudanças em ${values.name} salvas.` });
+      go("/sources");
+    });
   });
 }
