@@ -1,5 +1,6 @@
 /* Formulários. As medidas são as das telas 10 e 11 da V7. */
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 36px; }
+.article-head .actions { margin-bottom: 0; }
 .actions.first { margin-bottom: 38px; }
 .actions.save { margin: 38px 0 0; }
 .switches:not([hidden]) + .actions.save { margin-top: 28px; }

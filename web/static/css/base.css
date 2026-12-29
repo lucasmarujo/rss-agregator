@@ -69,7 +69,7 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .source.paused .source-about { opacity: .62; }
 .source-actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px 26px; font-weight: 600; font-size: 17px; line-height: 21px; color: var(--text-muted); }
 .source-actions button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-html:not(.js) .source-actions button { display: none; }
+html:not(.js) :is(.source-actions, #save-story) button { display: none; }
 .source-actions .edit { color: var(--link); }
 .source-actions > :hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .source h2 { font-size: 32px; line-height: 35px; }

@@ -6,7 +6,7 @@ use rss_agregator::feed::{FeedError, Fetcher};
 use rss_agregator::pipeline::{self, Preview};
 use rss_agregator::scheduler::unix_now;
 use rss_agregator::storage::{
-    self, NewSource, SavedSource, SavedTopic, SourceChoices, StorageError,
+    self, NewSource, SavedSource, SavedStory, SavedTopic, SourceChoices, StorageError,
 };
 use rusqlite::Connection;
 use tokio::sync::Semaphore;
@@ -133,6 +133,14 @@ impl AccountChoices {
         removed: bool,
     ) -> Result<bool, RepositoryError> {
         self.with(|connection| storage::remove_topic(connection, account, id, removed))
+    }
+
+    pub fn save_story(&self, account: i64, id: i64) -> Result<SavedStory, RepositoryError> {
+        self.with(|connection| storage::save_story(connection, account, id, unix_now()))
+    }
+
+    pub fn unsave_story(&self, account: i64, id: i64) -> Result<bool, RepositoryError> {
+        self.with(|connection| storage::unsave_story(connection, account, id))
     }
 
     fn with<T>(

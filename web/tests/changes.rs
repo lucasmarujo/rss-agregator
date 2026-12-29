@@ -231,6 +231,47 @@ async fn topics_are_created_changed_and_restored() {
     assert!(site.page("/topics", &site.ana).await.contains("Cozinha"));
 }
 
+/// Endereço da notícia que tem este título, tirado da página Hoje.
+async fn address_of(site: &Site, title: &str) -> String {
+    let home = site.page("/", &site.ana).await;
+    let (before, _) = home.split_once(&format!("\">{title}</a>")).unwrap();
+    let (_, path) = before.rsplit_once("href=\"").unwrap();
+    path.to_owned()
+}
+
+#[tokio::test]
+async fn a_story_is_saved_only_in_the_account_of_who_saved() {
+    let site = Site::open("saved").await;
+    let path = address_of(&site, "Um robô que dança").await;
+    let saved = format!("{path}/saved");
+    let page = site.page(&path, &site.ana).await;
+    assert!(page.contains("type=\"submit\">Salvar</button>"), "{page}");
+
+    // O segundo clique não muda nada.
+    for _ in 0..2 {
+        site.change(Method::PUT, &saved, None).await;
+    }
+    let page = site.page(&path, &site.ana).await;
+    assert!(page.contains(" data-saved>") && page.contains(">Tirar dos salvos</button>"));
+    let other = site.page(&path, &site.bia).await;
+    assert!(other.contains(">Salvar</button>"), "{other}");
+
+    // Ela continua abrindo depois que a pessoa deixa a fonte.
+    site.change(Method::DELETE, "/sources/1", None).await;
+    let page = site.page(&path, &site.ana).await;
+    assert!(page.contains("Um robô que dança") && page.contains("Ler em OpenAI"));
+
+    for _ in 0..2 {
+        site.change(Method::DELETE, &saved, None).await;
+    }
+    for (method, path) in [(Method::GET, &path), (Method::PUT, &saved)] {
+        let (status, _) = site.ask(method, path, &site.ana, None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+    }
+    let other = site.page(&path, &site.bia).await;
+    assert!(other.contains(">Salvar</button>"), "{other}");
+}
+
 #[tokio::test]
 async fn refuses_what_is_not_valid() {
     let site = Site::open("invalid").await;
@@ -344,6 +385,8 @@ async fn changes_need_a_session() {
         (Method::POST, "/sources/test"),
         (Method::PUT, "/sources/1/follow"),
         (Method::DELETE, "/sources/1"),
+        (Method::PUT, "/articles/1/saved"),
+        (Method::DELETE, "/articles/1/saved"),
         (Method::POST, "/topics"),
         (Method::PUT, "/topics/1/weight"),
         (Method::DELETE, "/topics/1"),

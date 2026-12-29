@@ -180,6 +180,10 @@ impl FeedRepository for FakeFeed {
         self.answer()
     }
 
+    fn is_saved(&self, _: i64, _: u64) -> Result<bool, RepositoryError> {
+        Ok(false)
+    }
+
     fn sources(&self, _account: i64) -> Result<Vec<Source>, RepositoryError> {
         self.answer()
     }

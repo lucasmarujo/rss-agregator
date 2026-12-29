@@ -10,7 +10,11 @@
   <h1 tabindex="-1">{{ article.title }}</h1>
   <p class="summary">{{ article.summary }}</p>
   <p class="meta">{{ article.byline() }}<span class="only-jornal">, </span><span class="date">{{ article.date() }}</span></p>
-  <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}Assistir no YouTube{% else %}Ler em {{ article.source.name }}{% endif %}</a>
+  <form class="actions" id="save-story" data-id="{{ article.id }}"{% if saved %} data-saved{% endif %}>
+    <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}Assistir no YouTube{% else %}Ler em {{ article.source.name }}{% endif %}</a>
+    <button class="button soft" type="submit">{% if saved %}Tirar dos salvos{% else %}Salvar{% endif %}</button>
+  </form>
+  <p class="notice" id="save-result" role="status" hidden></p>
 </header>
 <div class="article-body">
   {% if article.image.is_some() || !article.figures.is_empty() %}

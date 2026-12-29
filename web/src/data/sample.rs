@@ -213,6 +213,10 @@ impl FeedRepository for SampleFeed {
         Ok(self.articles.clone())
     }
 
+    fn is_saved(&self, _account: i64, _id: u64) -> Result<bool, RepositoryError> {
+        Ok(false)
+    }
+
     fn sources(&self, _account: i64) -> Result<Vec<Source>, RepositoryError> {
         Ok(self.sources.clone())
     }

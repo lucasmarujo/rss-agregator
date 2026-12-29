@@ -65,10 +65,24 @@ impl StoredFeed {
         limit: u32,
     ) -> Result<Vec<Article>, RepositoryError> {
         let now = unix_now();
-        let (stories, sources, topics) = self.read(|connection| {
+        self.articles_of(account, now, |connection| {
             Ok((
                 storage::top_stories(connection, account, filter, limit, now)?,
                 storage::followed_sources(connection, account)?,
+            ))
+        })
+    }
+
+    /// Junta as notícias de `query` com as fontes delas, que vêm na mesma leitura, e os temas.
+    fn articles_of(
+        &self,
+        account: i64,
+        now: i64,
+        query: impl FnOnce(&Connection) -> Result<(Vec<ReadStory>, Vec<FollowedSource>), StorageError>,
+    ) -> Result<Vec<Article>, RepositoryError> {
+        let ((stories, sources), topics) = self.read(|connection| {
+            Ok((
+                query(connection)?,
                 storage::followed_topics(connection, account)?,
             ))
         })?;
@@ -100,7 +114,26 @@ impl FeedRepository for StoredFeed {
         let Ok(id) = i64::try_from(id) else {
             return Ok(None);
         };
-        Ok(self.stories(account, StoryFilter::Story(id), 1)?.pop())
+        if let Some(article) = self.stories(account, StoryFilter::Story(id), 1)?.pop() {
+            return Ok(Some(article));
+        }
+        // A que a pessoa salvou continua abrindo depois que ela deixa ou pausa a fonte.
+        let mut saved = self.articles_of(account, unix_now(), |connection| {
+            Ok((
+                storage::saved_stories(connection, account, Some(id))?,
+                storage::saved_sources(connection, account)?,
+            ))
+        })?;
+        Ok(saved.pop())
+    }
+
+    fn is_saved(&self, account: i64, id: u64) -> Result<bool, RepositoryError> {
+        let Ok(id) = i64::try_from(id) else {
+            return Ok(false);
+        };
+        let saved =
+            self.read(|connection| storage::saved_stories(connection, account, Some(id)))?;
+        Ok(!saved.is_empty())
     }
 
     fn articles_by_topic(

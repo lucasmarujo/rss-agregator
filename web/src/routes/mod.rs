@@ -55,6 +55,10 @@ pub fn router(feed: Feed, choices: Choices, access: Arc<Access>, static_dir: &Pa
     let pages = Router::new()
         .route("/", get(home::show))
         .route("/articles/{id}", get(article::show))
+        .route(
+            "/articles/{id}/saved",
+            put(article::save).delete(article::unsave),
+        )
         .route("/topics", get(topics::show).post(topics::create))
         .route(
             "/topics/{id}",
