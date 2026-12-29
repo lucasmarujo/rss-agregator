@@ -79,6 +79,22 @@ async fn search_covers_the_lead_without_repeating_it() {
 }
 
 #[tokio::test]
+async fn search_results_have_the_story_actions() {
+    let response = get("/").await;
+    // A notícia 1 e o vídeo 2 já estão salvos, e a notícia 3 não.
+    for (id, label) in [
+        (1, "Tirar dos salvos"),
+        (2, "Tirar dos salvos"),
+        (3, "Salvar"),
+    ] {
+        let button = format!("aria-describedby=\"title-{id}\">{label}</button>");
+        assert!(response.contains(&button), "faltou {button} em {response}");
+        let title = format!("<h3 id=\"title-{id}\">");
+        assert_eq!(response.matches(&title).count(), 1, "{title}");
+    }
+}
+
+#[tokio::test]
 async fn header_uses_the_hat_icon() {
     let response = get("/").await;
     for icon in ["/static/img/hat-16.png", "/static/img/hat-32.png"] {

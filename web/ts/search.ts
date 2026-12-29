@@ -1,6 +1,9 @@
 import { $, all } from "./dom.ts";
 import { matches } from "./text.ts";
 
+/** O texto da notícia, sem os botões dela: senão, buscar "salvar" acharia todas. */
+const textOf = (item: HTMLElement) => all(".topic, .kicker, h3, .summary, .meta", item).map((part) => part.textContent).join(" ");
+
 /** Liga o campo do alto, que filtra as notícias de Hoje. Devolve a função que recomeça a busca quando a página muda. */
 export function setUpSearch(): () => void {
   const search = $<HTMLInputElement>("#search")!;
@@ -13,7 +16,7 @@ export function setUpSearch(): () => void {
     let count = 0;
     for (const item of all(".feed :is(.news, .card)")) {
       // A cópia da manchete só entra na lista durante a busca.
-      const found = matches(item.textContent!, search.value) && (searching || !item.classList.contains("lead-copy"));
+      const found = matches(textOf(item), search.value) && (searching || !item.classList.contains("lead-copy"));
       item.hidden = !found;
       if (found) count += 1;
     }

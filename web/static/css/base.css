@@ -62,9 +62,11 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .topic a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .meta { margin-top: 10px; font-weight: 600; font-size: 16.5px; line-height: 21px; color: var(--text-muted); }
 /* As ações e o recado delas ficam por cima do link do título. */
-.news :is(.source-actions, .notice) { position: relative; z-index: 1; }
+/* Em Hoje, elas só aparecem durante a busca, no lugar do botão do vídeo. */
+.home:not(.searching) :is(.story-actions, .story-actions + .notice), .searching .watch { display: none; }
+:is(.news, .card) :is(.source-actions, .notice) { position: relative; z-index: 1; }
 .news .source-actions { margin-top: 7px; }
-.news .notice { margin: 12px 0 0; font-size: 17px; }
+:is(.news, .card) .notice { margin: 12px 0 0; font-size: 17px; }
 /* Salvos */
 .choice.saved-filter { margin: 0 0 30px; }
 main:has(.saved-filter [value="news"]:checked) .video, main:has(.saved-filter [value="videos"]:checked) .news:not(.video) { display: none; }

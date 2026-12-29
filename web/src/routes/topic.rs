@@ -30,8 +30,11 @@ pub async fn show(
         let Some(topic) = feed.topic(account, id)? else {
             return Ok(None);
         };
-        let saved = feed.saved(account)?.iter().map(|item| item.id).collect();
-        Ok(Some((topic, feed.articles_by_topic(account, id)?, saved)))
+        Ok(Some((
+            topic,
+            feed.articles_by_topic(account, id)?,
+            feed.saved_ids(account)?,
+        )))
     })
     .await?
     .ok_or(AppError::NotFound)?;

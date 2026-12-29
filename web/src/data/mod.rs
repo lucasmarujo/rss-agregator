@@ -4,6 +4,7 @@ mod choices;
 mod sample;
 mod stored;
 
+use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
 
@@ -40,6 +41,11 @@ pub trait FeedRepository: Send + Sync {
 
     /// O que o leitor salvou, do mais recente para o mais antigo.
     fn saved(&self, account: i64) -> Result<Vec<Article>, RepositoryError>;
+
+    /// Números das notícias que o leitor salvou, para as listas.
+    fn saved_ids(&self, account: i64) -> Result<HashSet<u64>, RepositoryError> {
+        Ok(self.saved(account)?.iter().map(|item| item.id).collect())
+    }
 
     /// Diz se o leitor salvou a notícia.
     fn is_saved(&self, account: i64, id: u64) -> Result<bool, RepositoryError>;

@@ -1,5 +1,7 @@
 //! Página Hoje.
 
+use std::collections::HashSet;
+
 use askama::Template;
 use axum::Extension;
 use axum::extract::State;
@@ -20,13 +22,16 @@ struct HomePage {
     videos: Vec<Article>,
     more: Vec<Article>,
     news_count: usize,
+    /// Números das notícias que o leitor salvou.
+    saved: HashSet<u64>,
 }
 
 pub async fn show(State(feed): State<Feed>, Extension(Reader(account)): Extension<Reader>) -> Page {
-    let (videos, news): (Vec<_>, Vec<_>) = read(feed, move |feed| feed.articles(account))
-        .await?
-        .into_iter()
-        .partition(Article::is_video);
+    let (articles, saved) = read(feed, move |feed| {
+        Ok((feed.articles(account)?, feed.saved_ids(account)?))
+    })
+    .await?;
+    let (videos, news): (Vec<_>, Vec<_>) = articles.into_iter().partition(Article::is_video);
     let news_count = news.len();
     let mut news = news.into_iter();
     render(HomePage {
@@ -36,5 +41,6 @@ pub async fn show(State(feed): State<Feed>, Extension(Reader(account)): Extensio
         videos,
         more: news.collect(),
         news_count,
+        saved,
     })
 }

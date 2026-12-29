@@ -54,9 +54,10 @@
         </div>
         <div class="card-text">
           <p class="kicker">Vídeo em destaque</p>
-          <h3><a class="cover" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
+          <h3 id="title-{{ item.id }}"><a class="cover" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
           <p class="meta">{{ item.source.name }} no YouTube, {{ item.published }}</p>
           <span class="button watch" aria-hidden="true">Assistir</span>
+          {% include "components/story_actions.html" %}
         </div>
       </li>
       {% endfor %}
