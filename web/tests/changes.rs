@@ -264,10 +264,15 @@ async fn a_story_is_saved_only_in_the_account_of_who_saved() {
     for _ in 0..2 {
         site.change(Method::DELETE, &saved, None).await;
     }
-    for (method, path) in [(Method::GET, &path), (Method::PUT, &saved)] {
-        let (status, _) = site.ask(method, path, &site.ana, None).await;
-        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
-    }
+    let (status, _) = site.ask(Method::GET, &path, &site.ana, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    // Tirar por engano tem volta.
+    site.change(Method::PUT, &saved, None).await;
+    let (status, _) = site.ask(Method::GET, &path, &site.ana, None).await;
+    assert_eq!(status, StatusCode::OK);
+    let missing = "/articles/999/saved";
+    let (status, _) = site.ask(Method::PUT, missing, &site.ana, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
     let other = site.page(&path, &site.bia).await;
     assert!(other.contains(">Salvar</button>"), "{other}");
 }

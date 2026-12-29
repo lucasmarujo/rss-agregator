@@ -1,9 +1,9 @@
 //! Notícias que cada conta salvou. Elas não saem na limpeza de 30 dias.
 
-use rusqlite::{Connection, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 use super::StorageError;
-use super::reading::{ReadStory, StoryFilter, top_stories};
+use super::reading::ReadStory;
 use crate::pipeline::SUMMARY_PENALTY;
 
 /// Quantas notícias uma conta pode guardar.
@@ -14,11 +14,13 @@ pub enum SavedStory {
     Done,
     /// A conta já guarda [`MAX_SAVED`] notícias.
     Full,
-    /// A notícia não existe, ou não é de uma fonte que a conta segue.
+    /// A notícia não existe, ou não é de uma fonte que a conta segue ou já seguiu.
     Unknown,
 }
 
 /// Guarda a notícia na conta. Salvar de novo não muda a data.
+///
+/// Vale também para as fontes que a conta deixou, para dar para desfazer [`unsave_story`].
 pub fn save_story(
     connection: &mut Connection,
     account_id: i64,
@@ -34,9 +36,23 @@ pub fn save_story(
     if already {
         return Ok(SavedStory::Done);
     }
-    // A mesma leitura da página: só dá para salvar o que a conta consegue ver.
-    let filter = StoryFilter::Story(story_id);
-    let Some(story) = top_stories(&transaction, account_id, filter, 1, now)?.pop() else {
+    // O artigo que a página mostra: o da fonte mais confiável entre as que a conta segue.
+    let article_id: Option<i64> = transaction
+        .query_row(
+            "SELECT article.id
+             FROM article
+             JOIN source ON source.id = article.source_id
+             JOIN account_source AS own ON own.account_id = ?1 AND own.source_id = source.id
+             WHERE story_id = ?2
+             ORDER BY removed, paused,
+                      hide_shorts AND canonical_url LIKE '%youtube.com/shorts/%',
+                      trust DESC, article.id
+             LIMIT 1",
+            [account_id, story_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(article_id) = article_id else {
         return Ok(SavedStory::Unknown);
     };
     if saved >= MAX_SAVED {
@@ -44,8 +60,8 @@ pub fn save_story(
     }
     transaction.execute(
         "INSERT INTO account_story (account_id, story_id, article_id, saved_at)
-         SELECT ?1, story_id, id, ?4 FROM article WHERE source_id = ?2 AND canonical_url = ?3",
-        params![account_id, story.source_id, story.link, now],
+         VALUES (?1, ?2, ?3, ?4)",
+        params![account_id, story_id, article_id, now],
     )?;
     transaction.commit()?;
     Ok(SavedStory::Done)

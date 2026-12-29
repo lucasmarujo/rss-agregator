@@ -155,8 +155,26 @@ fn stays_after_the_person_leaves_the_source() {
     let sources = storage::saved_sources(&connection, ANA).unwrap();
     assert_eq!(sources.len(), 1);
     assert_eq!(sources[0].name, "One");
-    // Já está salva, então continua valendo mesmo sem a fonte.
+
+    // Tirar por engano tem volta, mesmo sem a fonte.
+    assert!(storage::unsave_story(&connection, ANA, story).unwrap());
     assert_eq!(save(&mut connection, ANA, story, NOW), SavedStory::Done);
+    assert_eq!(ids(&connection, ANA), [story]);
+}
+
+#[test]
+fn prefers_the_source_the_person_still_follows() {
+    let mut connection = database();
+    let title = "Claude aprende a cozinhar bem";
+    let story = collect(&mut connection, 1, article("a", title));
+    collect(&mut connection, 2, article("b", title));
+    assert!(storage::remove_source(&connection, ANA, 2).unwrap());
+
+    save(&mut connection, ANA, story, NOW);
+    save(&mut connection, BIA, story, NOW);
+
+    assert_eq!(saved(&connection, ANA)[0].source_id, 1);
+    assert_eq!(saved(&connection, BIA)[0].source_id, 2);
 }
 
 #[test]
