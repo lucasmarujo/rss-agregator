@@ -10,7 +10,7 @@ import { buildWorld } from "./world.ts";
 const FRAME = 1000 / 10;
 /** Coluna da arte em que a areia livre acaba e começa a parte que a espuma molha, em quadradinhos. */
 const SAND_END = 76;
-/** Até que coluna da arte a espuma chega, na altura das abas, quando a onda sobe. */
+/** Até que coluna da arte a espuma chega, na altura das abas, quando a onda sobe. A cada duas linhas que a arte sobe, ela chega uma coluna depois. */
 const MENU_FOAM = 66;
 /** Instante em que a cena começa, e que fica para quem prefere a cena parada: espuma no alto. */
 const STILL_TIME = 8.2;
@@ -36,11 +36,11 @@ export function layoutFor(width: number, height: number, textRight: number, floo
   const cell = width > 2600 ? 8 : width >= 1200 ? 6 : 4;
   const columns = Math.ceil(width / cell);
   const rows = Math.ceil(height / cell);
-  const offsetX = wide
-    ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - SAND_END, Math.ceil(menuRight / cell) + 2 - MENU_FOAM)
-    : Math.max(4 - SAND_END, Math.round(columns * 0.62) - 121);
   // Com a folha na frente, a arte sobe para a crista da onda ficar no espaço livre.
   const offsetY = floor < height ? Math.round((floor * 0.6) / cell) - 52 : 0;
+  const offsetX = wide
+    ? Math.max(Math.round(columns / 2) - 88, Math.ceil(textRight / cell) + 4 - SAND_END, Math.ceil(menuRight / cell) + 2 - MENU_FOAM + Math.ceil(offsetY / 2))
+    : Math.max(4 - SAND_END, Math.round(columns * 0.62) - 121);
   return { cell, columns, rows, offsetX, offsetY, fadeTop: !wide };
 }
 
@@ -105,9 +105,10 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     size = sizeNow();
     const height = scene.clientHeight;
     const free = Math.min(height, floor?.offsetTop ?? height);
-    // No Jornal, a manchete fica na folha, então não disputa espaço com a cena.
-    const inside = (selector: string) => (free < height ? 0 : document.querySelector(selector)?.getBoundingClientRect().right ?? 0);
-    layout = layoutFor(scene.clientWidth, height, inside(".lead"), free, inside(".menu"));
+    const right = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().right ?? 0;
+    // No Jornal, a manchete fica na folha, então não disputa espaço com a cena. As abas ficam sobre a areia nos dois estilos.
+    const inside = (selector: string) => (free < height ? 0 : right(selector));
+    layout = layoutFor(scene.clientWidth, height, inside(".lead"), free, right(".menu"));
     const { cell, columns, rows, offsetX } = layout;
     old = null;
     canvas.width = columns;

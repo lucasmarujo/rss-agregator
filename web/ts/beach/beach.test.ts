@@ -47,5 +47,8 @@ test("sobra areia entre o texto e a onda", () => {
     assert.ok((offsetX + 76) * cell > text + 12, `largura ${width}`);
     assert.ok((offsetX + 76 + 21) * cell < width);
   }
+  // As abas também ficam longe da espuma, inclusive no Jornal, onde a arte sobe.
+  assert.ok((layoutFor(1440, 810, 0, 810, 757).offsetX + 66) * 6 > 757);
+  assert.ok((layoutFor(1440, 512, 0, 372, 757).offsetX + 66 + 7) * 6 > 757);
   assert.ok((layoutFor(320, 320, 300).offsetX + 76) * 4 >= 0);
 });
