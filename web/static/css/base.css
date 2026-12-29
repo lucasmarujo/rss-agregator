@@ -61,6 +61,11 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .topic a { position: relative; z-index: 1; }
 .topic a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .meta { margin-top: 10px; font-weight: 600; font-size: 16.5px; line-height: 21px; color: var(--text-muted); }
+/* Salvos. As ações ficam por cima do link do título. */
+.choice.saved-filter { margin: 0 0 30px; }
+.saved-list .source-actions { position: relative; z-index: 1; margin-top: 7px; }
+main:has(.saved-filter [value="news"]:checked) .video, main:has(.saved-filter [value="videos"]:checked) .news:not(.video) { display: none; }
+.hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .message { max-width: 620px; margin-bottom: 28px; }
 .intro { max-width: 760px; margin-bottom: 26px; font-size: 21px; line-height: 30.45px; color: var(--text-muted); }
 .source-list { border-bottom: 2px solid var(--line); }
@@ -70,7 +75,7 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .source-actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px 26px; font-weight: 600; font-size: 17px; line-height: 21px; color: var(--text-muted); }
 .source-actions button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 html:not(.js) :is(.source-actions, #save-story) button { display: none; }
-.source-actions .edit { color: var(--link); }
+.source-actions a { color: var(--link); }
 .source-actions > :hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .source h2 { font-size: 32px; line-height: 35px; }
 .source p { margin-top: 7px; font-size: 17px; line-height: 21px; color: var(--text-muted); }

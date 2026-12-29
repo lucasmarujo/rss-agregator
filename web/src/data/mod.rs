@@ -38,6 +38,9 @@ pub trait FeedRepository: Send + Sync {
         Ok(articles)
     }
 
+    /// O que o leitor salvou, do mais recente para o mais antigo.
+    fn saved(&self, account: i64) -> Result<Vec<Article>, RepositoryError>;
+
     /// Diz se o leitor salvou a notícia.
     fn is_saved(&self, account: i64, id: u64) -> Result<bool, RepositoryError>;
 

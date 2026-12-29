@@ -5,6 +5,9 @@
 use super::{FeedRepository, RepositoryError};
 use crate::domain::{Article, Block, Figure, Notify, ReadySource, Source, SourceKind, Topic};
 
+/// Uma notícia e um vídeo.
+const SAVED: [u64; 2] = [1, 2];
+
 pub struct SampleFeed {
     articles: Vec<Article>,
     sources: Vec<Source>,
@@ -213,8 +216,14 @@ impl FeedRepository for SampleFeed {
         Ok(self.articles.clone())
     }
 
-    fn is_saved(&self, _account: i64, _id: u64) -> Result<bool, RepositoryError> {
-        Ok(false)
+    fn saved(&self, account: i64) -> Result<Vec<Article>, RepositoryError> {
+        let mut articles = self.articles(account)?;
+        articles.retain(|item| SAVED.contains(&item.id));
+        Ok(articles)
+    }
+
+    fn is_saved(&self, _account: i64, id: u64) -> Result<bool, RepositoryError> {
+        Ok(SAVED.contains(&id))
     }
 
     fn sources(&self, _account: i64) -> Result<Vec<Source>, RepositoryError> {

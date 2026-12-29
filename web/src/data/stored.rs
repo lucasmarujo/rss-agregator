@@ -73,6 +73,20 @@ impl StoredFeed {
         })
     }
 
+    /// Tudo o que a conta salvou, ou só a notícia `id`.
+    fn saved_articles(
+        &self,
+        account: i64,
+        id: Option<i64>,
+    ) -> Result<Vec<Article>, RepositoryError> {
+        self.articles_of(account, unix_now(), |connection| {
+            Ok((
+                storage::saved_stories(connection, account, id)?,
+                storage::saved_sources(connection, account)?,
+            ))
+        })
+    }
+
     /// Junta as notícias de `query` com as fontes delas, que vêm na mesma leitura, e os temas.
     fn articles_of(
         &self,
@@ -118,13 +132,11 @@ impl FeedRepository for StoredFeed {
             return Ok(Some(article));
         }
         // A que a pessoa salvou continua abrindo depois que ela deixa ou pausa a fonte.
-        let mut saved = self.articles_of(account, unix_now(), |connection| {
-            Ok((
-                storage::saved_stories(connection, account, Some(id))?,
-                storage::saved_sources(connection, account)?,
-            ))
-        })?;
-        Ok(saved.pop())
+        Ok(self.saved_articles(account, Some(id))?.pop())
+    }
+
+    fn saved(&self, account: i64) -> Result<Vec<Article>, RepositoryError> {
+        self.saved_articles(account, None)
     }
 
     fn is_saved(&self, account: i64, id: u64) -> Result<bool, RepositoryError> {

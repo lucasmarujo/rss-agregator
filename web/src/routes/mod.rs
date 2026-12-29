@@ -5,6 +5,7 @@ mod home;
 mod login;
 mod manifest;
 mod privacy;
+mod saved;
 mod settings;
 mod sources;
 mod topic;
@@ -59,6 +60,7 @@ pub fn router(feed: Feed, choices: Choices, access: Arc<Access>, static_dir: &Pa
             "/articles/{id}/saved",
             put(article::save).delete(article::unsave),
         )
+        .route("/saved", get(saved::show))
         .route("/topics", get(topics::show).post(topics::create))
         .route(
             "/topics/{id}",
