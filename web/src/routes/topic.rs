@@ -3,7 +3,7 @@
 use askama::Template;
 use axum::extract::{Path, State};
 
-use super::{Feed, Page, render};
+use super::{Feed, Page, read, render};
 use crate::domain::{Article, Topic};
 use crate::error::AppError;
 
@@ -17,10 +17,17 @@ struct TopicPage {
 
 pub async fn show(State(feed): State<Feed>, Path(id): Path<String>) -> Page {
     let id = id.parse().map_err(|_| AppError::NotFound)?;
-    let topic = feed.topic(id)?.ok_or(AppError::NotFound)?;
+    let (topic, articles) = read(feed, move |feed| {
+        let Some(topic) = feed.topic(id)? else {
+            return Ok(None);
+        };
+        Ok(Some((topic, feed.articles_by_topic(id)?)))
+    })
+    .await?
+    .ok_or(AppError::NotFound)?;
     render(TopicPage {
         current: "",
         topic,
-        articles: feed.articles_by_topic(id)?,
+        articles,
     })
 }

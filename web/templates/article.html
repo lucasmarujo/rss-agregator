@@ -4,7 +4,9 @@
 {% block content %}
 <header class="article-head">
   <p class="folio"><a class="back" href="/"><span class="only-orla">Voltar para hoje</span><span class="only-jornal">Voltar para a primeira página</span></a><span class="only-jornal">Página 2</span></p>
-  <p class="topic"><a href="/topics/{{ article.topic.id }}">{{ article.topic.name }}</a></p>
+  {% if let Some(topic) = article.topic %}
+  <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+  {% endif %}
   <h1 tabindex="-1">{{ article.title }}</h1>
   <p class="summary">{{ article.summary }}</p>
   <p class="meta">{{ article.byline() }}<span class="only-jornal">, </span><span class="date">{{ article.date() }}</span></p>
@@ -34,7 +36,7 @@
   {% endmatch %}
   {% endfor %}
   </div>
-  <p class="note">Resumo de exemplo, feito a partir do conteúdo de {{ article.source.name }}.</p>
+  <p class="note">Resumo enviado por {{ article.source.name }}. O texto completo está na fonte.</p>
   {% if !next.is_empty() %}
   <section class="after">
     <h2><span class="only-orla">Leia depois</span><span class="only-jornal">Na próxima página</span></h2>
@@ -42,7 +44,9 @@
     {% for item in next %}
     <article class="next">
       <div class="next-text">
-        <p class="topic"><a href="/topics/{{ item.topic.id }}">{{ item.topic.name }}</a></p>
+        {% if let Some(topic) = item.topic %}
+        <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+        {% endif %}
         <h3><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h3>
         <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
       </div>

@@ -9,5 +9,13 @@ publish = false
 [dependencies]
 askama = "0.16.1"
 axum = "0.8.9"
-tokio = { version = "1.55.0", features = ["macros", "net", "rt-multi-thread"] }
+chrono = { version = "0.4.46", default-features = false }
+getrandom = "0.4.4"
+reqwest = { version = "0.13.5", features = ["form", "json"] }
+rss-agregator = { path = "..", default-features = false }
+rusqlite = "0.44.0"
+serde = { version = "1.0.230", features = ["derive"] }
+sha2 = "0.11.3"
+tokio = { version = "1.55.0", features = ["macros", "net", "rt-multi-thread", "sync"] }
 tower-http = { version = "0.7.1", features = ["fs"] }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt"] }

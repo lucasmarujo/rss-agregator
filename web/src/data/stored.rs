@@ -1,0 +1,228 @@
+//! Notícias, fontes e temas do banco que a coleta enche.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
+
+use chrono::{DateTime, Datelike, FixedOffset, Timelike};
+use rss_agregator::age::age;
+use rss_agregator::feed::Adapter;
+use rss_agregator::scheduler::unix_now;
+use rss_agregator::storage::{
+    self, FollowedSource, FollowedTopic, ReadStory, StorageError, StoryFilter,
+};
+use rusqlite::Connection;
+
+use super::{FeedRepository, RepositoryError};
+use crate::domain::{Article, Notify, Source, SourceKind, Topic};
+
+/// Quantas notícias uma página mostra, no máximo.
+const PAGE_SIZE: u32 = 50;
+/// Horário de Brasília, que não tem mais horário de verão.
+const BRASILIA: i32 = -3 * 60 * 60;
+const HACKER_NEWS: &str = "news.ycombinator.com";
+const MONTHS: [&str; 12] = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+];
+
+pub struct StoredFeed {
+    connection: Mutex<Connection>,
+}
+
+impl StoredFeed {
+    pub fn new(connection: Connection) -> Self {
+        Self {
+            connection: Mutex::new(connection),
+        }
+    }
+
+    fn read<T>(
+        &self,
+        query: impl FnOnce(&Connection) -> Result<T, StorageError>,
+    ) -> Result<T, RepositoryError> {
+        // As leituras não deixam nada pela metade, então um pânico anterior não atrapalha.
+        let connection = self
+            .connection
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        Ok(query(&connection)?)
+    }
+
+    fn stories(&self, filter: StoryFilter, limit: u32) -> Result<Vec<Article>, RepositoryError> {
+        let (stories, sources, topics) = self.read(|connection| {
+            Ok((
+                storage::top_stories(connection, filter, limit)?,
+                storage::followed_sources(connection)?,
+                storage::followed_topics(connection)?,
+            ))
+        })?;
+        let sources: HashMap<i64, Source> = sources
+            .into_iter()
+            .map(|source| (source.id, source.into()))
+            .collect();
+        let topics: HashMap<i64, Topic> = topics
+            .into_iter()
+            .map(|topic| (topic.id, topic.into()))
+            .collect();
+        let now = unix_now();
+        Ok(stories
+            .into_iter()
+            .filter_map(|story| {
+                let source = sources.get(&story.source_id)?.clone();
+                let topic = story.topic_id.and_then(|id| topics.get(&id)).cloned();
+                Some(article(story, source, topic, now))
+            })
+            .collect())
+    }
+}
+
+impl FeedRepository for StoredFeed {
+    fn articles(&self) -> Result<Vec<Article>, RepositoryError> {
+        self.stories(StoryFilter::All, PAGE_SIZE)
+    }
+
+    fn article(&self, id: u64) -> Result<Option<Article>, RepositoryError> {
+        let Ok(id) = i64::try_from(id) else {
+            return Ok(None);
+        };
+        Ok(self.stories(StoryFilter::Story(id), 1)?.pop())
+    }
+
+    fn articles_by_topic(&self, topic_id: u64) -> Result<Vec<Article>, RepositoryError> {
+        let Ok(id) = i64::try_from(topic_id) else {
+            return Ok(Vec::new());
+        };
+        self.stories(StoryFilter::Topic(id), PAGE_SIZE)
+    }
+
+    fn sources(&self) -> Result<Vec<Source>, RepositoryError> {
+        let sources = self.read(storage::followed_sources)?;
+        Ok(sources
+            .into_iter()
+            .filter(|source| source.enabled)
+            .map(Source::from)
+            .collect())
+    }
+
+    fn topics(&self) -> Result<Vec<Topic>, RepositoryError> {
+        let topics = self.read(storage::followed_topics)?;
+        Ok(topics.into_iter().map(Topic::from).collect())
+    }
+}
+
+impl From<StorageError> for RepositoryError {
+    fn from(error: StorageError) -> Self {
+        Self(format!("{error:?}"))
+    }
+}
+
+impl From<FollowedSource> for Source {
+    fn from(source: FollowedSource) -> Self {
+        let adapter = Adapter::from_kind(&source.kind);
+        Self {
+            id: source.id.unsigned_abs(),
+            name: source.name,
+            kind: match adapter {
+                Some(Adapter::YouTube) => SourceKind::Youtube,
+                _ => SourceKind::Feed,
+            },
+            link: match adapter {
+                // O endereço da busca é enorme e não diz nada para quem lê.
+                Some(Adapter::HackerNews) => HACKER_NEWS.into(),
+                _ => short_link(&source.url),
+            },
+            notify: match source.notify_level.as_str() {
+                "tudo" => Notify::All,
+                "nunca" => Notify::Never,
+                _ => Notify::Important,
+            },
+            topic_ids: Vec::new(),
+            shorts: !source.hide_shorts,
+            lives: true,
+        }
+    }
+}
+
+impl From<FollowedTopic> for Topic {
+    fn from(topic: FollowedTopic) -> Self {
+        Self {
+            id: topic.id.unsigned_abs(),
+            name: topic.name,
+            keywords: topic.keywords,
+            weight: topic.weight,
+        }
+    }
+}
+
+fn article(story: ReadStory, source: Source, topic: Option<Topic>, now: i64) -> Article {
+    Article {
+        id: story.id.unsigned_abs(),
+        title: story.title,
+        summary: story.summary.unwrap_or_default(),
+        detail: None,
+        topic,
+        source,
+        url: story.link,
+        author: story.author,
+        published: age(now - story.date),
+        published_full: full_date(story.date),
+        blocks: Vec::new(),
+        figures: Vec::new(),
+    }
+}
+
+/// Deixa o endereço como em `ts/link.ts`: sem "https://", sem "www." e sem a barra do fim.
+fn short_link(url: &str) -> String {
+    let link = url.split_once("://").map_or(url, |(_, link)| link);
+    let link = link.strip_prefix("www.").unwrap_or(link);
+    link.trim_end_matches('/').into()
+}
+
+/// "22 de dezembro de 2026, 18:48".
+fn full_date(seconds: i64) -> Option<String> {
+    let date =
+        DateTime::from_timestamp(seconds, 0)?.with_timezone(&FixedOffset::east_opt(BRASILIA)?);
+    Some(format!(
+        "{} de {} de {}, {:02}:{:02}",
+        date.day(),
+        MONTHS[date.month0() as usize],
+        date.year(),
+        date.hour(),
+        date.minute()
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_the_date_in_brasilia_time() {
+        assert_eq!(
+            full_date(1_798_163_280).as_deref(),
+            Some("24 de dezembro de 2026, 22:48")
+        );
+        assert_eq!(full_date(i64::MAX), None);
+    }
+
+    #[test]
+    fn shortens_the_link_like_the_browser() {
+        for (url, link) in [
+            ("https://www.theverge.com/rss/", "theverge.com/rss"),
+            ("https://example.com", "example.com"),
+            ("example.com/feed", "example.com/feed"),
+        ] {
+            assert_eq!(short_link(url), link);
+        }
+    }
+}

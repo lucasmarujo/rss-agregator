@@ -1,6 +1,6 @@
 # RSS Agregator: planejamento
 
-Status: plano refinado em 22/12/2026 (fontes personalizadas, web, bots e MCP). Ainda não existe código.
+Status: plano refinado em 22/12/2026 (fontes personalizadas, web, bots e MCP). Em 29/12/2026, o site passou para a frente da fila: a primeira versão pública é na web, com login só pelo Google (seção 12).
 Pesquisa feita em 22/12/2026.
 
 ## 1. Resumo
@@ -217,7 +217,7 @@ flowchart TB
 
 ### Arquitetura atual e próximos passos
 
-Situação em 28/12/2026. Verde já funciona e cinza tracejado ainda vai ser feito.
+Situação em 29/12/2026. Verde já funciona e cinza tracejado ainda vai ser feito.
 
 ```mermaid
 flowchart TB
@@ -241,7 +241,7 @@ flowchart TB
 
     subgraph SAIDAS["Onde a notícia chega"]
         DESK["Desktop em Slint<br/>pílula, lista e cartão"]
-        SITE["Site<br/>pronto, com dados de exemplo"]
+        SITE["Site<br/>com login do Google"]
         MCP["Servidor MCP"]
         BOT["Bots de Telegram<br/>e WhatsApp"]
     end
@@ -254,17 +254,17 @@ flowchart TB
     FIL -->|"não, ou fala de IA"| DED
     FIL -->|"mista e sem IA"| FORA["Fora do feed,<br/>guardada 30 dias para conferir"]
     DED --> TEM --> NOTA --> DB
-    DB -.-> AVI
-    AVI -.->|"nota 70 ou mais"| DESK
+    DB --> AVI
+    AVI -->|"nota 70 ou mais"| DESK
     AVI -.->|"nota alta ou resumo do dia"| BOT
-    DB -.->|"lista"| DESK
-    DB -.->|"etapa 7"| SITE
+    DB -->|"lista"| DESK
+    DB -->|"lista"| SITE
     DB -.->|"etapa 6"| MCP
 
     classDef pronto fill:#d7f0dc,stroke:#2e7d46,color:#12351d
     classDef futuro fill:#eeeeee,stroke:#777777,color:#333333,stroke-dasharray:5 4
-    class CAT,CUS,SCH,COL,LIM,FIL,FORA,DED,TEM,NOTA,DB,SITE pronto
-    class FUT,AVI,DESK,MCP,BOT futuro
+    class CAT,CUS,SCH,COL,LIM,FIL,FORA,DED,TEM,NOTA,DB,SITE,AVI,DESK pronto
+    class FUT,MCP,BOT futuro
 ```
 
 Os bots ficam no fim do caminho: eles **entregam** notícias já escolhidas. Quem filtra é o núcleo, uma vez só, e o resultado vale para desktop, site, MCP e bots.
@@ -654,7 +654,8 @@ erDiagram
 - Lista com 50 itens por página, continuando a partir do último item visto.
 - Apagar notícias com mais de 30 dias, menos as salvas. O que o filtro de assunto barrou também sai depois de 30 dias.
 - Em `SOURCE`: `kind` é o adaptador (`rss`, `youtube`, `x`, `github`, `hackernews`), `origin` é `catalogo` ou `usuario`, `external_ref` guarda o identificador na plataforma (id do canal, @ do perfil) e `notify_level` é `tudo`, `importante` ou `nunca`. Configuração específica de adaptador vai num campo JSON versionado, não em colunas novas a cada plataforma.
-- Quando web/bots entrarem, entram `USER`, `DELIVERY_CHANNEL` (desktop, web, telegram, whatsapp, mcp) e `DELIVERY` (item × canal, com estado e horário), para nenhum canal repetir item e as ações valerem em todos. Essas tabelas não existem no MVP local.
+- As contas do site ficam em `ACCOUNT` e `SESSION`, vazias no desktop. Da sessão, só o resumo do código é guardado.
+- Quando os bots entrarem, entram `DELIVERY_CHANNEL` (desktop, web, telegram, whatsapp, mcp) e `DELIVERY` (item × canal, com estado e horário), para nenhum canal repetir item e as ações valerem em todos. Essas tabelas não existem no MVP local.
 
 ## 9. Segurança e privacidade
 
@@ -744,6 +745,24 @@ flowchart TB
 | 9 | Adaptador X/Twitter e canal WhatsApp, se custo e termos fecharem | Decisão registrada com custo real medido, antes de construir |
 
 As etapas 6 a 9 são produto decidido, não ideias soltas — mas cada uma só começa com a anterior rodando de verdade. O MVP (etapas 1 a 5) já nasce com adaptadores e comandos do núcleo no formato que elas exigem (seção 5), para não virar reescrita.
+
+### O que falta para fechar o MVP
+
+Conferido no código em 29/12/2026.
+
+**No site**
+
+- Salvar fontes e temas na conta. Hoje as mudanças ficam no navegador e não alteram as notícias, que são iguais para todos.
+- Buscar de verdade a fonte adicionada, com o teste antes de salvar (seção 6.2).
+- Mostrar as fotos das notícias. O endereço delas já está no banco.
+- Salvar notícia e "menos disso".
+
+**No desktop**
+
+- Telas de temas, fontes e configurações. Hoje, adicionar uma fonte só pelo terminal.
+- Horário de silêncio configurável. Hoje ele é fixo.
+- Instalador e início com o Windows (etapa 5).
+- Registrar as medições da etapa 1.
 
 ### Etapa 1: critério para trocar o Slint pelo Tauri
 
