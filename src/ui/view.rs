@@ -2,14 +2,11 @@
 
 use rusqlite::Connection;
 
+use crate::age::age;
 use crate::storage::{self, CardStory, ListedStory, StorageError};
 
 /// Quantas notícias a lista mostra.
 const LIST_SIZE: u32 = 50;
-
-const MINUTE: i64 = 60;
-const HOUR: i64 = 60 * MINUTE;
-const DAY: i64 = 24 * HOUR;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
@@ -72,40 +69,11 @@ impl Row {
     }
 }
 
-fn age(seconds: i64) -> String {
-    match seconds {
-        ..MINUTE => "agora".into(),
-        MINUTE..HOUR => format!("há {} min", seconds / MINUTE),
-        HOUR..DAY => format!("há {} h", seconds / HOUR),
-        _ => match seconds / DAY {
-            1 => "há 1 dia".into(),
-            days => format!("há {days} dias"),
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn tells_the_age_in_a_short_way() {
-        let ages = [-5, 59, 60, 3 * MINUTE, HOUR, DAY - 1, DAY, 3 * DAY].map(age);
-
-        assert_eq!(
-            ages,
-            [
-                "agora",
-                "agora",
-                "há 1 min",
-                "há 3 min",
-                "há 1 h",
-                "há 23 h",
-                "há 1 dia",
-                "há 3 dias"
-            ]
-        );
-    }
+    const HOUR: i64 = 60 * 60;
 
     #[test]
     fn tells_how_many_other_sources_there_are() {

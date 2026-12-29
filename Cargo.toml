@@ -6,6 +6,16 @@ description = "Agregador pessoal de notícias e publicações"
 repository = "https://github.com/lucasmarujo/rss-agregator"
 publish = false
 
+[[bin]]
+name = "rss-agregator"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = ["desktop"]
+# As janelas. O site usa só a coleta e o banco, então compila sem elas.
+desktop = ["dep:slint", "dep:slint-build", "dep:windows-sys"]
+
 [dependencies]
 feed-rs = "3.1.0"
 html-escape = "0.3.1"
@@ -14,14 +24,14 @@ reqwest = { version = "0.13.5", features = ["gzip"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde_json = "1.0.157"
 # Só o desenho por software, para não carregar o driver de vídeo na memória.
-slint = { version = "1.19.1", default-features = false, features = ["backend-winit", "compat-1-2", "renderer-software", "std", "system-tray", "unstable-winit-030"] }
+slint = { version = "1.19.1", optional = true, default-features = false, features = ["backend-winit", "compat-1-2", "renderer-software", "std", "system-tray", "unstable-winit-030"] }
 tokio = { version = "1.55.0", features = ["rt", "sync", "time"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt"] }
 
 # O que o Slint não faz: achar a barra de tarefas e mostrar o cartão sem tirar o foco.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", optional = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
-slint-build = "1.19.1"
+slint-build = { version = "1.19.1", optional = true }
