@@ -5,8 +5,8 @@ use std::path::Path;
 use rss_agregator::pipeline;
 use rss_agregator::scheduler::unix_now;
 use rss_agregator::storage;
-use rss_agregator_web::data::{FeedRepository, StoredFeed};
-use rss_agregator_web::domain::SourceKind;
+use rss_agregator_web::data::{FeedRepository, MAX_RESULTS, StoredFeed};
+use rss_agregator_web::domain::{Search, SourceKind};
 
 const HOUR: i64 = 60 * 60;
 
@@ -75,6 +75,26 @@ fn shows_the_collected_story() {
 #[test]
 fn page_has_a_maximum_size() {
     assert_eq!(feed(120).articles(ACCOUNT).unwrap().len(), 50);
+}
+
+#[test]
+fn searches_beyond_the_home_page() {
+    let feed = feed(120);
+    let find = |text: &str, days| {
+        let search = Search {
+            text: text.into(),
+            days,
+            topic: None,
+            source: None,
+        };
+        feed.search(ACCOUNT, &search).unwrap()
+    };
+    // A notícia de 110 horas atrás não cabe em Hoje.
+    let old = find("PALAVRA110", 30);
+    assert_eq!(old.len(), 1);
+    assert_eq!(old[0].title, "Claude110 palavra110 outra110");
+    assert!(find("palavra110", 1).is_empty());
+    assert_eq!(find("claude", 30).len(), MAX_RESULTS + 1);
 }
 
 #[test]

@@ -13,6 +13,7 @@ mod preferences;
 mod reading;
 mod saved;
 mod scores;
+mod search;
 mod sources;
 mod stories;
 mod topics;
@@ -44,6 +45,7 @@ pub use reading::{
 };
 pub use saved::{MAX_SAVED, SavedStory, save_story, saved_stories, unsave_story};
 pub use scores::update_scores;
+pub use search::{Search, search_stories};
 pub use sources::{
     DueSource, NewSource, add_source, due_sources, mark_failed, mark_fetched, mark_unchanged,
 };

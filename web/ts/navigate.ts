@@ -6,7 +6,9 @@ const pages = new Map<string, Promise<Document>>();
 const FRESH = 60_000;
 const scrolls = new Map<number, number>();
 let showPage: () => void = () => {};
-let path = location.pathname;
+/** O endereço sem o site. A busca muda só o que vem depois do "?". */
+const addressOf = (url: URL | Location | HTMLAnchorElement) => url.pathname + url.search;
+let path = addressOf(location);
 /** Para onde o último clique leva. */
 let goal = path;
 let place: number = history.state?.place ?? 0;
@@ -32,10 +34,10 @@ export const forget = () => pages.clear();
 
 async function open(url: URL, scroll: number, save: () => void, focus = "main h1"): Promise<void> {
   const mine = ++turn;
-  goal = url.pathname;
+  goal = addressOf(url);
   let next: Document;
   try {
-    next = await fetchPage(url.pathname + url.search);
+    next = await fetchPage(goal);
   } catch {
     location.href = url.href;
     return;
@@ -49,7 +51,7 @@ async function open(url: URL, scroll: number, save: () => void, focus = "main h1
   const still = toHome === fromHome || document.documentElement.dataset.style === "jornal";
   smoothly(still ? "page" : toHome ? "wave-out" : "wave-in", () => {
     save();
-    path = url.pathname;
+    path = addressOf(url);
     document.title = next.title;
     document.body.className = next.body.className;
     $(".menu")!.replaceWith(document.importNode(next.querySelector(".menu")!, true));
@@ -60,13 +62,14 @@ async function open(url: URL, scroll: number, save: () => void, focus = "main h1
   });
 }
 
-export function go(address: string): void {
+/** Vai para outra página. `focus` diz o que fica com o foco do teclado. */
+export function go(address: string, focus?: string): void {
   const url = new URL(address, location.href);
   scrolls.set(place, scrollY);
   void open(url, 0, () => {
     place += 1;
     history.pushState({ place }, "", url);
-  });
+  }, focus);
 }
 
 /** Mostra de novo a página aberta, com o que está salvo agora, sem sair do lugar. `focus` diz o que fica com o foco do teclado. */
@@ -93,15 +96,15 @@ export function setUpNavigation(show: () => void): void {
     const link = inside(event);
     if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (link.pathname !== goal) go(link.href);
+    if (addressOf(link) !== goal) go(link.href);
   });
   // Começa a buscar quando o mouse chega, e a troca fica imediata.
   document.addEventListener("pointerover", (event) => {
     const link = inside(event);
-    if (link) void fetchPage(link.pathname + link.search).catch(() => {});
+    if (link) void fetchPage(addressOf(link)).catch(() => {});
   });
   addEventListener("popstate", (event) => {
-    if (location.pathname === path) return;
+    if (addressOf(location) === path) return;
     scrolls.set(place, scrollY);
     const next: number = event.state?.place ?? 0;
     void open(new URL(location.href), scrolls.get(next) ?? 0, () => { place = next; });

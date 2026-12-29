@@ -71,6 +71,7 @@ h1 { margin-bottom: 28px; font-size: 60px; }
 .choice.saved-filter { margin: 0 0 30px; }
 main:has(.saved-filter [value="news"]:checked) .video, main:has(.saved-filter [value="videos"]:checked) .news:not(.video) { display: none; }
 .hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#result a { margin-left: 12px; color: var(--link); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .message { max-width: 620px; margin-bottom: 28px; }
 .intro { max-width: 760px; margin-bottom: 26px; font-size: 21px; line-height: 30.45px; color: var(--text-muted); }
 .source-list { border-bottom: 2px solid var(--line); }

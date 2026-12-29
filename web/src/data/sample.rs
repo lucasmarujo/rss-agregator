@@ -2,8 +2,12 @@
 //!
 //! Os links das notícias levam à página inicial de cada fonte, não à matéria. Os dos vídeos abrem o vídeo.
 
+use rss_agregator::pipeline::SearchTerms;
+
 use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Block, Figure, Notify, ReadySource, Source, SourceKind, Topic};
+use crate::domain::{
+    Article, Block, Figure, Notify, ReadySource, Search, Source, SourceKind, Topic,
+};
 
 /// Uma notícia e um vídeo.
 const SAVED: [u64; 2] = [1, 2];
@@ -214,6 +218,18 @@ impl Default for SampleFeed {
 impl FeedRepository for SampleFeed {
     fn articles(&self, _account: i64) -> Result<Vec<Article>, RepositoryError> {
         Ok(self.articles.clone())
+    }
+
+    fn search(&self, account: i64, search: &Search) -> Result<Vec<Article>, RepositoryError> {
+        let terms = SearchTerms::new(&search.text);
+        let mut articles = self.articles(account)?;
+        articles.retain(|item| {
+            let topic = item.topic.as_ref().map(|topic| topic.id);
+            terms.matches(&format!("{} {}", item.title, item.summary))
+                && (search.topic.is_none() || search.topic == topic)
+                && search.source.is_none_or(|id| id == item.source.id)
+        });
+        Ok(articles)
     }
 
     fn saved(&self, account: i64) -> Result<Vec<Article>, RepositoryError> {

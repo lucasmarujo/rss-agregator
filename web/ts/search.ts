@@ -1,15 +1,36 @@
 import { $, all } from "./dom.ts";
+import { go } from "./navigate.ts";
 import { matches } from "./text.ts";
 
 /** O texto da notícia, sem os botões dela: senão, buscar "salvar" acharia todas. */
 const textOf = (item: HTMLElement) => all(".topic, .kicker, h3, .summary, .meta", item).map((part) => part.textContent).join(" ");
 
-/** Liga o campo do alto, que filtra as notícias de Hoje. Devolve a função que recomeça a busca quando a página muda. */
+/** O endereço da página de Busca com o que está no formulário, sem o que ficou vazio. */
+function addressOf(form: HTMLFormElement): string {
+  const chosen = [...new FormData(form)].map(([name, value]) => [name, String(value).trim()]).filter(([, value]) => value);
+  return chosen.length ? `/search?${new URLSearchParams(chosen)}` : "/search";
+}
+
+/** Liga a página de Busca. Mudar um filtro já busca de novo. */
+export function setUpSearchPage(): void {
+  const form = $<HTMLFormElement>("#search-form")!;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    go(addressOf(form));
+  });
+  form.addEventListener("change", (event) => {
+    const { name } = event.target as HTMLSelectElement;
+    if (name !== "q") go(addressOf(form), `#search-form [name="${name}"]`);
+  });
+}
+
+/** Liga o campo do alto. Em Hoje, ele filtra as notícias enquanto a pessoa escreve. Enter abre a página de Busca. Devolve a função que recomeça a busca quando a página muda. */
 export function setUpSearch(): () => void {
   const search = $<HTMLInputElement>("#search")!;
   const clear = $("#search-clear")!;
 
   function update(): void {
+    clear.hidden = !search.value;
     const result = $("#result");
     if (!result) return;
     const searching = search.value.trim() !== "";
@@ -22,12 +43,19 @@ export function setUpSearch(): () => void {
     }
     for (const block of all(".block")) block.hidden = !block.querySelector("li:not([hidden])");
     document.body.classList.toggle("searching", searching);
-    clear.hidden = !search.value;
     result.hidden = !searching;
     result.textContent = count === 0 ? "Nada encontrado. Tente outra palavra." : count === 1 ? "1 resultado" : `${count} resultados`;
+    if (!searching) return;
+    const more = document.createElement("a");
+    more.href = addressOf(search.form!);
+    more.textContent = "Buscar nos últimos 30 dias";
+    result.append(" ", more);
   }
 
-  search.form!.addEventListener("submit", (event) => event.preventDefault());
+  search.form!.addEventListener("submit", (event) => {
+    event.preventDefault();
+    go(addressOf(search.form!));
+  });
   search.addEventListener("input", update);
   clear.addEventListener("click", () => {
     search.value = "";

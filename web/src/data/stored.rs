@@ -6,19 +6,21 @@ use std::sync::{Mutex, PoisonError};
 use chrono::{DateTime, Datelike, FixedOffset, Timelike};
 use rss_agregator::age::age;
 use rss_agregator::feed::Adapter;
+use rss_agregator::pipeline::SearchTerms;
 use rss_agregator::scheduler::unix_now;
 use rss_agregator::storage::{
     self, FollowedSource, FollowedTopic, ReadStory, StorageError, StoryFilter,
 };
 use rusqlite::Connection;
 
-use super::{FeedRepository, RepositoryError};
-use crate::domain::{Article, Notify, ReadySource, Source, SourceKind, Topic};
+use super::{FeedRepository, MAX_RESULTS, RepositoryError};
+use crate::domain::{Article, Notify, ReadySource, Search, Source, SourceKind, Topic};
 
 /// Quantas notícias uma página mostra, no máximo.
 const PAGE_SIZE: u32 = 50;
 /// Horário de Brasília, que não tem mais horário de verão.
 const BRASILIA: i32 = -3 * 60 * 60;
+const DAY: i64 = 24 * 60 * 60;
 const HACKER_NEWS: &str = "news.ycombinator.com";
 const MONTHS: [&str; 12] = [
     "janeiro",
@@ -133,6 +135,22 @@ impl FeedRepository for StoredFeed {
         }
         // A que a pessoa salvou continua abrindo depois que ela deixa ou pausa a fonte.
         Ok(self.saved_articles(account, Some(id))?.pop())
+    }
+
+    fn search(&self, account: i64, search: &Search) -> Result<Vec<Article>, RepositoryError> {
+        let now = unix_now();
+        let wanted = storage::Search {
+            terms: SearchTerms::new(&search.text),
+            since: Some(now - i64::from(search.days) * DAY),
+            topic_id: search.topic.map(u64::cast_signed),
+            source_id: search.source.map(u64::cast_signed),
+        };
+        self.articles_of(account, now, |connection| {
+            Ok((
+                storage::search_stories(connection, account, &wanted, MAX_RESULTS + 1)?,
+                storage::followed_sources(connection, account)?,
+            ))
+        })
     }
 
     fn saved(&self, account: i64) -> Result<Vec<Article>, RepositoryError> {
