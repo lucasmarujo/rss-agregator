@@ -1,8 +1,8 @@
+use rss_agregator::form::{check_name, has_letters, one_line};
 use serde::Deserialize;
 
 use super::{Notify, Topic};
 
-const MAX_NAME: usize = 80;
 const MAX_KEYWORDS: usize = 30;
 const MAX_KEYWORD: usize = 60;
 
@@ -63,25 +63,6 @@ pub fn check_weight(weight: u8) -> Result<u8, &'static str> {
         return Err("O peso vai de 0 a 40.");
     }
     Ok(weight)
-}
-
-fn check_name(name: &str) -> Result<String, &'static str> {
-    let name = one_line(name);
-    if !has_letters(&name) {
-        return Err("Escreva um nome, com letras ou números.");
-    }
-    if name.chars().count() > MAX_NAME {
-        return Err("O nome é comprido demais. O máximo é 80 letras.");
-    }
-    Ok(name)
-}
-
-fn one_line(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn has_letters(text: &str) -> bool {
-    text.chars().any(char::is_alphanumeric)
 }
 
 #[cfg(test)]
