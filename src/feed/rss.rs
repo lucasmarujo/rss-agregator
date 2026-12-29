@@ -6,6 +6,9 @@ use reqwest::Url;
 
 use super::{FeedError, FeedItem};
 
+/// Miniatura mais estreita que isto é ícone ou rosto, e não foto da notícia.
+const MIN_WIDTH: u32 = 120;
+
 /// Um feed lido, com o nome que ele dá a si mesmo.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Feed {
@@ -89,6 +92,7 @@ fn image_url(media: &[MediaObject], feed_url: &Url) -> Option<String> {
     let thumbnails = media
         .iter()
         .flat_map(|object| &object.thumbnails)
+        .filter(|thumbnail| thumbnail.image.width.is_none_or(|width| width >= MIN_WIDTH))
         .map(|thumbnail| thumbnail.image.uri.as_str());
     let images = media
         .iter()

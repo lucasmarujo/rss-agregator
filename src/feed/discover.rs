@@ -1,4 +1,4 @@
-//! Acha o feed que um site anuncia na própria página.
+//! Acha o feed e a foto que um site anuncia na própria página.
 
 use reqwest::Url;
 
@@ -8,19 +8,18 @@ const FEED_TYPES: [&str; 3] = [
     "application/feed+json",
 ];
 
+/// Como as páginas anunciam a foto. A primeira é a preferida.
+const IMAGE_NAMES: [&str; 2] = ["og:image", "twitter:image"];
+/// Endereços maiores que isto costumam ser defeito da página.
+const MAX_IMAGE_URL: usize = 2_000;
+
 /// Devolve o primeiro feed anunciado, que os sites costumam usar para o principal.
 ///
 /// `page` é o endereço da página, para completar os links relativos.
 pub fn feed_link(html: &str, page: &Url) -> Option<Url> {
-    html.match_indices('<').find_map(|(start, _)| {
-        let tag = &html[start + 1..];
-        let (name, attributes) = tag.split_at_checked(4)?;
-        if !name.eq_ignore_ascii_case("link") || !attributes.starts_with(char::is_whitespace) {
-            return None;
-        }
-
+    tags(html, "link").find_map(|attributes| {
         let (mut is_alternate, mut is_feed, mut address) = (false, false, None);
-        for (name, value) in Attributes(attributes) {
+        for (name, value) in attributes {
             match name.to_ascii_lowercase().as_str() {
                 "rel" => {
                     is_alternate = value
@@ -37,6 +36,49 @@ pub fn feed_link(html: &str, page: &Url) -> Option<Url> {
         }
         let url = page.join(address?.trim()).ok()?;
         (is_alternate && is_feed && matches!(url.scheme(), "http" | "https")).then_some(url)
+    })
+}
+
+/// Devolve a foto que a página mostra quando alguém divide o link dela.
+pub fn page_image(html: &str, page: &Url) -> Option<Url> {
+    let mut second_choice = None;
+    for attributes in tags(html, "meta") {
+        let (mut kind, mut address) = (None, None);
+        for (name, value) in attributes {
+            match name.to_ascii_lowercase().as_str() {
+                "property" | "name" => {
+                    kind = IMAGE_NAMES
+                        .iter()
+                        .position(|n| value.eq_ignore_ascii_case(n));
+                }
+                "content" => address = Some(html_escape::decode_html_entities(value)),
+                _ => {}
+            }
+        }
+        let (Some(place), Some(address)) = (kind, address) else {
+            continue;
+        };
+        let address = address.trim();
+        let url = page.join(address).ok().filter(|url| {
+            !address.is_empty()
+                && matches!(url.scheme(), "http" | "https")
+                && url.as_str().len() <= MAX_IMAGE_URL
+        });
+        match url {
+            Some(url) if place == 0 => return Some(url),
+            Some(url) => second_choice = second_choice.or(Some(url)),
+            None => {}
+        }
+    }
+    second_choice
+}
+
+/// Acha as marcas com este nome, de quatro letras, e devolve os atributos de cada uma.
+fn tags<'a>(html: &'a str, wanted: &str) -> impl Iterator<Item = Attributes<'a>> {
+    html.match_indices('<').filter_map(move |(start, _)| {
+        let (name, attributes) = html[start + 1..].split_at_checked(wanted.len())?;
+        (name.eq_ignore_ascii_case(wanted) && attributes.starts_with(char::is_whitespace))
+            .then_some(Attributes(attributes))
     })
 }
 
@@ -131,6 +173,52 @@ mod tests {
             "<links rel=\"alternate\" type=\"application/rss+xml\" href=\"/a\">",
         ] {
             assert_eq!(find(html), None, "{html}");
+        }
+    }
+
+    fn image(html: &str) -> Option<String> {
+        let page = Url::parse("https://example.com/news/1").unwrap();
+        page_image(html, &page).map(String::from)
+    }
+
+    #[test]
+    fn finds_the_photo_of_the_page() {
+        for html in [
+            r#"<meta property="og:image" content="https://example.com/a.jpg?w=1&amp;h=2">"#,
+            r#"<META content='/a.jpg?w=1&amp;h=2' property='OG:Image' data-x=""/>"#,
+            r#"<meta name="twitter:image" content="/b.jpg">
+               <meta property="og:image:width" content="1200">
+               <meta property="og:image" content="/a.jpg?w=1&h=2">"#,
+        ] {
+            assert_eq!(
+                image(html).as_deref(),
+                Some("https://example.com/a.jpg?w=1&h=2"),
+                "{html}"
+            );
+        }
+        assert_eq!(
+            image(r#"<meta name="twitter:image" content="/b.jpg">"#).as_deref(),
+            Some("https://example.com/b.jpg")
+        );
+    }
+
+    #[test]
+    fn ignores_photos_that_cannot_be_shown() {
+        let long = format!(
+            r#"<meta property="og:image" content="/{}">"#,
+            "a".repeat(3_000)
+        );
+        for html in [
+            "",
+            "<meta",
+            r#"<meta property="og:image">"#,
+            r#"<meta property="og:image" content=" ">"#,
+            r#"<meta property="og:image" content="data:image/png;base64,AA">"#,
+            r#"<meta property="og:image" content="javascript:alert(1)">"#,
+            r#"<metal property="og:image" content="/a.jpg">"#,
+            long.as_str(),
+        ] {
+            assert_eq!(image(html), None, "{html}");
         }
     }
 }
