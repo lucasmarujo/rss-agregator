@@ -43,6 +43,8 @@
   .feed .news-text { flex: none; }
   .feed .news .photo { width: auto; height: auto; aspect-ratio: 360 / 202; }
   .feed .news :is(h2, h3) { margin: 1px 0 8px; font-size: 28.7px; }
+  .feed .news:not(:has(.photo)) { padding: 0; }
+  .feed .news:not(:has(.photo)) :is(h2, h3) { font-size: 24px; }
   .feed .news .summary { margin-top: 0; }
   .feed .news .meta { margin-top: 11px; }
 

@@ -27,6 +27,8 @@
   --on-button-soft: light-dark(#0F2A66, #FFFFFF);
   --field: light-dark(#FFFFFF, #0E0E11);
   --photo: light-dark(#A9C7D6, #2F5663);
+  /* O contorno fino das fotos. */
+  --photo-line: light-dark(rgb(0 0 0 / .6), rgb(255 255 255 / .6));
   --card: light-dark(#FFF9EC, #232329);
   --switch-back: light-dark(#E0C893, #0E0E11);
   --switch-off: light-dark(#A88F60, #6A6C78);
@@ -82,6 +84,7 @@
   --on-button-soft: #17171B;
   --field: #FFFFFF;
   --photo: #A9C7D6;
+  --photo-line: rgb(0 0 0 / .6);
   --figures: #DDF4F7;
   --card: #E6EDF7;
   --switch-back: #DDE4EE;
