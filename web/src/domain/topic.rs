@@ -1,3 +1,5 @@
+use crate::t;
+
 /// Assunto que o leitor acompanha, achado pelas palavras-chave.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Topic {
@@ -20,7 +22,7 @@ impl Topic {
         match self.keywords.as_slice() {
             [] => String::new(),
             [only] => only.clone(),
-            [rest @ .., last] => format!("{} ou {last}", rest.join(", ")),
+            [rest @ .., last] => format!("{} {} {last}", rest.join(", "), t("ou", "or")),
         }
     }
 }

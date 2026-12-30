@@ -7,6 +7,7 @@ use axum::response::{Html, IntoResponse, Response};
 use serde::Serialize;
 
 use crate::data::RepositoryError;
+use crate::t;
 
 #[derive(Debug)]
 pub enum AppError {
@@ -56,17 +57,29 @@ impl IntoResponse for Refusal {
             Self::Failed(reason) => (StatusCode::UNPROCESSABLE_ENTITY, reason),
             Self::NotFound => (
                 StatusCode::NOT_FOUND,
-                "Isto não está mais na sua conta. Recarregue a página.".into(),
+                t(
+                    "Isto não está mais na sua conta. Recarregue a página.",
+                    "This is no longer in your account. Reload the page.",
+                )
+                .into(),
             ),
             Self::Busy => (
                 StatusCode::SERVICE_UNAVAILABLE,
-                "Muita gente está testando fontes agora. Tente de novo em instantes.".into(),
+                t(
+                    "Muita gente está testando fontes agora. Tente de novo em instantes.",
+                    "Many people are testing sources right now. Try again in a moment.",
+                )
+                .into(),
             ),
             Self::Repository(error) => {
                 eprintln!("Erro ao salvar: {error}");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    "Não conseguimos salvar agora. Tente de novo daqui a pouco.".into(),
+                    t(
+                        "Não conseguimos salvar agora. Tente de novo daqui a pouco.",
+                        "We could not save right now. Try again in a little while.",
+                    )
+                    .into(),
                 )
             }
         };
@@ -88,8 +101,11 @@ impl IntoResponse for AppError {
         let (status, title, message) = match self {
             Self::NotFound => (
                 StatusCode::NOT_FOUND,
-                "Página não encontrada",
-                "O endereço pode ter mudado. Volte para as notícias de hoje e procure pelo título.",
+                t("Página não encontrada", "Page not found"),
+                t(
+                    "O endereço pode ter mudado. Volte para as notícias de hoje e procure pelo título.",
+                    "The address may have changed. Go back to today's news and search for the title.",
+                ),
             ),
             Self::Repository(error) => {
                 eprintln!("Erro nos dados: {error}");
@@ -116,7 +132,10 @@ impl IntoResponse for AppError {
 fn internal_error() -> (StatusCode, &'static str, &'static str) {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
-        "Algo deu errado",
-        "Não conseguimos mostrar esta página agora. Tente de novo daqui a pouco.",
+        t("Algo deu errado", "Something went wrong"),
+        t(
+            "Não conseguimos mostrar esta página agora. Tente de novo daqui a pouco.",
+            "We could not show this page right now. Try again in a little while.",
+        ),
     )
 }

@@ -7,7 +7,7 @@ use axum::Extension;
 use axum::extract::{Path, State};
 
 use super::{Feed, Page, Reader, read, render};
-use crate::domain::{Article, Topic};
+use crate::domain::{Article, Topic, photos_first};
 use crate::error::AppError;
 
 #[derive(Template)]
@@ -26,7 +26,7 @@ pub async fn show(
     Path(id): Path<String>,
 ) -> Page {
     let id = id.parse().map_err(|_| AppError::NotFound)?;
-    let (topic, articles, saved) = read(feed, move |feed| {
+    let (topic, mut articles, saved) = read(feed, move |feed| {
         let Some(topic) = feed.topic(account, id)? else {
             return Ok(None);
         };
@@ -38,6 +38,7 @@ pub async fn show(
     })
     .await?
     .ok_or(AppError::NotFound)?;
+    photos_first(&mut articles);
     render(TopicPage {
         current: "",
         topic,

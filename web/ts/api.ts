@@ -1,11 +1,12 @@
 import { readAnswer, Refused } from "./answer.ts";
 import { $ } from "./dom.ts";
+import { t } from "./lang.ts";
 import { forget } from "./navigate.ts";
 import { say } from "./notice.ts";
 
 type Method = "POST" | "PUT" | "DELETE";
 
-const FAILED = "Não deu para falar com o site. Confira a internet e tente de novo.";
+const FAILED = t("Não deu para falar com o site. Confira a internet e tente de novo.", "We could not reach the site. Check your connection and try again.");
 
 /** Pede ao site para mudar algo na conta. As páginas já buscadas ficam velhas e são esquecidas. */
 export async function send(method: Method, path: string, body?: object): Promise<unknown> {
@@ -22,7 +23,7 @@ export async function send(method: Method, path: string, body?: object): Promise
   // Quem não está mais conectado é mandado para a página de entrar.
   if (response.redirected) {
     location.href = response.url;
-    throw new Refused("Sua sessão terminou. Entre de novo.");
+    throw new Refused(t("Sua sessão terminou. Entre de novo.", "Your session has ended. Sign in again."));
   }
   const answer = await readAnswer(response);
   forget();

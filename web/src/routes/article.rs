@@ -9,6 +9,7 @@ use rss_agregator::storage::SavedStory;
 use super::{Choices, Feed, Page, Reader, read, render};
 use crate::domain::{Article, Block};
 use crate::error::{AppError, Refusal};
+use crate::t;
 
 const NEXT_ARTICLES: usize = 3;
 
@@ -59,9 +60,10 @@ pub async fn save(
     });
     match saved.await? {
         SavedStory::Done => Ok(StatusCode::NO_CONTENT),
-        SavedStory::Full => Err(Refusal::Because(
+        SavedStory::Full => Err(Refusal::Because(t(
             "Você já tem 500 notícias salvas, que é o máximo. Tire uma para salvar outra.",
-        )),
+            "You already have 500 saved stories, which is the limit. Remove one to save another.",
+        ))),
         SavedStory::Unknown => Err(Refusal::NotFound),
     }
 }

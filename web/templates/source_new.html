@@ -1,31 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Adicionar fonte{% endblock %}
+{% block title %}{{ crate::t("Adicionar fonte", "Add source") }}{% endblock %}
 {% block content %}
-<h1 tabindex="-1">Adicionar fonte</h1>
-<p class="intro">Cole o link ou o @. Testamos antes de salvar.</p>
-<noscript><p class="message">Ligue o JavaScript para adicionar uma fonte.</p></noscript>
+<h1 tabindex="-1">{{ crate::t("Adicionar fonte", "Add source") }}</h1>
+<p class="intro">{{ crate::t("Cole o link ou o @. Testamos antes de salvar.", "Paste the link or the @ handle. We test it before saving.") }}</p>
+<noscript><p class="message">{{ crate::t("Ligue o JavaScript para adicionar uma fonte.", "Turn on JavaScript to add a source.") }}</p></noscript>
 <form class="link-form" id="test-source">
-  <input class="field" id="source-link" name="link" maxlength="300" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="youtube.com/@lucas.marujo" aria-label="Link ou @ da fonte" aria-describedby="link-help">
-  <button class="button" type="submit">Testar</button>
+  <input class="field" id="source-link" name="link" maxlength="300" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="youtube.com/@lucas.marujo" aria-label="{{ crate::t("Link ou @ da fonte", "Source link or @ handle") }}" aria-describedby="link-help">
+  <button class="button" type="submit">{{ crate::t("Testar", "Test") }}</button>
 </form>
-<p class="help" id="link-help">Aceita canal do YouTube, blog, site ou feed RSS.</p>
+<p class="help" id="link-help">{{ crate::t("Aceita canal do YouTube, blog, site ou feed RSS.", "Works with a YouTube channel, blog, website or RSS feed.") }}</p>
 <p class="notice" id="test-result" role="status" hidden></p>
 <form id="source-form" autocomplete="off" hidden>
   <h2 class="form-title" id="source-kind"></h2>
-  <ul class="found" id="found-titles" aria-label="Últimas publicações"></ul>
+  <ul class="found" id="found-titles" aria-label="{{ crate::t("Últimas publicações", "Latest posts") }}"></ul>
   {% include "components/source_fields.html" %}
   <p class="notice" id="source-result" role="status" hidden></p>
-  <p class="actions save"><button class="button" type="submit">Salvar fonte</button><a class="button soft" href="/sources">Cancelar</a></p>
+  <p class="actions save"><button class="button" type="submit">{{ crate::t("Salvar fonte", "Save source") }}</button><a class="button soft" href="/sources">{{ crate::t("Cancelar", "Cancel") }}</a></p>
 </form>
 {% if !ready.is_empty() %}
 <section class="ready">
-  <h2 class="form-title">Fontes prontas</h2>
+  <h2 class="form-title">{{ crate::t("Fontes prontas", "Ready-made sources") }}</h2>
   <p class="notice" id="ready-result" role="status" hidden></p>
   <ul class="source-list">
     {% for source in ready %}
     <li class="source" data-id="{{ source.id }}">
       <div class="source-about"><h2>{{ source.name }}</h2></div>
-      <div class="source-actions"><button class="follow edit" type="button" aria-label="Seguir {{ source.name }}">Seguir</button></div>
+      <div class="source-actions"><button class="follow edit" type="button" aria-label="{{ crate::t("Seguir", "Follow") }} {{ source.name }}">{{ crate::t("Seguir", "Follow") }}</button></div>
     </li>
     {% endfor %}
   </ul>

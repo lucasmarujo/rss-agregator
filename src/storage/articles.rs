@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
-use super::images::MAX_IMAGE_TRIES;
+use super::pages::MAX_PAGE_TRIES;
 use super::{StorageError, topics};
 use crate::pipeline::{Article, SIMILAR_WINDOW, TitleIndex};
 
@@ -36,9 +36,9 @@ pub fn save_articles(
         transaction.prepare_cached("INSERT INTO story (title, first_seen_at) VALUES (?1, ?2)")?;
     let mut insert_article = transaction.prepare_cached(
         "INSERT INTO article (source_id, story_id, external_id, canonical_url, title,
-                              summary, author, image_url, published_at, image_tries)
+                              summary, author, image_url, published_at, page_tries)
          SELECT id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
-                iif(coalesce(settings ->> 'page_image', 1), 0, ?10)
+                iif(?6 IS NULL OR coalesce(settings ->> 'page_image', 1), 0, ?10)
          FROM source WHERE id = ?1",
     )?;
 
@@ -88,7 +88,7 @@ pub fn save_articles(
             article.author,
             article.image_url,
             article.published_at,
-            MAX_IMAGE_TRIES,
+            MAX_PAGE_TRIES,
         ])?;
         let summary = article.summary.as_deref().unwrap_or_default();
         topics::tag(transaction, &matcher, story_id, &article.title, summary)?;

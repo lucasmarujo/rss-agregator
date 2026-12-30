@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ACTS, LOOP, WORKS } from "./acts.ts";
-import { actorsAt, type Stage } from "./actors.ts";
+import { actorsAt, stillFrame, type Actor, type Stage } from "./actors.ts";
 import { castFor, unitFor, type Style } from "./cast.ts";
 import { layoutFor } from "./beach.ts";
+import { poseAt, READING_FRAMES, READINGS, readyAt, ROUND } from "./poses.ts";
 import { sheetOf, SPRITES, type SpriteName } from "./sprites.ts";
 
 /** Os tamanhos de cena que o CSS produz: largura, altura, até onde ela aparece e a altura da janela, quando ela é baixa. */
@@ -25,8 +26,12 @@ function stageFor(style: Style, width: number, height: number, floor: number, sc
   // Onde as abas terminam, pelas contas de header.css.
   const menuRight = 72 * full + 567 + 237 * Math.max(0, Math.min(1, (width - 1280) / 320));
   const { cell, offsetX } = layoutFor(width, height, wide ? 72 * full + 530 * t : 0, floor, width > 1100 ? menuRight : 0);
-  return { width, height: floor, shore: offsetX * cell, button: wide ? 72 * full + 139 : 0, pixel: castFor(style, width).pixel(t), rise, indent: 72 * (full - t) };
+  return { width, height: floor, shore: offsetX * cell, pixel: castFor(style, width).pixel(t), rise, indent: 72 * (full - t) };
 }
+
+/** Quando os dois já chegaram e começam a ler. */
+const readyOf = ([style, width]: (typeof SCENES)[number]) => Math.max(...castFor(style, width).readers.map(({ entrance }) => readyAt(entrance)));
+const isReader = ({ sprite }: { sprite: SpriteName }) => sprite === "octo" || sprite === "crab";
 
 /** Tamanho de um PNG, lido do cabeçalho dele. */
 function sizeOf(name: string): [number, number] {
@@ -40,7 +45,7 @@ test("todo quadro usado existe na folha do personagem", () => {
   for (const { sprite, steps } of Object.values(ACTS).flat()) for (const step of steps) use(sprite, step[1]);
   for (const scene of SCENES) {
     const stage = stageFor(...scene);
-    for (let frame = 0; frame < LOOP * WORKS; frame++) for (const actor of actorsAt(castFor(scene[0], scene[1]), stage, frame)) use(actor.sprite, actor.sheet);
+    for (let frame = 0; frame < readyOf(scene) + LOOP * WORKS; frame++) for (const actor of actorsAt(castFor(scene[0], scene[1]), stage, frame)) use(actor.sprite, actor.sheet);
   }
   assert.equal(used.size, Object.keys(SPRITES).length);
   for (const [sprite, last] of used) {
@@ -52,47 +57,79 @@ test("todo quadro usado existe na folha do personagem", () => {
   }
 });
 
-test("Octo atravessa a areia, some inteiro e só reaparece do outro lado", () => {
+/** Diz se dois personagens não se encostam. */
+function areApart(one: Actor, other: Actor): boolean {
+  const apart = (from: number, to: number, size: number, more: number) => (from < to ? to - from >= size : from - to >= more);
+  return apart(one.x, other.x, SPRITES[one.sprite].width, SPRITES[other.sprite].width) || apart(one.y, other.y, SPRITES[one.sprite].height, SPRITES[other.sprite].height);
+}
+
+test("Octo e o caranguejo entram pelo alto, sem salto nem se encostar, e leem ao parar", () => {
   for (const scene of SCENES) {
     const [style, width] = scene;
-    const cast = castFor(style, width);
     const stage = stageFor(...scene);
-    const bottom = stage.height / stage.pixel;
-    let before: { x: number; y: number } | undefined;
-    let exits = 0;
-    for (let frame = 0; frame < LOOP * 3; frame++) {
-      const octo = actorsAt(cast, stage, frame).find((actor) => actor.sprite === "octo");
-      if (octo && before) {
-        const jump = Math.hypot(octo.x - before.x, octo.y - before.y);
-        // Só pode saltar quem estava fora da cena e volta por cima dela.
-        if (jump > 6) {
-          exits += 1;
-          assert.ok(before.y >= bottom - 3 && octo.y + SPRITES.octo.height <= 6, `${scene}: salto de ${jump}`);
-        }
+    const ready = readyOf(scene);
+    // A entrada é calma, mas não passa de catorze segundos.
+    assert.ok(ready <= 14 * 12, `${scene}: ${ready} quadros`);
+    for (const down of [0, 200]) {
+      const at = (frame: number) => actorsAt(castFor(style, width), stage, frame, down).filter(isReader).sort((a, b) => a.sprite.localeCompare(b.sprite));
+      for (const { sprite, ground } of at(0)) assert.ok(ground + 2 < 0, `${scene}: ${sprite} já aparece no começo`);
+      let before = at(0);
+      for (let frame = 1; frame <= ready + 20; frame++) {
+        const now = at(frame);
+        now.forEach((actor, index) => {
+          const { x, y } = before[index];
+          assert.ok(Math.hypot(actor.x - x, actor.y - y) < 4.5, `${scene}: ${actor.sprite} saltou no quadro ${frame}`);
+          assert.ok(actor.x >= 0 && (actor.x + SPRITES[actor.sprite].width) * stage.pixel <= width);
+          // O jeito de ler só começa depois de parar.
+          if (actor.x !== x || actor.y !== y) assert.ok(before[index].sheet >= 10 && before[index].sheet <= 13, `${scene}: ${actor.sprite} andou lendo`);
+        });
+        if (now.every(({ ground }) => ground > 0)) assert.ok(areApart(now[0], now[1]), `${scene}: os dois se encostam no quadro ${frame}`);
+        before = now;
       }
-      if (!octo && before) { exits += 1; assert.ok(before.y >= bottom - 3, `${scene}: sumiu em ${before.y} de ${bottom}`); }
-      before = octo;
+      assert.ok(before.every(({ sheet }) => sheet < 10));
     }
-    assert.ok(exits >= 2, `${scene}: saiu ${exits} vezes`);
   }
 });
 
-test("Octo e o caranguejo nunca se encostam", () => {
+test("Octo e o caranguejo ficam no lugar, inteiros e sem se encostar", () => {
+  for (const scene of SCENES) {
+    const [style, width] = scene;
+    const stage = stageFor(...scene);
+    // Também com a página rolada.
+    for (const down of [0, 200]) {
+      const at = (frame: number) => actorsAt(castFor(style, width), stage, readyOf(scene) + frame, down).filter(isReader);
+      const place = (frame: number) => at(frame).map(({ sprite, x, y, ground }) => ({ sprite, x, y, ground }));
+      const first = place(0);
+      assert.equal(first.length, 2);
+      for (const { sprite, x, y, ground } of first) {
+        assert.ok(y >= 0 && (ground + 2) * stage.pixel <= stage.height, `${scene}: ${sprite} em y ${y}`);
+        assert.ok(x >= 0 && (x + SPRITES[sprite].width) * stage.pixel <= width, `${scene}: ${sprite} em x ${x}`);
+      }
+      const [one, other] = at(0);
+      assert.ok(areApart(one, other), `${scene}: os dois se encostam`);
+      for (let frame = 0; frame < ROUND; frame += 7) assert.deepEqual(place(frame), first);
+    }
+  }
+});
+
+test("cada um troca o jeito de ler, e nunca os dois leem do mesmo jeito", () => {
+  for (const beats of Object.values(READINGS)) {
+    assert.equal(beats.reduce((sum, [frames]) => sum + frames, 0), READING_FRAMES);
+    // Nenhum desenho pula rápido demais.
+    assert.ok(beats.every(([frames]) => frames >= 2));
+  }
+  for (let frame = 0; frame < ROUND; frame++) assert.notEqual(poseAt("octo", frame).reading, poseAt("crab", frame).reading);
+  assert.notEqual(poseAt("octo", 0).reading, poseAt("octo", READING_FRAMES).reading);
+  assert.deepEqual(poseAt("octo", ROUND), poseAt("octo", 0));
+  // A cena parada, para quem prefere sem movimento: Octo com o jornal aberto e o caranguejo atrás do dele.
   for (const scene of SCENES) {
     const cast = castFor(scene[0], scene[1]);
-    const stage = stageFor(...scene);
-    for (let frame = 0; frame < LOOP * 2; frame++) {
-      const actors = actorsAt(cast, stage, frame);
-      const octo = actors.find((actor) => actor.sprite === "octo");
-      const crab = actors.find((actor) => actor.sprite === "crab");
-      if (!octo || !crab) continue;
-      const apart = Math.abs(octo.x + 25 - crab.x - 22) > 38 || Math.abs(octo.ground - crab.ground) > 28;
-      assert.ok(apart, `${scene}, quadro ${frame}`);
-    }
+    const still = actorsAt(cast, stageFor(...scene), stillFrame(cast)).filter(isReader);
+    assert.deepEqual(new Map(still.map(({ sprite, sheet }) => [sprite, sheet])), new Map([["octo", 0], ["crab", 7]] as const), `${scene}`);
   }
 });
 
-test("quem não anda fica inteiro na cena, longe do botão e acima da folha", () => {
+test("os grupos ficam inteiros na cena e acima da folha", () => {
   for (const scene of SCENES) {
     const [style, width] = scene;
     const cast = castFor(style, width);
@@ -101,10 +138,9 @@ test("quem não anda fica inteiro na cena, longe do botão e acima da folha", ()
     for (let frame = 0; frame < LOOP; frame++) {
       // Metade dos quadros com a página já rolada.
       for (const { sprite, x, y, ground } of actorsAt(cast, stage, frame, frame % 2 ? 20 : 0)) {
-        if (sprite === "octo" || sprite === "crab") continue;
+        if (isReader({ sprite })) continue;
         assert.ok(x >= 0 && (x + SPRITES[sprite].width) * pixel <= width, `${scene}: ${sprite} em x ${x}`);
         assert.ok((ground + 2) * pixel <= stage.height, `${scene}: ${sprite} com o chão em ${ground}`);
-        if (sprite === "dot-cloud") assert.ok(x * pixel >= stage.button, `${scene}: atrás do botão`);
         // No Jornal largo, as abas terminam em 92px.
         if (style === "jornal" && width > 1100) assert.ok(y * pixel >= 92, `${scene}: ${sprite} atrás das abas`);
       }

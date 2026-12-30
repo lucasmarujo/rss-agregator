@@ -20,7 +20,7 @@
   .lead-text { display: contents; }
   .lead .topic { order: -1; font-size: max(16px, 17 * var(--t)); line-height: 1.25; }
   .lead h1 { max-width: calc(480 * var(--t)); margin: calc(6 * var(--t)) 0 0; font-size: calc(54 * var(--t)); line-height: .94; }
-  .lead .summary { max-width: calc(440 * var(--t)); margin-top: calc(14 * var(--t)); font-size: max(16px, 18 * var(--t)); line-height: 1.45; color: var(--text-long); }
+  .lead .summary { max-width: calc(440 * var(--t)); margin-top: calc(14 * var(--t)); font-size: max(16px, 18 * var(--t)); line-height: 1.45; color: var(--text-long); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
   .lead .meta { margin-top: calc(14 * var(--t)); font-size: max(16px, 16 * var(--t)); line-height: 1.25; color: var(--text); }
   .lead .button { margin-top: calc(19.5 * var(--t)); }
   .feed { position: relative; z-index: 1; grid-area: 3 / 1; width: min(1296px, 100% - 2 * max(24px, 72 * var(--wide-t))); margin: 0 auto; padding: 44px 0 96px; }
@@ -41,7 +41,8 @@
   :is(.page, .reading) .scene { display: none; }
   :is(.page, .reading) .shore { display: block; position: absolute; inset: 0 auto 0 0; width: 510px; background: linear-gradient(var(--water) 0 0) 0 0 / 330px 100% no-repeat; }
   .shore::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 210px; background: url("/static/img/wave-pages.svg") 0 0 / 210px 3000px repeat-y; }
-  .shore.live::after { display: none; }
+  /* O desenho parado só aparece sem JavaScript ou se algo falhar. */
+  &.js .shore:not(.still)::after { display: none; }
   .page .top { position: absolute; z-index: 2; left: 48px; top: 36.5px; display: block; padding: 0; color: var(--on-water); }
   .page .logo { font-size: 52.9px; line-height: 53px; }
   .page .logo { gap: 10px; margin-left: -4px; }

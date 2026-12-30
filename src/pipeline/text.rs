@@ -175,7 +175,7 @@ impl Tag {
 }
 
 /// Fim da marca. Um `>` entre aspas faz parte de um atributo.
-fn tag_end(html: &str) -> Option<usize> {
+pub(super) fn tag_end(html: &str) -> Option<usize> {
     let mut quote = None;
     for (index, byte) in html.bytes().enumerate() {
         match (quote, byte) {
@@ -189,7 +189,7 @@ fn tag_end(html: &str) -> Option<usize> {
 }
 
 /// Onde termina o `</name>` que fecha uma parte escondida.
-fn closing_tag(html: &str, from: usize, name: &str) -> Option<usize> {
+pub(super) fn closing_tag(html: &str, from: usize, name: &str) -> Option<usize> {
     let mut position = from;
     loop {
         position += html[position..].find("</")?;

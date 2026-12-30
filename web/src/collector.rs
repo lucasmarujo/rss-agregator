@@ -1,4 +1,4 @@
-//! Coleta das notícias e das fotos, numa thread separada das páginas.
+//! Coleta das notícias e do que falta nelas, numa thread separada das páginas.
 
 use std::cell::RefCell;
 use std::error::Error;
@@ -24,7 +24,7 @@ pub fn start(connection: Connection) -> Result<oneshot::Receiver<()>, Box<dyn Er
             runtime.block_on(async {
                 tokio::join!(
                     scheduler::run(&fetcher, &connection, |_, _| {}),
-                    scheduler::run_images(&fetcher, &connection),
+                    scheduler::run_pages(&fetcher, &connection),
                 )
             });
         })?;

@@ -1,4 +1,4 @@
-import { ART_HEIGHT, ART_WIDTH, SAND, type Art } from "./art.ts";
+import { ART_HEIGHT, ART_WIDTH, SAND, WATER, type Art } from "./art.ts";
 
 /** Folga em volta da tela, para a água poder buscar quadradinhos de fora dela. */
 export const MARGIN = 16;
@@ -12,14 +12,15 @@ const TOP_SLOPE = 0.85;
 export interface World {
   width: number;
   height: number;
+  /** Cor da água. Debaixo da espuma e da areia, ela continua a da água mais próxima. */
   rgb: Uint8ClampedArray;
   kind: Uint8Array;
-  /** Areia seca que existe debaixo da água. */
+  /** Areia seca, que existe também debaixo da água: a cor lisa e, no quarto número, se ali há uma marca. */
   sand: Uint8ClampedArray;
-  /** Distância até a beira: negativa na areia, positiva no mar. */
-  depth: Float32Array;
-  /** Posição ao longo da beira. */
-  along: Float32Array;
+  /** Coluna da beira em cada linha. */
+  front: Float32Array;
+  /** Onde a arte começa. */
+  offset: readonly [number, number];
 }
 
 /** Vai e volta entre 0 e size, para o desenho continuar espelhado, sem emenda. */
@@ -59,12 +60,13 @@ export function buildWorld(art: Art, width: number, height: number, offsetX: num
   const h = height + MARGIN * 2;
   const world: World = {
     width: w, height: h,
-    rgb: new Uint8ClampedArray(w * h * 3), sand: new Uint8ClampedArray(w * h * 3),
-    kind: new Uint8Array(w * h), depth: new Float32Array(w * h), along: new Float32Array(w * h),
+    rgb: new Uint8ClampedArray(w * h * 3), sand: new Uint8ClampedArray(w * h * 4),
+    kind: new Uint8Array(w * h), front: new Float32Array(h), offset: [offsetX, offsetY],
   };
+  const { plain, marked } = plainSand(art);
   for (let row = 0; row < h; row++) {
     const y = row - MARGIN - offsetY;
-    const front = frontAt(art, y);
+    world.front[row] = frontAt(art, y) + offsetX + MARGIN;
     for (let column = 0; column < w; column++) {
       const x = column - MARGIN - offsetX;
       const i = row * w + column;
@@ -74,13 +76,58 @@ export function buildWorld(art: Art, width: number, height: number, offsetX: num
       // Onde a arte só tem água, a areia vem do canto esquerdo dela.
       const under = kind === SAND ? a : ay * ART_WIDTH + (((x % 58) + 58) % 58);
       world.kind[i] = kind;
-      world.depth[i] = (x - front) * 0.64;
-      world.along[i] = x * 0.77 + y * 0.64;
       for (let c = 0; c < 3; c++) {
         world.rgb[i * 3 + c] = art.color[a * 3 + c];
-        world.sand[i * 3 + c] = art.color[under * 3 + c] + lift[c];
+        world.sand[i * 4 + c] = art.color[plain[under] * 3 + c] + lift[c];
       }
+      world.sand[i * 4 + 3] = marked[under] * 255;
     }
   }
+  spreadWater(world);
   return world;
+}
+
+/** Quanto a cor precisa fugir da areia em volta para ser uma marca. */
+const MARK = 12;
+
+/** Separa as marcas da areia. A cor lisa de cada ponto é a do meio entre as vizinhas, então uma marca pequena nunca ganha. */
+export function plainSand({ color, kind }: Pick<Art, "color" | "kind">): { plain: Uint32Array; marked: Uint8Array } {
+  const plain = new Uint32Array(kind.length);
+  const marked = new Uint8Array(kind.length);
+  const light = (i: number) => color[i * 3] + color[i * 3 + 1] + color[i * 3 + 2];
+  for (let i = 0; i < kind.length; i++) {
+    plain[i] = i;
+    if (kind[i] !== SAND) continue;
+    const [x, y] = [i % ART_WIDTH, Math.floor(i / ART_WIDTH)];
+    const near: number[] = [];
+    for (let dy = -4; dy <= 4; dy += 4) {
+      for (let dx = -4; dx <= 4; dx += 4) {
+        const j = (y + dy) * ART_WIDTH + x + dx;
+        if (x + dx >= 0 && x + dx < ART_WIDTH && kind[j] === SAND) near.push(j);
+      }
+    }
+    near.sort((a, b) => light(a) - light(b));
+    plain[i] = near[near.length >> 1];
+    marked[i] = Math.abs(light(i) - light(plain[i])) > MARK * 3 ? 1 : 0;
+  }
+  return { plain, marked };
+}
+
+/** Leva a cor da água para onde não há água, sempre a partir do vizinho mais perto. */
+function spreadWater({ width, height, rgb, kind }: World): void {
+  const known = Uint8Array.from(kind, (value) => (value === WATER ? 1 : 0));
+  let edge = [...known.keys()].filter((i) => known[i]);
+  while (edge.length) {
+    const next: number[] = [];
+    for (const i of edge) {
+      const x = i % width;
+      for (const [j, inside] of [[i - 1, x > 0], [i + 1, x < width - 1], [i - width, i >= width], [i + width, i < width * (height - 1)]] as const) {
+        if (!inside || known[j]) continue;
+        known[j] = 1;
+        rgb.copyWithin(j * 3, i * 3, i * 3 + 3);
+        next.push(j);
+      }
+    }
+    edge = next;
+  }
 }

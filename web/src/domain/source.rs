@@ -1,5 +1,7 @@
 use serde::Deserialize;
 
+use crate::t;
+
 /// Que tipo de endereço a fonte tem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceKind {
@@ -10,7 +12,7 @@ pub enum SourceKind {
 impl SourceKind {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Youtube => "Canal do YouTube",
+            Self::Youtube => t("Canal do YouTube", "YouTube channel"),
             Self::Feed => "RSS",
         }
     }
@@ -40,17 +42,17 @@ impl Notify {
     /// Texto da escolha no formulário.
     pub fn option(self) -> &'static str {
         match self {
-            Self::All => "De tudo",
-            Self::Important => "Só o importante",
-            Self::Never => "Nunca",
+            Self::All => t("De tudo", "Everything"),
+            Self::Important => t("Só o importante", "Only what matters"),
+            Self::Never => t("Nunca", "Never"),
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::All => "Avisa de tudo",
-            Self::Important => "Avisa só o importante",
-            Self::Never => "Só na lista",
+            Self::All => t("Avisa de tudo", "Notifies about everything"),
+            Self::Important => t("Avisa só o importante", "Notifies only about what matters"),
+            Self::Never => t("Só na lista", "Only in the list"),
         }
     }
 }

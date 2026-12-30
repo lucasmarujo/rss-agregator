@@ -6,6 +6,7 @@
     style: ["orla", "jornal"],
     // Sem escolha, começa com as cores do computador.
     mode: matchMedia("(prefers-color-scheme: dark)").matches ? ["dark", "light"] : ["light", "dark"],
+    lang: ["pt", "en"],
     images: ["on", "off"],
     newtab: ["on", "off"],
   };

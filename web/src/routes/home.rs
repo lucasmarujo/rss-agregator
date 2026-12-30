@@ -7,7 +7,7 @@ use axum::Extension;
 use axum::extract::State;
 
 use super::{Feed, Page, Reader, read, render};
-use crate::domain::Article;
+use crate::domain::{Article, photos_first, take_lead};
 
 /// Notícias antes dos vídeos: uma fileira do Jornal.
 const NEWS_BEFORE_VIDEOS: usize = 3;
@@ -31,12 +31,14 @@ pub async fn show(State(feed): State<Feed>, Extension(Reader(account)): Extensio
         Ok((feed.articles(account)?, feed.saved_ids(account)?))
     })
     .await?;
-    let (videos, news): (Vec<_>, Vec<_>) = articles.into_iter().partition(Article::is_video);
+    let (videos, mut news): (Vec<_>, Vec<_>) = articles.into_iter().partition(Article::is_video);
     let news_count = news.len();
+    let lead = take_lead(&mut news);
+    photos_first(&mut news);
     let mut news = news.into_iter();
     render(HomePage {
         current: "home",
-        lead: news.next(),
+        lead,
         news: news.by_ref().take(NEWS_BEFORE_VIDEOS).collect(),
         videos,
         more: news.collect(),

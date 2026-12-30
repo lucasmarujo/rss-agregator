@@ -1,31 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Privacidade{% endblock %}
+{% block title %}{{ crate::t("Privacidade", "Privacy") }}{% endblock %}
 {% block menu %}<nav class="menu" hidden></nav>{% endblock %}
 {% block content %}
-<h1 tabindex="-1">Privacidade</h1>
-<p class="intro">O que o {{ crate::config::SITE_NAME }} guarda sobre você, e para quê. Atualizado em 29 de dezembro de 2026.</p>
+<h1 tabindex="-1">{{ crate::t("Privacidade", "Privacy") }}</h1>
+<p class="intro">{{ crate::t("O que o", "What") }} {{ crate::config::SITE_NAME }} {{ crate::t("guarda sobre você, e para quê. Atualizado em 29 de dezembro de 2026.", "stores about you, and why. Updated on December 29, 2026.") }}</p>
 <section class="group">
-  <h2>O que guardamos</h2>
-  <p class="message">Quando você entra com o Google, recebemos e guardamos o seu nome, o seu e-mail e o número da sua conta. Guardamos também o dia em que a sua conta foi criada aqui.</p>
-  <p class="message">As fontes que você segue, os temas que você cria e o peso de cada um também ficam na sua conta. Ninguém mais vê a sua lista.</p>
-  <p class="message">Nunca recebemos a sua senha. Também não temos acesso aos seus e-mails, contatos ou arquivos.</p>
+  <h2>{{ crate::t("O que guardamos", "What we store") }}</h2>
+  <p class="message">{{ crate::t("Quando você entra com o Google, recebemos e guardamos o seu nome, o seu e-mail e o número da sua conta. Guardamos também o dia em que a sua conta foi criada aqui.", "When you sign in with Google, we receive and store your name, your email and your account number. We also store the day your account was created here.") }}</p>
+  <p class="message">{{ crate::t("As fontes que você segue, os temas que você cria e o peso de cada um também ficam na sua conta. Ninguém mais vê a sua lista.", "The sources you follow, the topics you create and the weight of each one are also kept in your account. Nobody else sees your list.") }}</p>
+  <p class="message">{{ crate::t("Nunca recebemos a sua senha. Também não temos acesso aos seus e-mails, contatos ou arquivos.", "We never receive your password. We also have no access to your emails, contacts or files.") }}</p>
 </section>
 <section class="group">
-  <h2>Para que usamos</h2>
-  <p class="message">Só para reconhecer você, abrir a sua conta e escolher as suas notícias. Não vendemos os seus dados, não mostramos anúncios e não usamos os seus dados para treinar inteligência artificial.</p>
+  <h2>{{ crate::t("Para que usamos", "What we use it for") }}</h2>
+  <p class="message">{{ crate::t("Só para reconhecer você, abrir a sua conta e escolher as suas notícias. Não vendemos os seus dados, não mostramos anúncios e não usamos os seus dados para treinar inteligência artificial.", "Only to recognize you, open your account and choose your news. We do not sell your data, we do not show ads and we do not use your data to train artificial intelligence.") }}</p>
 </section>
 <section class="group">
   <h2>Cookies</h2>
-  <p class="message">Um cookie mantém você conectado por até 30 dias. Outro protege a entrada com o Google e dura 10 minutos. As suas escolhas, como o modo escuro, ficam salvas no seu navegador.</p>
+  <p class="message">{{ crate::t("Um cookie mantém você conectado por até 30 dias. Outro protege a entrada com o Google e dura 10 minutos. As suas escolhas, como o modo escuro, ficam salvas no seu navegador.", "One cookie keeps you signed in for up to 30 days. Another protects the Google sign-in and lasts 10 minutes. Your choices, such as dark mode, are saved in your browser.") }}</p>
 </section>
 <section class="group">
-  <h2>Com quem dividimos</h2>
-  <p class="message">O site e o banco de dados ficam no Railway, a empresa que hospeda o projeto. Ela pode registrar dados técnicos dos acessos, como o endereço de internet. O login é feito pelo Google. Não enviamos os seus dados para mais ninguém.</p>
-  <p class="message">As fotos das notícias vêm direto do site de cada fonte, que pode ver o seu endereço de internet, como em qualquer visita. Para não carregar nenhuma, desligue "Mostrar imagens" nas Configurações.</p>
+  <h2>{{ crate::t("Com quem dividimos", "Who we share it with") }}</h2>
+  <p class="message">{{ crate::t("O site e o banco de dados ficam no Railway, a empresa que hospeda o projeto. Ela pode registrar dados técnicos dos acessos, como o endereço de internet. O login é feito pelo Google. Não enviamos os seus dados para mais ninguém.", "The site and the database run on Railway, the company that hosts the project. It may record technical data about visits, such as the internet address. Sign-in is handled by Google. We do not send your data to anyone else.") }}</p>
+  <p class="message">{{ crate::t("As fotos das notícias vêm direto do site de cada fonte, que pode ver o seu endereço de internet, como em qualquer visita. Para não carregar nenhuma, desligue \"Mostrar imagens\" nas Configurações.", "News photos come straight from the website of each source, which can see your internet address, as in any visit. To load none of them, turn off \"Show images\" in Settings.") }}</p>
 </section>
 <section class="group">
-  <h2>Apagar a sua conta</h2>
-  <p class="message">Guardamos os seus dados enquanto a conta existir. Para ver, corrigir ou apagar o que temos, escreva para o e-mail de contato que aparece na tela de entrada do Google, ao tocar no nome do site.</p>
+  <h2>{{ crate::t("Apagar a sua conta", "Delete your account") }}</h2>
+  <p class="message">{{ crate::t("Guardamos os seus dados enquanto a conta existir. Para ver, corrigir ou apagar o que temos, escreva para o e-mail de contato que aparece na tela de entrada do Google, ao tocar no nome do site.", "We keep your data for as long as the account exists. To see, correct or delete what we have, write to the contact email shown on the Google sign-in screen when you tap the name of the site.") }}</p>
 </section>
-<p class="help"><a href="/">Voltar para o site</a></p>
+<p class="help"><a href="/">{{ crate::t("Voltar para o site", "Back to the site") }}</a></p>
 {% endblock %}

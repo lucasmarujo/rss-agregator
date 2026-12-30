@@ -16,6 +16,7 @@ export function setUpScenery(): () => void {
   });
   startShore(shore).then((refresh) => { refreshShore = refresh; }, (error: unknown) => {
     console.warn("A água lateral ficou parada:", error);
+    shore.classList.add("still");
   });
   const refresh = () => { refreshBeach(); refreshShore(); };
   new MutationObserver(refresh).observe(document.documentElement, { attributeFilter: ["data-style"] });

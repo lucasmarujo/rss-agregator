@@ -4,7 +4,7 @@ use askama::Template;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
-use rss_agregator::feed::Adapter;
+use rss_agregator::feed::{Adapter, FeedError};
 use rss_agregator::pipeline::Preview;
 use rss_agregator::storage::SavedSource;
 use serde::{Deserialize, Serialize};
@@ -13,9 +13,10 @@ use super::{Choices, Feed, Page, Reader, read, render, save};
 use crate::data::TestError;
 use crate::domain::{ReadySource, Source, SourceForm, SourceKind, Topic};
 use crate::error::{AppError, Refusal};
+use crate::lang::Lang;
+use crate::t;
 
 const MAX_LINK: usize = 300;
-const ALREADY_FOLLOWED: &str = "Você já segue esta fonte.";
 
 #[derive(Template)]
 #[template(path = "sources.html")]
@@ -110,7 +111,7 @@ pub async fn test(
     })
     .await?
     {
-        return Err(Refusal::Because(ALREADY_FOLLOWED));
+        return Err(already_followed());
     }
     let kind = match preview.source.adapter {
         Adapter::YouTube => SourceKind::Youtube,
@@ -205,21 +206,55 @@ pub async fn remove(
 
 async fn preview(choices: &Choices, link: &str) -> Result<Preview, Refusal> {
     if link.chars().count() > MAX_LINK {
-        return Err(Refusal::Because("Este link é comprido demais."));
+        return Err(Refusal::Because(t(
+            "Este link é comprido demais.",
+            "This link is too long.",
+        )));
     }
     choices.test(link).await.map_err(|error| match error {
         TestError::Busy => Refusal::Busy,
-        TestError::Feed(error) => Refusal::Failed(format!("Não deu certo: {error}.")),
+        TestError::Feed(error) => Refusal::Failed(explain(&error)),
     })
+}
+
+/// Por que o teste não deu certo. O motivo vem do núcleo em português.
+fn explain(error: &FeedError) -> String {
+    if Lang::current() == Lang::Portuguese {
+        return format!("Não deu certo: {error}.");
+    }
+    let reason = match error {
+        FeedError::InvalidFeed(_) => "the content is not a valid feed",
+        FeedError::BlockedAddress => "this address cannot be opened",
+        FeedError::Timeout => "the site took too long to answer",
+        FeedError::TooLarge => "the content is larger than allowed",
+        FeedError::TooManyRedirects => "the site redirected too many times",
+        FeedError::Status { status, .. } => {
+            return format!("It did not work: the site answered with error {status}.");
+        }
+        FeedError::InvalidLink => "this does not look like a link",
+        FeedError::FeedNotFound => "no feed was found at this address",
+        FeedError::EmptyFeed => "this feed is empty",
+        FeedError::ChannelNotFound => "this channel was not found on YouTube",
+        FeedError::Network(_) => "it was not possible to connect to the site",
+    };
+    format!("It did not work: {reason}.")
+}
+
+fn already_followed() -> Refusal {
+    Refusal::Because(t(
+        "Você já segue esta fonte.",
+        "You already follow this source.",
+    ))
 }
 
 fn answer(saved: SavedSource) -> Result<StatusCode, Refusal> {
     match saved {
         SavedSource::Done(_) => Ok(StatusCode::NO_CONTENT),
-        SavedSource::AlreadyFollowed => Err(Refusal::Because(ALREADY_FOLLOWED)),
-        SavedSource::Full => Err(Refusal::Because(
+        SavedSource::AlreadyFollowed => Err(already_followed()),
+        SavedSource::Full => Err(Refusal::Because(t(
             "Você já segue 100 fontes, que é o máximo. Remova uma para adicionar outra.",
-        )),
+            "You already follow 100 sources, which is the limit. Remove one to add another.",
+        ))),
         SavedSource::Unknown => Err(Refusal::NotFound),
     }
 }

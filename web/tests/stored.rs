@@ -2,11 +2,11 @@
 
 use std::path::Path;
 
-use rss_agregator::pipeline;
+use rss_agregator::pipeline::{self, Digest, Section};
 use rss_agregator::scheduler::unix_now;
-use rss_agregator::storage;
+use rss_agregator::storage::{self, PageVisit};
 use rss_agregator_web::data::{FeedRepository, MAX_RESULTS, StoredFeed};
-use rss_agregator_web::domain::{Search, SourceKind};
+use rss_agregator_web::domain::{Block, Search, SourceKind};
 
 const HOUR: i64 = 60 * 60;
 
@@ -69,6 +69,49 @@ fn shows_the_collected_story() {
         feed.articles_by_topic(ACCOUNT, u64::MAX)
             .unwrap()
             .is_empty()
+    );
+}
+
+#[test]
+fn opens_the_story_with_its_digest() {
+    let mut connection = storage::open_for_collecting(Path::new(":memory:")).unwrap();
+    let now = unix_now();
+    let link = "https://openai.com/a";
+    let story = pipeline::Article {
+        external_id: "a".into(),
+        canonical_url: link.into(),
+        title: "Claude".into(),
+        summary: Some("Novo agent".into()),
+        author: None,
+        image_url: None,
+        published_at: Some(now),
+    };
+    let transaction = connection.transaction().unwrap();
+    storage::save_articles(&transaction, 1, &[story], now).unwrap();
+    transaction.commit().unwrap();
+    storage::local_account(&mut connection, now).unwrap();
+    let id = storage::incomplete_articles(&connection, 1).unwrap()[0].id;
+    let page = PageVisit::Opened {
+        image: None,
+        summary: None,
+        digest: Some(Digest {
+            sections: vec![(Section::Titled("Preço".into()), vec!["Subiu.".into()])],
+            partial: true,
+        }),
+    };
+    storage::save_page(&connection, id, &page).unwrap();
+
+    let feed = StoredFeed::new(connection);
+    let listed = &feed.articles(ACCOUNT).unwrap()[0];
+    assert!(listed.blocks.is_empty(), "a lista não precisa do resumo");
+    let article = feed.article(ACCOUNT, listed.id).unwrap().unwrap();
+    assert!(article.partial);
+    assert_eq!(
+        article.blocks,
+        [
+            Block::Heading("Preço".into()),
+            Block::Paragraph("Subiu.".into())
+        ]
     );
 }
 

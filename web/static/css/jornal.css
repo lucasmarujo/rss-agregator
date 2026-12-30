@@ -43,6 +43,8 @@
   .feed .news-text { flex: none; }
   .feed .news .photo { width: auto; height: auto; aspect-ratio: 360 / 202; }
   .feed .news :is(h2, h3) { margin: 1px 0 8px; font-size: 28.7px; }
+  .feed .news:not(:has(.photo)) { padding: 0; }
+  .feed .news:not(:has(.photo)) :is(h2, h3) { font-size: 24px; }
   .feed .news .summary { margin-top: 0; }
   .feed .news .meta { margin-top: 11px; }
 
@@ -81,13 +83,19 @@
   .figures h2 { font-size: 37px; line-height: 41px; }
   .figures p { margin-top: 17px; font-size: 16px; line-height: 22.5px; }
   .figures p + p { margin-top: 27px; }
-  .figures strong { display: block; margin-bottom: 4px; font: 400 49px/54px var(--font-title); color: var(--link); }
+  .figures strong { display: block; margin-bottom: 4px; font: 800 49px/54px var(--font-title); color: var(--link); }
   .article-text { margin-top: 27px; columns: 3; column-gap: 30px; column-rule: 2px solid var(--line); }
   /* Um parágrafo só não enche três colunas. */
   .article-text:has(> :only-child) { max-width: 646px; columns: 1; }
-  .article-text h2 { margin: 17px 0 10px; font-size: 36px; break-after: avoid; }
+  .article-text h2 { margin: 17px 0 10px; font-size: 30px; line-height: 1.05; break-after: avoid; }
+  .article-text > h2:first-child { margin-top: 0; }
   .long { margin-bottom: 17px; font-size: 17px; line-height: 26.5px; color: var(--text-long); }
-  blockquote { margin: 0 0 17px; padding-left: 16px; border-left: 8px solid var(--pink); font: 400 36px/1 var(--font-title); color: var(--quote); break-inside: avoid; }
+  .points { margin: 0 0 17px; padding-left: 20px; list-style: square; font-size: 17px; line-height: 26.5px; color: var(--text-long); }
+  .points li { break-inside: avoid; }
+  .points li + li { margin-top: 8px; }
+  .points li::marker { color: var(--pink); }
+  .note a { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  blockquote { margin: 0 0 17px; padding-left: 16px; border-left: 8px solid var(--pink); font: 800 36px/1 var(--font-title); color: var(--quote); break-inside: avoid; }
   /* Quem tem "Em números" já mostra ali o que a citação repete. */
   .article-top:has(.figures) + .article-text blockquote { display: none; }
   .note { margin-top: 15px; font-size: 16px; line-height: 21px; color: var(--text-muted); }

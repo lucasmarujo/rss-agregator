@@ -11,10 +11,16 @@ use serde::Deserialize;
 use super::{Feed, Page, Reader, read, render};
 use crate::data::MAX_RESULTS;
 use crate::domain::{Article, Search, Source, Topic};
+use crate::t;
 
 const MAX_TEXT: usize = 100;
 /// As datas que dá para escolher, além dos 30 dias.
-const PERIODS: [(u8, &str); 2] = [(1, "Últimas 24 horas"), (7, "Últimos 7 dias")];
+fn periods() -> [(u8, &'static str); 2] {
+    [
+        (1, t("Últimas 24 horas", "Last 24 hours")),
+        (7, t("Últimos 7 dias", "Last 7 days")),
+    ]
+}
 
 /// O que vem no endereço. Fica como texto porque o formulário manda vazio o que não foi escolhido.
 #[derive(Default, Deserialize)]
@@ -60,7 +66,7 @@ pub async fn show(
         let search = Search {
             text,
             days: days
-                .filter(|days| PERIODS.iter().any(|(period, _)| period == days))
+                .filter(|days| periods().iter().any(|(period, _)| period == days))
                 .unwrap_or(Search::MAX_DAYS),
             topic: topic.filter(|id| topics.iter().any(|topic| topic.id == *id)),
             source: source.filter(|id| sources.iter().any(|source| source.id == *id)),
@@ -75,7 +81,7 @@ pub async fn show(
         Ok(SearchPage {
             current: "search",
             search,
-            periods: PERIODS,
+            periods: periods(),
             topics,
             sources,
             articles,

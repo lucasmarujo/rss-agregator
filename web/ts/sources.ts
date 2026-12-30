@@ -1,5 +1,6 @@
 import { attempt, send, submit } from "./api.ts";
 import { $, all } from "./dom.ts";
+import { t } from "./lang.ts";
 import { go, refresh } from "./navigate.ts";
 import { leaveNotice, say, showNotice } from "./notice.ts";
 
@@ -38,7 +39,7 @@ export function setUpSourceList(): void {
 /** Tira a fonte da conta e deixa o recado com "Desfazer". */
 async function remove(id: string, name: string): Promise<void> {
   await send("DELETE", pathOf(id));
-  leaveNotice({ text: `${name} saiu da sua lista.`, removed: id });
+  leaveNotice({ text: t(`${name} saiu da sua lista.`, `${name} was removed from your list.`), removed: id });
 }
 
 /** Deixa à vista os três primeiros temas e os marcados. O resto aparece em "Outro tema". */
@@ -90,7 +91,7 @@ export function setUpNewSource(): void {
     form.hidden = true;
     const typed = link.value.trim();
     void submit(test, result, async () => {
-      say(result, "Testando. Pode levar alguns segundos.");
+      say(result, t("Testando. Pode levar alguns segundos.", "Testing. It may take a few seconds."));
       const found = await send("POST", "/sources/test", { link: typed }) as Found;
       // A pessoa mudou o link enquanto o teste rodava.
       if (link.value.trim() !== typed) return;
@@ -107,7 +108,7 @@ export function setUpNewSource(): void {
       }));
       form.hidden = false;
       say($("#source-result")!, "");
-      say(result, "Funciona. Confira as últimas publicações e salve.");
+      say(result, t("Funciona. Confira as últimas publicações e salve.", "It works. Check the latest posts and save."));
     });
   });
 
@@ -117,7 +118,7 @@ export function setUpNewSource(): void {
     if (!values) return;
     void submit(form, $("#source-result")!, async () => {
       await send("POST", "/sources", { link: tested, ...values });
-      leaveNotice({ text: `${values.name} está na sua lista. As notícias chegam em alguns minutos.` });
+      leaveNotice({ text: t(`${values.name} está na sua lista. As notícias chegam em alguns minutos.`, `${values.name} is in your list. The news arrives in a few minutes.`) });
       go("/sources");
     });
   });
@@ -128,7 +129,7 @@ export function setUpNewSource(): void {
     const source = button.closest<HTMLElement>(".source")!;
     void attempt($("#ready-result")!, async () => {
       await send("PUT", `${pathOf(source.dataset.id!)}/follow`);
-      leaveNotice({ text: `${$("h2", source)!.textContent} está na sua lista.` });
+      leaveNotice({ text: `${$("h2", source)!.textContent} ${t("está na sua lista.", "is in your list.")}` });
       go("/sources");
     });
   });
@@ -147,7 +148,9 @@ export function setUpEditSource(): void {
   $("#pause")!.addEventListener("click", () => void attempt(result, async () => {
     const paused = form.dataset.paused === undefined;
     await send("PUT", `${path}/paused`, { paused });
-    leaveNotice({ text: paused ? `${name} está pausada. As notícias dela não aparecem.` : `${name} voltou.` });
+    leaveNotice({ text: paused
+      ? t(`${name} está pausada. As notícias dela não aparecem.`, `${name} is paused. Its news does not appear.`)
+      : t(`${name} voltou.`, `${name} is back.`) });
     go("/sources");
   }));
   $("#remove")!.addEventListener("click", () => void attempt(result, async () => {
@@ -160,7 +163,7 @@ export function setUpEditSource(): void {
     if (!values) return;
     void submit(form, result, async () => {
       await send("PUT", path, values);
-      leaveNotice({ text: `Mudanças em ${values.name} salvas.` });
+      leaveNotice({ text: t(`Mudanças em ${values.name} salvas.`, `Changes to ${values.name} saved.`) });
       go("/sources");
     });
   });

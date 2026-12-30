@@ -25,6 +25,7 @@ use tower_http::services::ServeDir;
 use crate::auth::Access;
 use crate::data::{AccountChoices, FeedRepository, RepositoryError};
 use crate::error::{AppError, Refusal};
+use crate::lang::{self, Lang};
 
 type Feed = Arc<dyn FeedRepository>;
 type Choices = Arc<AccountChoices>;
@@ -103,6 +104,7 @@ pub fn router(feed: Feed, choices: Choices, access: Arc<Access>, static_dir: &Pa
         .route("/site.webmanifest", get(manifest::show))
         .nest_service("/static", ServeDir::new(static_dir))
         .fallback(|| async { AppError::NotFound })
+        .layer(middleware::from_fn(lang::choose))
 }
 
 /// Lê os dados fora da thread que atende os pedidos, porque o banco pode demorar.
@@ -125,7 +127,8 @@ async fn save<T: Send + 'static>(
 async fn blocking<T: Send + 'static>(
     action: impl FnOnce() -> Result<T, RepositoryError> + Send + 'static,
 ) -> Result<T, RepositoryError> {
-    tokio::task::spawn_blocking(action)
+    let lang = Lang::current();
+    tokio::task::spawn_blocking(move || lang.run(action))
         .await
         .map_err(|error| RepositoryError(error.to_string()))?
 }

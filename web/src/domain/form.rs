@@ -2,6 +2,7 @@ use rss_agregator::form::{check_name, has_letters, one_line};
 use serde::Deserialize;
 
 use super::{Notify, Topic};
+use crate::t;
 
 const MAX_KEYWORDS: usize = 30;
 const MAX_KEYWORD: usize = 60;
@@ -27,7 +28,7 @@ pub struct TopicForm {
 impl SourceForm {
     pub fn check(self) -> Result<Self, &'static str> {
         Ok(Self {
-            name: check_name(&self.name)?,
+            name: read_name(&self.name)?,
             ..self
         })
     }
@@ -35,20 +36,29 @@ impl SourceForm {
 
 impl TopicForm {
     pub fn check(self) -> Result<Self, &'static str> {
-        let name = check_name(&self.name)?;
+        let name = read_name(&self.name)?;
         let keywords: Vec<_> = self.keywords.iter().map(|word| one_line(word)).collect();
         // Uma palavra só de sinais nunca combinaria com notícia nenhuma.
         if keywords.is_empty() || !keywords.iter().all(|word| has_letters(word)) {
-            return Err("Escreva pelo menos uma palavra, com letras ou números.");
+            return Err(t(
+                "Escreva pelo menos uma palavra, com letras ou números.",
+                "Write at least one word, with letters or numbers.",
+            ));
         }
         if keywords.len() > MAX_KEYWORDS {
-            return Err("São palavras demais. O máximo é 30 por tema.");
+            return Err(t(
+                "São palavras demais. O máximo é 30 por tema.",
+                "That is too many words. The limit is 30 per topic.",
+            ));
         }
         if keywords
             .iter()
             .any(|word| word.chars().count() > MAX_KEYWORD)
         {
-            return Err("Uma das palavras é comprida demais. O máximo é 60 letras.");
+            return Err(t(
+                "Uma das palavras é comprida demais. O máximo é 60 letras.",
+                "One of the words is too long. The limit is 60 characters.",
+            ));
         }
         Ok(Self {
             name,
@@ -58,9 +68,21 @@ impl TopicForm {
     }
 }
 
+/// Confere o nome. O motivo vem do núcleo em português.
+fn read_name(name: &str) -> Result<String, &'static str> {
+    check_name(name).map_err(|reason| {
+        let english = if has_letters(name) {
+            "The name is too long. The limit is 80 characters."
+        } else {
+            "Write a name, with letters or numbers."
+        };
+        t(reason, english)
+    })
+}
+
 pub fn check_weight(weight: u8) -> Result<u8, &'static str> {
     if weight > Topic::MAX_WEIGHT {
-        return Err("O peso vai de 0 a 40.");
+        return Err(t("O peso vai de 0 a 40.", "The weight goes from 0 to 40."));
     }
     Ok(weight)
 }

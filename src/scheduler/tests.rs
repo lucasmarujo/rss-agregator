@@ -449,36 +449,56 @@ fn respects_the_wait_the_site_asks_for() {
 }
 
 #[test]
-fn finds_the_photos_the_feed_did_not_send() {
+fn finds_what_the_feed_did_not_send() {
     let mut connection = database();
-    let url = serve(|path, _| match path {
+    let url = serve(|path, _| {
+        match path {
         "/feed" => reply("200 OK", "", &feed(&["photo", "plain", "broken"])),
         "/photo" => reply(
             "200 OK",
             "",
-            br#"<html><meta property="og:image" content="/big.jpg"></html>"#,
+            format!(r#"<html><meta property="og:image" content="/big.jpg"><meta name="description" content="What the page says."><main>{}</main></html>"#,
+                (0..12).map(|day| format!("<p>On day {day} the team of the project fixed another serious problem.</p>")).collect::<String>())
+            .as_bytes(),
         ),
         "/plain" => reply("200 OK", "", b"<html></html>"),
         _ => reply("503 Service Unavailable", "", b""),
+    }
     });
     add_source(&connection, url.as_str());
     collect_at(&mut connection, NOW);
 
     let found = with_cell(&mut connection, |cell| {
-        block_on(find_images(&Fetcher::for_tests(), cell)).unwrap()
+        block_on(complete_articles(&Fetcher::for_tests(), cell)).unwrap()
     });
 
-    assert_eq!(found, 1);
-    let image: String = connection
+    let expected = Found {
+        images: 1,
+        summaries: 1,
+        digests: 1,
+    };
+    assert_eq!(found, expected);
+    let (image, summary): (String, String) = connection
         .query_row(
-            "SELECT image_url FROM article WHERE image_url IS NOT NULL",
+            "SELECT image_url, summary FROM article WHERE image_url IS NOT NULL",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(summary, "What the page says.");
+    let link: String = connection
+        .query_row(
+            "SELECT canonical_url FROM article WHERE digest IS NOT NULL",
             [],
             |row| row.get(0),
         )
         .unwrap();
+    assert!(link.ends_with("/photo"));
+    let digest = storage::article_digest(&connection, &link).unwrap();
+    assert!(!digest.unwrap().sections.is_empty());
     assert_eq!(image, url.join("/big.jpg").unwrap().as_str());
     // Só a página que falhou merece outra tentativa.
-    let waiting = storage::articles_without_image(&connection, 10).unwrap();
+    let waiting = storage::incomplete_articles(&connection, 10).unwrap();
     assert_eq!(waiting.len(), 1);
-    assert!(waiting[0].1.ends_with("/broken"));
+    assert!(waiting[0].link.ends_with("/broken"));
 }

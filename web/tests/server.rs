@@ -20,6 +20,19 @@ async fn get(path: &'static str) -> String {
 }
 
 async fn get_from(feed: Arc<dyn FeedRepository>, path: &'static str) -> String {
+    get_with(feed, path, "").await
+}
+
+/// Abre a página como quem escolheu o inglês.
+async fn get_in_english(path: &'static str) -> String {
+    get_with(Arc::new(SampleFeed::new()), path, "mode=dark; lang=en").await
+}
+
+async fn get_with(
+    feed: Arc<dyn FeedRepository>,
+    path: &'static str,
+    cookie: &'static str,
+) -> String {
     let static_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
     let database = || storage::open(Path::new(":memory:")).unwrap();
     let access = Arc::new(Access::new(Login::Off, false, database()));
@@ -28,21 +41,21 @@ async fn get_from(feed: Arc<dyn FeedRepository>, path: &'static str) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await });
-    let response = tokio::task::spawn_blocking(move || request(address, path))
+    let response = tokio::task::spawn_blocking(move || request(address, path, cookie))
         .await
         .unwrap();
     server.abort();
     response
 }
 
-fn request(address: SocketAddr, path: &str) -> String {
+fn request(address: SocketAddr, path: &str, cookie: &str) -> String {
     let mut stream = TcpStream::connect(address).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: localhost\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n"
     )
     .unwrap();
     let mut response = Vec::new();
@@ -95,11 +108,17 @@ async fn search_results_have_the_story_actions() {
 }
 
 #[tokio::test]
-async fn header_uses_the_hat_icon() {
+async fn header_icons_exist() {
     let response = get("/").await;
-    for icon in ["/static/img/hat-16.png", "/static/img/hat-32.png"] {
-        assert!(response.contains(icon), "faltou {icon} em {response}");
-        assert!(get(icon).await.contains("content-type: image/png"));
+    let icons: Vec<&str> = response
+        .split("<link rel=\"icon\" href=\"")
+        .skip(1)
+        .filter_map(|link| link.split('"').next())
+        .collect();
+    assert!(icons.len() >= 2, "{response}");
+    for icon in icons {
+        let file = get(icon.to_owned().leak()).await;
+        assert!(file.contains("content-type: image/png"), "{icon}");
     }
 }
 
@@ -154,7 +173,7 @@ async fn unknown_page_answers_404() {
 
 #[tokio::test]
 async fn serves_static_files_only() {
-    let font = get("/static/fonts/Jersey25-Regular.woff2").await;
+    let font = get("/static/fonts/Barlow-ExtraBold.woff2").await;
     assert!(font.starts_with("HTTP/1.1 200 OK"), "fonte não encontrada");
     assert!(font.contains("content-type: font/woff2"), "tipo errado");
     for path in ["/static/../Cargo.toml", "/static/%2e%2e/Cargo.toml"] {
@@ -172,6 +191,15 @@ async fn manifest_lets_the_site_be_installed() {
     assert!(response.contains(&name), "faltou {name} em {response}");
     for icon in ["/static/img/icon-192.png", "/static/img/icon-512.png"] {
         assert!(response.contains(icon), "faltou {icon} em {response}");
+        assert!(get(icon).await.contains("content-type: image/png"));
+    }
+    // A aba do navegador usa o mesmo desenho.
+    for icon in [
+        "/static/img/icon-16.png",
+        "/static/img/hat-32.png",
+        "/static/img/icon-48.png",
+    ] {
+        assert!(get("/").await.contains(&format!("href=\"{icon}")));
         assert!(get(icon).await.contains("content-type: image/png"));
     }
 }
@@ -304,6 +332,9 @@ async fn article_shows_the_summary_and_the_source() {
         "<strong>Até 40%</strong> de queda no tráfego",
         "<h2>O que os números mostram</h2>",
         "<blockquote>Os cliques caem quase pela metade.</blockquote>",
+        "<ul class=\"points\"><li>Os números brasileiros",
+        "Resumo feito com trechos da notícia",
+        "rel=\"noopener noreferrer\">Tecnoblog</a>.",
         "href=\"https://tecnoblog.net/\" target=\"_blank\" rel=\"noopener noreferrer\"",
         "href=\"/articles/3\"",
     ] {
@@ -316,11 +347,18 @@ async fn article_shows_the_summary_and_the_source() {
 }
 
 #[tokio::test]
-async fn article_without_blocks_repeats_the_summary() {
+async fn article_shows_the_summary_only_once() {
     let response = get("/articles/7").await;
     assert!(!response.contains("Em números"), "{response}");
-    let summary = "<p class=\"long\">Panos Panay fala";
-    assert!(response.contains(summary), "{response}");
+    let summary = "<p class=\"summary\">Panos Panay fala";
+    assert_eq!(response.matches(summary).count(), 1, "{response}");
+    assert!(!response.contains("class=\"long\""), "{response}");
+    // Sem o texto da notícia, a página avisa e continua mostrando a fonte.
+    assert!(response.contains("Resumo parcial."), "{response}");
+    assert!(
+        response.contains("Texto completo em <a href="),
+        "{response}"
+    );
 }
 
 #[tokio::test]
@@ -538,4 +576,52 @@ async fn news_without_a_photo_leave_no_empty_frame() {
         assert!(!response.contains("article-photo"), "{path}");
         assert!(!response.contains("<div class=\"photo\"></div>"), "{path}");
     }
+}
+
+#[tokio::test]
+async fn pages_are_in_portuguese_until_someone_chooses() {
+    let response = get("/").await;
+    assert!(response.contains("<html lang=\"pt-BR\""), "{response}");
+    // O globo mostra os dois idiomas e marca o da página.
+    for option in [
+        "lang=\"pt-BR\" aria-pressed=\"true\">Português",
+        "lang=\"en\" aria-pressed=\"false\">English",
+        "<span aria-hidden=\"true\">PT</span>",
+    ] {
+        assert!(response.contains(option), "faltou {option}: {response}");
+    }
+    let english = get_in_english("/").await;
+    assert!(english.contains("lang=\"en\" aria-pressed=\"true\">English"));
+    assert!(english.contains("<span aria-hidden=\"true\">EN</span>"));
+}
+
+#[tokio::test]
+async fn the_whole_interface_changes_to_english() {
+    // Um pedaço de cada página, e o texto em português que não pode sobrar.
+    for (path, english, portuguese) in [
+        ("/", "Search news", "Buscar notícias"),
+        ("/", "8 stories from your sources", "das suas fontes"),
+        ("/articles/1", "Read on Tecnoblog", "Ler em"),
+        ("/saved", "Saved stories stay here", "As salvas"),
+        ("/search?days=7", "Last 7 days", "Últimos 7 dias"),
+        ("/topics", "Create topic", "Criar tema"),
+        ("/topics/1", "Unfollow", "Deixar de seguir"),
+        ("/topics/1/edit", "Delete topic", "Apagar tema"),
+        ("/sources", "Add source", "Adicionar fonte"),
+        ("/sources/new", "Only what matters", "Só o importante"),
+        ("/settings", "Site style", "Estilo do site"),
+        ("/privacidade", "What we store", "O que guardamos"),
+        ("/nothing", "Page not found", "Página não encontrada"),
+    ] {
+        let response = get_in_english(path).await;
+        assert!(response.contains("<html lang=\"en\""), "{path}");
+        assert!(response.contains(english), "{path}: {response}");
+        assert!(!response.contains(portuguese), "{path}: {response}");
+    }
+}
+
+#[tokio::test]
+async fn news_stay_in_their_own_language() {
+    let response = get_in_english("/").await;
+    assert!(response.contains("Google finalmente admite"), "{response}");
 }

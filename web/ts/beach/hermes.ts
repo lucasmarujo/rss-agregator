@@ -30,7 +30,7 @@ export function rideAt(time: number, art: Pick<Art, "front">, water: Water, rows
   const x = shoreAt(art, y) + depth / SLOPE;
   const { dx, dy } = flow(time, depth, x * 0.77 + y * SLOPE);
   // O mar busca a cor na posição somada, então o desenho da água anda para o lado oposto.
-  return { x: Math.round(x + water.offsetX - dx), y: Math.round(row - dy) };
+  return { x: x + water.offsetX - dx, y: row - dy };
 }
 
 /** Balança com a onda, e de vez em quando fecha os olhos. */

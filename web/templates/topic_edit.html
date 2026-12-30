@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Editar {{ topic.name }}{% endblock %}
+{% block title %}{{ crate::t("Editar", "Edit") }} {{ topic.name }}{% endblock %}
 {% block content %}
-<h1 tabindex="-1">Editar tema</h1>
-<p class="intro">As notícias com estas palavras entram em {{ topic.name }}.</p>
-<noscript><p class="message">Ligue o JavaScript para editar um tema.</p></noscript>
+<h1 tabindex="-1">{{ crate::t("Editar tema", "Edit topic") }}</h1>
+<p class="intro">{{ crate::t("As notícias com estas palavras entram em", "Stories with these words go into") }} {{ topic.name }}.</p>
+<noscript><p class="message">{{ crate::t("Ligue o JavaScript para editar um tema.", "Turn on JavaScript to edit a topic.") }}</p></noscript>
 <form id="edit-topic" data-id="{{ topic.id }}" data-name="{{ topic.name }}" autocomplete="off" hidden>
-  <label class="field-label" for="topic-name">Nome</label>
+  <label class="field-label" for="topic-name">{{ crate::t("Nome", "Name") }}</label>
   <input class="field short" id="topic-name" maxlength="80" required value="{{ topic.name }}">
-  <label class="field-label" for="topic-keywords">Palavras que o tema procura</label>
+  <label class="field-label" for="topic-keywords">{{ crate::t("Palavras que o tema procura", "Words the topic looks for") }}</label>
   <input class="field" id="topic-keywords" maxlength="300" required aria-describedby="keywords-help" value="{{ topic.keywords.join(", ") }}">
-  <p class="help" id="keywords-help">Separe as palavras com vírgulas.</p>
-  <p class="field-label">Peso na escolha das notícias</p>
+  <p class="help" id="keywords-help">{{ crate::t("Separe as palavras com vírgulas.", "Separate the words with commas.") }}</p>
+  <p class="field-label">{{ crate::t("Peso na escolha das notícias", "Weight when choosing the news") }}</p>
   <div class="weight-line">
     {% let weight = topic.weight %}
     {% include "components/weight.html" %}
   </div>
   <p class="notice" id="topic-result" role="status" hidden></p>
-  <p class="actions save"><button class="button" type="submit">Salvar mudanças</button><a class="button soft" href="/topics">Cancelar</a><button class="button soft" id="remove-topic" type="button">Apagar tema</button></p>
+  <p class="actions save"><button class="button" type="submit">{{ crate::t("Salvar mudanças", "Save changes") }}</button><a class="button soft" href="/topics">{{ crate::t("Cancelar", "Cancel") }}</a><button class="button soft" id="remove-topic" type="button">{{ crate::t("Apagar tema", "Delete topic") }}</button></p>
 </form>
 {% endblock %}

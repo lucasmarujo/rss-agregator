@@ -1,4 +1,5 @@
 import { $ } from "./dom.ts";
+import { t } from "./lang.ts";
 
 /** Só alguns navegadores avisam que dá para instalar, então o TypeScript não traz este tipo. */
 interface InstallPrompt extends Event { prompt(): Promise<unknown> }
@@ -20,14 +21,14 @@ function showInstalled(): void {
   const button = $("#install");
   if (!button || !installed) return;
   button.hidden = true;
-  $("#install-about")!.textContent = "Já instalado neste aparelho";
+  $("#install-about")!.textContent = t("Já instalado neste aparelho", "Already installed on this device");
 }
 
 export function setUpInstall(): void {
   showInstalled();
   $("#install")!.addEventListener("click", () => {
     if (!installPrompt) {
-      $("#install-about")!.textContent = "Abra o menu do navegador e escolha instalar ou adicionar à tela inicial";
+      $("#install-about")!.textContent = t("Abra o menu do navegador e escolha instalar ou adicionar à tela inicial", "Open the browser menu and choose install or add to home screen");
       return;
     }
     // Cada aviso do navegador só abre a pergunta uma vez.

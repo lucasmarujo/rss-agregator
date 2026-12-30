@@ -1,23 +1,23 @@
 {% extends "base.html" %}
-{% block title %}Salvos{% endblock %}
+{% block title %}{{ crate::t("Salvos", "Saved") }}{% endblock %}
 {% block content %}
-<h1 tabindex="-1">Salvos</h1>
+<h1 tabindex="-1">{{ crate::t("Salvos", "Saved") }}</h1>
 {% if articles.is_empty() %}
-<p class="intro">Nada salvo ainda. Use Salvar em qualquer notícia para guardar aqui e ler com calma.</p>
+<p class="intro">{{ crate::t("Nada salvo ainda. Use Salvar em qualquer notícia para guardar aqui e ler com calma.", "Nothing saved yet. Use Save on any story to keep it here and read it later.") }}</p>
 {% else %}
-<p class="intro">{% if articles.len() == 1 %}1 notícia guardada{% else %}{{ articles.len() }} notícias guardadas{% endif %}. As salvas continuam aqui mesmo depois de 30 dias.</p>
+<p class="intro">{% if articles.len() == 1 %}{{ crate::t("1 notícia guardada", "1 saved story") }}{% else %}{{ articles.len() }} {{ crate::t("notícias guardadas", "saved stories") }}{% endif %}. {{ crate::t("As salvas continuam aqui mesmo depois de 30 dias.", "Saved stories stay here even after 30 days.") }}</p>
 {% endif %}
 <p class="notice" id="saved-notice" role="status" hidden></p>
 {% if articles.is_empty() %}
-<p class="actions"><a class="button" href="/">Ver as notícias de hoje</a></p>
+<p class="actions"><a class="button" href="/">{{ crate::t("Ver as notícias de hoje", "See today's news") }}</a></p>
 {% else %}
 {% if mixed %}
 <fieldset class="choice saved-filter">
-  <legend class="hidden-label">Mostrar</legend>
+  <legend class="hidden-label">{{ crate::t("Mostrar", "Show") }}</legend>
   <div class="options">
-    <label class="option"><input type="radio" name="show" value="all" autocomplete="off" checked><span>Tudo</span></label>
-    <label class="option"><input type="radio" name="show" value="news" autocomplete="off"><span>Notícias</span></label>
-    <label class="option"><input type="radio" name="show" value="videos" autocomplete="off"><span>Vídeos</span></label>
+    <label class="option"><input type="radio" name="show" value="all" autocomplete="off" checked><span>{{ crate::t("Tudo", "All") }}</span></label>
+    <label class="option"><input type="radio" name="show" value="news" autocomplete="off"><span>{{ crate::t("Notícias", "News") }}</span></label>
+    <label class="option"><input type="radio" name="show" value="videos" autocomplete="off"><span>{{ crate::t("Vídeos", "Videos") }}</span></label>
   </div>
 </fieldset>
 {% endif %}
@@ -33,11 +33,11 @@
       <p class="meta">{{ item.source.name }}, {{ item.published }}</p>
       <div class="source-actions">
         {% if item.is_video() %}
-        <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="Assistir {{ item.title }}">Assistir</a>
+        <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ crate::t("Assistir", "Watch") }} {{ item.title }}">{{ crate::t("Assistir", "Watch") }}</a>
         {% else %}
-        <a href="/articles/{{ item.id }}" aria-label="Ler {{ item.title }}">Ler</a>
+        <a href="/articles/{{ item.id }}" aria-label="{{ crate::t("Ler", "Read") }} {{ item.title }}">{{ crate::t("Ler", "Read") }}</a>
         {% endif %}
-        <button class="remove" type="button" aria-label="Tirar dos salvos {{ item.title }}">Tirar dos salvos</button>
+        <button class="remove" type="button" aria-label="{{ crate::t("Tirar dos salvos", "Remove from saved") }} {{ item.title }}">{{ crate::t("Tirar dos salvos", "Remove from saved") }}</button>
       </div>
     </div>
     {% include "components/photo.html" %}

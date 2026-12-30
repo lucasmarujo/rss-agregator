@@ -18,7 +18,7 @@ test("Hermes desce sem saltos, sempre na água escura", () => {
   for (let time = 0.1; time < 20; time += 0.1) {
     const now = rideAt(time, art, water, 135);
     assert.ok(Math.hypot(now.x - before.x, now.y - before.y) <= 4 && now.y >= -20, `em ${time}`);
-    const shore = art.front[Math.max(0, Math.min(ART_HEIGHT - 1, now.y))] + water.offsetX;
+    const shore = art.front[Math.max(0, Math.min(ART_HEIGHT - 1, Math.round(now.y)))] + water.offsetX;
     if (now.y > 4 && now.y < ART_HEIGHT - 4) assert.ok((now.x - shore) * 0.64 > 38);
     before = now;
   }

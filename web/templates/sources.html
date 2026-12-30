@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Suas fontes{% endblock %}
+{% block title %}{{ crate::t("Suas fontes", "Your sources") }}{% endblock %}
 {% block content %}
-<h1 tabindex="-1">Suas fontes</h1>
-<p class="intro">De onde as notícias chegam. Edite as que já segue ou adicione outras.</p>
-<p class="actions"><a class="button" href="/sources/new">Adicionar fonte</a></p>
+<h1 tabindex="-1">{{ crate::t("Suas fontes", "Your sources") }}</h1>
+<p class="intro">{{ crate::t("De onde as notícias chegam. Edite as que já segue ou adicione outras.", "Where the news comes from. Edit the ones you follow or add others.") }}</p>
+<p class="actions"><a class="button" href="/sources/new">{{ crate::t("Adicionar fonte", "Add source") }}</a></p>
 <p class="notice" role="status" hidden></p>
 {% if sources.is_empty() %}
-<p class="message no-sources">Nenhuma fonte por enquanto.</p>
+<p class="message no-sources">{{ crate::t("Nenhuma fonte por enquanto.", "No sources for now.") }}</p>
 {% endif %}
 <ul class="source-list"{% if sources.is_empty() %} hidden{% endif %}>
   {% for source in sources %}
   <li class="source{% if source.paused %} paused{% endif %}" data-id="{{ source.id }}">
     <div class="source-about">
       <h2>{{ source.name }}</h2>
-      <p><span class="kind">{{ source.kind.label() }}</span>, <span class="notify">{% if source.paused %}Pausada{% else %}{{ source.notify.label() }}{% endif %}</span></p>
+      <p><span class="kind">{{ source.kind.label() }}</span>, <span class="notify">{% if source.paused %}{{ crate::t("Pausada", "Paused") }}{% else %}{{ source.notify.label() }}{% endif %}</span></p>
     </div>
     <div class="source-actions">
-      <a class="edit" href="/sources/{{ source.id }}/edit" aria-label="Editar {{ source.name }}">Editar</a>
-      <button class="pause" type="button" aria-label="{% if source.paused %}Retomar{% else %}Pausar{% endif %} {{ source.name }}">{% if source.paused %}Retomar{% else %}Pausar{% endif %}</button>
-      <button class="remove" type="button" aria-label="Remover {{ source.name }}">Remover</button>
+      <a class="edit" href="/sources/{{ source.id }}/edit" aria-label="{{ crate::t("Editar", "Edit") }} {{ source.name }}">{{ crate::t("Editar", "Edit") }}</a>
+      <button class="pause" type="button" aria-label="{% if source.paused %}{{ crate::t("Retomar", "Resume") }}{% else %}{{ crate::t("Pausar", "Pause") }}{% endif %} {{ source.name }}">{% if source.paused %}{{ crate::t("Retomar", "Resume") }}{% else %}{{ crate::t("Pausar", "Pause") }}{% endif %}</button>
+      <button class="remove" type="button" aria-label="{{ crate::t("Remover", "Remove") }} {{ source.name }}">{{ crate::t("Remover", "Remove") }}</button>
     </div>
   </li>
   {% endfor %}

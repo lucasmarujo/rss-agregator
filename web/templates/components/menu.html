@@ -1,9 +1,9 @@
-<nav class="menu" aria-label="Páginas">
-  <a href="/"{% if current == "home" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Hoje</span></a>
-  <a href="/saved"{% if current == "saved" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Salvos</span></a>
-  <a href="/topics"{% if current == "topics" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Temas</span></a>
-  <a href="/sources"{% if current == "sources" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Suas fontes</span></a>
-  <a href="/settings"{% if current == "settings" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Configurações</span></a>
+<nav class="menu" aria-label="{{ crate::t("Páginas", "Pages") }}">
+  <a href="/"{% if current == "home" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">{{ crate::t("Hoje", "Today") }}</span></a>
+  <a href="/saved"{% if current == "saved" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">{{ crate::t("Salvos", "Saved") }}</span></a>
+  <a href="/topics"{% if current == "topics" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">{{ crate::t("Temas", "Topics") }}</span></a>
+  <a href="/sources"{% if current == "sources" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">{{ crate::t("Suas fontes", "Your sources") }}</span></a>
+  <a href="/settings"{% if current == "settings" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">{{ crate::t("Configurações", "Settings") }}</span></a>
   {# Só na água da Orla. Em Hoje e no Jornal, a busca é o campo do alto. #}
-  <a class="search-tab" href="/search"{% if current == "search" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">Busca</span></a>
+  <a class="search-tab" href="/search"{% if current == "search" %} aria-current="page"{% endif %}><span class="mark"></span><span class="label">{{ crate::t("Busca", "Search") }}</span></a>
 </nav>

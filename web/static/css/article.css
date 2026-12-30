@@ -1,29 +1,35 @@
 /* A notícia aberta no estilo Orla. */
 [data-style="orla"] {
-  /* Notícia aberta: o título fica na água e o texto na areia. As medidas são as da tela 02 da V7. */
+  /* Notícia aberta: na água ficam só a volta para Hoje e as abas. O título e o texto ficam na areia. */
   .reading { display: grid; grid-template: auto auto 1fr / 500px minmax(0, 1fr); }
   .reading .shore { width: 690px; background-size: 500px 100%; }
   .reading .shore::after { width: 220px; background-image: url("/static/img/wave-article.svg"); background-size: 220px 2560px; }
   .reading :is(.top, .sheet) { display: contents; }
   .reading .logo { grid-area: 1 / 1; position: relative; z-index: 2; justify-self: start; margin: 30px 0 0 56px; color: var(--on-water); font-size: 57.5px; line-height: 63px; }
-  .reading .menu { grid-area: 3 / 1; place-self: start; position: relative; z-index: 2; margin: 74px 0 48px 56px; color: var(--on-water); }
-  .article-head { grid-area: 2 / 1; position: relative; z-index: 1; width: 420px; margin-left: 56px; color: var(--on-water); }
-  .back { display: inline-block; margin: 35px 0 45px; font-weight: 600; line-height: 23px; }
+  .reading .menu { grid-area: 3 / 1; place-self: start; position: relative; z-index: 2; margin: 28px 0 48px 56px; color: var(--on-water); }
+  .reading .language { grid-area: 3 / 1; place-self: start; z-index: 2; margin: 352px 0 48px 45px; color: var(--on-water); }
+  .folio { grid-area: 2 / 1; position: relative; z-index: 2; margin-left: 56px; color: var(--on-water); }
+  .story { grid-area: 1 / 2 / 4 / 3; max-width: 940px; margin-left: 220px; padding: 44px 72px 72px 0; }
+  .back { display: inline-block; margin: 35px 0 0; font-weight: 600; line-height: 23px; }
   .back:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-  .article-head .topic { font-size: 19px; line-height: 24px; color: inherit; }
+  .article-head .topic { font-size: 19px; line-height: 24px; }
   .reading h1 { margin: 4px 0 0; font-size: 68px; line-height: 64px; }
-  .article-head .summary { max-width: 400px; margin-top: 15px; font-weight: 600; font-size: 20.5px; line-height: 30px; }
-  .article-head .meta { margin: 17px 0 23px; font-size: 18px; line-height: 26px; color: inherit; }
-  .article-head .date { display: block; }
+  .article-head .summary { max-width: 760px; margin-top: 18px; font-size: 22px; line-height: 1.6; color: var(--text-long); }
+  .article-head .meta { margin: 17px 0 23px; font-size: 18px; line-height: 26px; }
+  .article-head .date::before { content: ", "; }
   .article-head .button { padding: 13px 18px; font-size: 18px; }
-  .article-head .notice button { color: inherit; }
-  .article-head .button.soft { background: var(--on-water); color: var(--button-on-water); }
 
-  .article-body { grid-area: 1 / 2 / 4 / 3; max-width: 940px; margin-left: 220px; padding: 44px 72px 72px 0; }
+  .article-body { margin-top: 36px; }
   .article-photo { height: 364px; margin-bottom: 38px; }
   .article-body h2 { margin-top: 41px; font-size: 48px; }
   .long { margin-top: 12px; font-size: 22px; line-height: 1.6; color: var(--text-long); }
-  blockquote { margin: 30px 0 35px; padding-left: 24px; border-left: 10px solid var(--pink); font: 400 54px/57px var(--font-title); color: var(--quote); }
+  /* Os subtítulos vêm da fonte e podem ser compridos. */
+  .article-text h2 { margin-top: 36px; font-size: 36px; line-height: 1.05; }
+  .points { margin: 12px 0 0; padding-left: 24px; list-style: square; font-size: 22px; line-height: 1.6; color: var(--text-long); }
+  .points li + li { margin-top: 10px; }
+  .points li::marker { color: var(--pink); }
+  .note a { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  blockquote { margin: 30px 0 35px; padding-left: 24px; border-left: 10px solid var(--pink); font: 800 54px/57px var(--font-title); color: var(--quote); }
   .note { margin-top: 27px; font-size: 17px; color: var(--text-muted); }
 
   /* A foto sobe para cima do título quando não cabe ao lado. */
@@ -35,13 +41,15 @@
 
   @media (max-width: 1100px) {
     .reading { display: block; }
-    .reading .top { display: block; max-width: none; padding: 24px 24px 0; background: var(--water); }
+    .reading .top { position: relative; display: block; max-width: none; padding: 24px 24px 0; background: var(--water); }
     .reading .logo { margin: 0; }
+    .reading .language { margin: 0; }
     .reading .menu { margin: 16px 0 0 -18px; }
-    .article-head { width: auto; margin: 0; padding: 0 24px 32px; background: var(--water); }
+    /* Um pixel sobre a faixa de cima, para não aparecer uma linha entre as duas. */
+    .folio { margin: -1px 0 0; padding: 1px 24px 24px; background: var(--water); }
     .reading h1, .article-head .summary { max-width: 640px; }
-    .back { margin: 20px 0 24px; }
-    .article-body { max-width: 828px; margin: 0 auto; padding: 32px 24px 56px; }
+    .back { margin: 20px 0 0; }
+    .story { max-width: 828px; margin: 0 auto; padding: 32px 24px 56px; }
   }
   @media (max-width: 640px) {
     .reading h1 { font-size: 50px; line-height: 48px; }

@@ -1,34 +1,34 @@
 {% extends "base.html" %}
-{% block title %}Temas{% endblock %}
+{% block title %}{{ crate::t("Temas", "Topics") }}{% endblock %}
 {% block content %}
-<h1 tabindex="-1">Temas</h1>
-<p class="intro">A onda que chega mais longe pesa mais na escolha das notícias.</p>
-<noscript><p class="message">Ligue o JavaScript para mudar os temas.</p></noscript>
+<h1 tabindex="-1">{{ crate::t("Temas", "Topics") }}</h1>
+<p class="intro">{{ crate::t("A onda que chega mais longe pesa mais na escolha das notícias.", "The wave that reaches farthest counts the most when choosing the news.") }}</p>
+<noscript><p class="message">{{ crate::t("Ligue o JavaScript para mudar os temas.", "Turn on JavaScript to change the topics.") }}</p></noscript>
 <p class="notice" id="topics-notice" role="status" hidden></p>
 <ul class="topic-list"{% if topics.is_empty() %} hidden{% endif %}>
   {% for topic in topics %}
   <li class="topic-row{% if !topic.enabled %} off{% endif %}" data-id="{{ topic.id }}" data-name="{{ topic.name }}">
     <div class="topic-about">
       <h2><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></h2>
-      <p><span class="keywords">{{ topic.keywords.join(", ") }}</span> <a class="edit" href="/topics/{{ topic.id }}/edit" aria-label="Editar {{ topic.name }}">Editar</a></p>
+      <p><span class="keywords">{{ topic.keywords.join(", ") }}</span> <a class="edit" href="/topics/{{ topic.id }}/edit" aria-label="{{ crate::t("Editar", "Edit") }} {{ topic.name }}">{{ crate::t("Editar", "Edit") }}</a></p>
     </div>
     {% let weight = topic.weight %}
     {% include "components/weight.html" %}
-    <input class="switch" type="checkbox" role="switch" aria-label="Usar o tema {{ topic.name }}"{% if topic.enabled %} checked{% endif %}>
+    <input class="switch" type="checkbox" role="switch" aria-label="{{ crate::t("Usar o tema", "Use the topic") }} {{ topic.name }}"{% if topic.enabled %} checked{% endif %}>
   </li>
   {% endfor %}
 </ul>
 {% if topics.is_empty() %}
-<p class="message no-topics">Nenhum tema por enquanto.</p>
+<p class="message no-topics">{{ crate::t("Nenhum tema por enquanto.", "No topics for now.") }}</p>
 {% endif %}
 <form id="new-topic" data-weight="{{ crate::domain::Topic::INITIAL_WEIGHT }}" autocomplete="off">
-  <h2 class="form-title">Criar tema</h2>
+  <h2 class="form-title">{{ crate::t("Criar tema", "Create topic") }}</h2>
   <div class="topic-fields">
-    <p><label class="field-label" for="topic-name">Nome</label><input class="field" id="topic-name" maxlength="80" required placeholder="Robótica"></p>
-    <p><label class="field-label" for="topic-keywords">Palavras que o tema procura</label><input class="field" id="topic-keywords" maxlength="300" required placeholder="robô, humanoide, ROS" aria-describedby="keywords-help"></p>
+    <p><label class="field-label" for="topic-name">{{ crate::t("Nome", "Name") }}</label><input class="field" id="topic-name" maxlength="80" required placeholder="{{ crate::t("Robótica", "Robotics") }}"></p>
+    <p><label class="field-label" for="topic-keywords">{{ crate::t("Palavras que o tema procura", "Words the topic looks for") }}</label><input class="field" id="topic-keywords" maxlength="300" required placeholder="{{ crate::t("robô, humanoide, ROS", "robot, humanoid, ROS") }}" aria-describedby="keywords-help"></p>
   </div>
-  <p class="help" id="keywords-help">Separe as palavras com vírgulas.</p>
+  <p class="help" id="keywords-help">{{ crate::t("Separe as palavras com vírgulas.", "Separate the words with commas.") }}</p>
   <p class="notice" id="topic-result" role="status" hidden></p>
-  <p class="actions save"><button class="button" type="submit">Criar tema</button></p>
+  <p class="actions save"><button class="button" type="submit">{{ crate::t("Criar tema", "Create topic") }}</button></p>
 </form>
 {% endblock %}

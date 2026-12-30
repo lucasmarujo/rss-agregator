@@ -1,19 +1,19 @@
-<label class="field-label" for="source-name">Nome</label>
+<label class="field-label" for="source-name">{{ crate::t("Nome", "Name") }}</label>
 <input class="field short" id="source-name" name="name" maxlength="80" required value="{% if let Some(source) = source %}{{ source.name }}{% endif %}">
 {% if !topics.is_empty() %}
 <fieldset class="choice">
-  <legend>Temas</legend>
+  <legend>{{ crate::t("Temas", "Topics") }}</legend>
   <div class="options">
     {% for topic in topics %}
     <label class="option{% if loop.index > 3 %} other{% endif %}"><input type="checkbox" name="topic" value="{{ topic.id }}"{% if let Some(source) = source %}{% if source.topic_ids.contains(topic.id) %} checked{% endif %}{% endif %}><span>{{ topic.name }}</span></label>
     {% endfor %}
-    <button class="button soft small" id="other-topics" type="button">Outro tema</button>
+    <button class="button soft small" id="other-topics" type="button">{{ crate::t("Outro tema", "Other topic") }}</button>
   </div>
-  <p class="help">Tudo o que esta fonte publicar entra nos temas marcados.</p>
+  <p class="help">{{ crate::t("Tudo o que esta fonte publicar entra nos temas marcados.", "Everything this source publishes goes into the checked topics.") }}</p>
 </fieldset>
 {% endif %}
 <fieldset class="choice">
-  <legend>Quando avisar no desktop</legend>
+  <legend>{{ crate::t("Quando avisar no desktop", "When to notify on the desktop") }}</legend>
   <div class="options">
     {% for notify in crate::domain::Notify::EVERY %}
     <label class="option"><input type="radio" name="notify" value="{{ notify.value() }}"{% if let Some(source) = source %}{% if source.notify == notify %} checked{% endif %}{% else if notify == crate::domain::Notify::Important %} checked{% endif %}><span>{{ notify.option() }}</span></label>
@@ -21,5 +21,5 @@
   </div>
 </fieldset>
 <div class="switches" id="channel-options" hidden>
-  <label><span>Mostrar Shorts</span><input class="switch" type="checkbox" role="switch" name="shorts"{% if let Some(source) = source %}{% if source.shorts %} checked{% endif %}{% else %} checked{% endif %}></label>
+  <label><span>{{ crate::t("Mostrar Shorts", "Show Shorts") }}</span><input class="switch" type="checkbox" role="switch" name="shorts"{% if let Some(source) = source %}{% if source.shorts %} checked{% endif %}{% else %} checked{% endif %}></label>
 </div>

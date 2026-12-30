@@ -6,4 +6,7 @@ pub mod config;
 pub mod data;
 pub mod domain;
 pub mod error;
+pub mod lang;
 pub mod routes;
+
+pub use lang::t;

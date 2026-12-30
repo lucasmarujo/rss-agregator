@@ -42,7 +42,7 @@
 /* Configurações */
 .group { min-width: 0; margin: 34px 0 0; padding: 0; border: 0; }
 .group + .group { margin-top: 42px; }
-.group :is(legend, h2) { margin-bottom: 15px; padding: 0; font: 400 48px/53px var(--font-title); }
+.group :is(legend, h2) { margin-bottom: 15px; padding: 0; font: 800 48px/53px var(--font-title); }
 
 /* Estilo do site */
 .styles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-bottom: 6px; }
@@ -51,7 +51,7 @@
 .style-card:has(:checked)::before { --s: 6px; content: ""; position: absolute; inset: -6px; background: var(--pink); clip-path: var(--corner); }
 .style-face { --s: 6px; position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; height: 100%; padding: 12px 24px 28px; background: var(--card); }
 .style-card:has(:focus-visible) .style-face { outline: 4px solid var(--text); outline-offset: -8px; }
-.style-name { margin-top: 14px; font: 400 44px/48px var(--font-title); }
+.style-name { margin-top: 14px; font: 800 44px/48px var(--font-title); }
 .in-use { display: none; margin-top: 14px; font-weight: 600; font-size: 18px; }
 .use { margin-top: 13px; }
 .style-card :checked + .style-face .in-use { display: block; }
