@@ -2,6 +2,7 @@
 
 mod article;
 mod link;
+mod page;
 mod preview;
 mod score;
 mod search;
@@ -11,6 +12,7 @@ mod text;
 mod topic;
 
 pub use article::Article;
+pub use page::page_summary;
 pub use preview::{Preview, preview};
 pub use score::{MIN_COUNTED_SCORE, SUMMARY_PENALTY, Score, Signals};
 pub use search::SearchTerms;

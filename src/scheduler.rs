@@ -10,8 +10,8 @@ use rusqlite::Connection;
 use tokio::task::JoinSet;
 
 use crate::feed::{FeedError, Fetched, Fetcher, Validators, discover, youtube};
-use crate::pipeline::{Article, is_about_ai};
-use crate::storage::{self, DueSource, ImageSearch, StorageError};
+use crate::pipeline::{Article, is_about_ai, page_summary};
+use crate::storage::{self, DueSource, IncompleteArticle, PageVisit, StorageError};
 
 const MINUTE: i64 = 60;
 const HOUR: i64 = 60 * MINUTE;
@@ -27,8 +27,8 @@ const MAX_BACKOFF: i64 = 6 * HOUR;
 const MAX_RETRY_AFTER: i64 = DAY;
 /// Quantas fontes são buscadas ao mesmo tempo.
 const MAX_FETCHES: usize = 4;
-/// Quantas páginas são abertas por volta atrás de foto.
-const IMAGES_PER_ROUND: u32 = 40;
+/// Quantas páginas de notícia são abertas por volta.
+const PAGES_PER_ROUND: u32 = 40;
 /// De quanto em quanto tempo o agendador procura fontes vencidas.
 const TICK: Duration = Duration::from_secs(60);
 
@@ -126,62 +126,79 @@ pub async fn run_due(
     }
 }
 
-/// Procura na página de cada notícia a foto que o feed não mandou, para sempre.
+/// Procura na página de cada notícia a foto e o resumo que o feed não mandou, para sempre.
 ///
-/// Só o site mostra fotos, então o desktop não chama isto. Pode rodar junto com [`run`].
-pub async fn run_images(fetcher: &Fetcher, connection: &RefCell<Connection>) {
+/// Só o site mostra os dois, então o desktop não chama isto. Pode rodar junto com [`run`].
+pub async fn run_pages(fetcher: &Fetcher, connection: &RefCell<Connection>) {
     loop {
-        match find_images(fetcher, connection).await {
-            Ok(0) => {}
-            Ok(images) => tracing::info!(images, "fotos encontradas"),
-            Err(error) => tracing::error!(?error, "falha no banco durante a busca de fotos"),
+        match complete_articles(fetcher, connection).await {
+            Ok(found) if found == Found::default() => {}
+            Ok(found) => tracing::info!(?found, "notícias completadas"),
+            Err(error) => tracing::error!(?error, "falha no banco ao completar notícias"),
         }
         tokio::time::sleep(TICK).await;
     }
 }
 
-/// Abre as páginas dos artigos mais novos sem foto e devolve quantas fotos achou.
-pub async fn find_images(
+/// O que as páginas das notícias tinham.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Found {
+    pub images: usize,
+    pub summaries: usize,
+}
+
+/// Abre as páginas dos artigos mais novos em que falta algo e conta o que achou nelas.
+pub async fn complete_articles(
     fetcher: &Fetcher,
     connection: &RefCell<Connection>,
-) -> Result<usize, StorageError> {
-    let articles = storage::articles_without_image(&connection.borrow(), IMAGES_PER_ROUND)?;
+) -> Result<Found, StorageError> {
+    let articles = storage::incomplete_articles(&connection.borrow(), PAGES_PER_ROUND)?;
     let mut waiting = articles.into_iter();
     let mut running = JoinSet::new();
-    let mut found = 0;
+    let mut found = Found::default();
     loop {
         while running.len() < MAX_FETCHES
-            && let Some((article_id, link)) = waiting.next()
+            && let Some(article) = waiting.next()
         {
             let fetcher = fetcher.clone();
-            running.spawn(async move { (article_id, search_image(&fetcher, &link).await) });
+            running.spawn(async move { (article.id, visit_page(&fetcher, &article).await) });
         }
         match running.join_next().await {
             None => return Ok(found),
-            Some(Ok((article_id, search))) => {
-                found += usize::from(matches!(search, ImageSearch::Found(_)));
-                storage::save_image(&connection.borrow(), article_id, &search)?;
+            Some(Ok((article_id, visit))) => {
+                if let PageVisit::Opened { image, summary } = &visit {
+                    found.images += usize::from(image.is_some());
+                    found.summaries += usize::from(summary.is_some());
+                }
+                storage::save_page(&connection.borrow(), article_id, &visit)?;
             }
-            Some(Err(error)) => tracing::error!(%error, "defeito ao procurar uma foto"),
+            Some(Err(error)) => tracing::error!(%error, "defeito ao abrir uma página"),
         }
     }
 }
 
-async fn search_image(fetcher: &Fetcher, link: &str) -> ImageSearch {
-    let Ok(url) = Url::parse(link) else {
-        return ImageSearch::Missing;
+async fn visit_page(fetcher: &Fetcher, article: &IncompleteArticle) -> PageVisit {
+    let nothing = PageVisit::Opened {
+        image: None,
+        summary: None,
+    };
+    let Ok(url) = Url::parse(&article.link) else {
+        return nothing;
     };
     match fetcher.fetch(&url, &Validators::default()).await {
         Ok(Fetched::Content { bytes, url, .. }) => {
-            match discover::page_image(&String::from_utf8_lossy(&bytes), &url) {
-                Some(image) => ImageSearch::Found(image.into()),
-                None => ImageSearch::Missing,
+            let html = String::from_utf8_lossy(&bytes);
+            PageVisit::Opened {
+                image: discover::page_image(&html, &url).map(String::from),
+                summary: page_summary(
+                    discover::page_summary(&html).as_deref(),
+                    &html,
+                    &article.title,
+                ),
             }
         }
-        Ok(Fetched::NotModified) | Err(FeedError::BlockedAddress | FeedError::TooLarge) => {
-            ImageSearch::Missing
-        }
-        Err(_) => ImageSearch::Failed,
+        Ok(Fetched::NotModified) | Err(FeedError::BlockedAddress | FeedError::TooLarge) => nothing,
+        Err(_) => PageVisit::Failed,
     }
 }
 

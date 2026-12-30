@@ -1,4 +1,4 @@
-//! Acha o feed e a foto que um site anuncia na própria página.
+//! Acha o feed, a foto e o resumo que um site anuncia na própria página.
 
 use reqwest::Url;
 
@@ -10,6 +10,8 @@ const FEED_TYPES: [&str; 3] = [
 
 /// Como as páginas anunciam a foto. A primeira é a preferida.
 const IMAGE_NAMES: [&str; 2] = ["og:image", "twitter:image"];
+/// Como as páginas anunciam o resumo, na ordem de preferência.
+const SUMMARY_NAMES: [&str; 3] = ["og:description", "description", "twitter:description"];
 /// Endereços maiores que isto costumam ser defeito da página.
 const MAX_IMAGE_URL: usize = 2_000;
 
@@ -41,36 +43,49 @@ pub fn feed_link(html: &str, page: &Url) -> Option<Url> {
 
 /// Devolve a foto que a página mostra quando alguém divide o link dela.
 pub fn page_image(html: &str, page: &Url) -> Option<Url> {
-    let mut second_choice = None;
+    announced(html, &IMAGE_NAMES, |address| {
+        page.join(address).ok().filter(|url| {
+            matches!(url.scheme(), "http" | "https") && url.as_str().len() <= MAX_IMAGE_URL
+        })
+    })
+}
+
+/// Devolve o resumo que a própria página anuncia, do jeito que está escrito nela.
+pub fn page_summary(html: &str) -> Option<String> {
+    announced(html, &SUMMARY_NAMES, |text| Some(text.to_owned()))
+}
+
+/// Procura nas marcas `<meta>` o valor do nome preferido: o primeiro de `names` que a página tiver.
+///
+/// `read` recusa os valores que não servem. Vazio nunca serve.
+fn announced<T>(html: &str, names: &[&str], read: impl Fn(&str) -> Option<T>) -> Option<T> {
+    let mut best: Option<(usize, T)> = None;
     for attributes in tags(html, "meta") {
-        let (mut kind, mut address) = (None, None);
+        let (mut place, mut content) = (None, None);
         for (name, value) in attributes {
             match name.to_ascii_lowercase().as_str() {
                 "property" | "name" => {
-                    kind = IMAGE_NAMES
-                        .iter()
-                        .position(|n| value.eq_ignore_ascii_case(n));
+                    place = names.iter().position(|n| value.eq_ignore_ascii_case(n));
                 }
-                "content" => address = Some(html_escape::decode_html_entities(value)),
+                "content" => content = Some(html_escape::decode_html_entities(value)),
                 _ => {}
             }
         }
-        let (Some(place), Some(address)) = (kind, address) else {
+        let (Some(place), Some(content)) = (place, content) else {
             continue;
         };
-        let address = address.trim();
-        let url = page.join(address).ok().filter(|url| {
-            !address.is_empty()
-                && matches!(url.scheme(), "http" | "https")
-                && url.as_str().len() <= MAX_IMAGE_URL
-        });
-        match url {
-            Some(url) if place == 0 => return Some(url),
-            Some(url) => second_choice = second_choice.or(Some(url)),
-            None => {}
+        let content = content.trim();
+        if content.is_empty() || best.as_ref().is_some_and(|(found, _)| *found <= place) {
+            continue;
+        }
+        if let Some(value) = read(content) {
+            if place == 0 {
+                return Some(value);
+            }
+            best = Some((place, value));
         }
     }
-    second_choice
+    best.map(|(_, value)| value)
 }
 
 /// Acha as marcas com este nome, de quatro letras, e devolve os atributos de cada uma.
@@ -173,6 +188,30 @@ mod tests {
             "<links rel=\"alternate\" type=\"application/rss+xml\" href=\"/a\">",
         ] {
             assert_eq!(find(html), None, "{html}");
+        }
+    }
+
+    #[test]
+    fn finds_the_summary_the_page_announces() {
+        for (html, expected) in [
+            (
+                r#"<meta name="twitter:description" content="third">
+                   <meta name="description" content="second">
+                   <meta property="og:description" content=" It&#39;s first ">"#,
+                Some("It's first"),
+            ),
+            (
+                r#"<meta property="og:description" content=" ">
+                   <meta name="twitter:description" content="third">
+                   <META NAME="Description" CONTENT="second">
+                   <meta name="description" content="again">"#,
+                Some("second"),
+            ),
+            (r#"<meta name="description">"#, None),
+            (r#"<meta name="keywords" content="ai">"#, None),
+            ("<p>Only text</p>", None),
+        ] {
+            assert_eq!(page_summary(html).as_deref(), expected, "{html}");
         }
     }
 

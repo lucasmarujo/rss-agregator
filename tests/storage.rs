@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use rss_agregator::feed::{Adapter, Validators};
 use rss_agregator::pipeline::Article;
-use rss_agregator::storage::{self, DueSource, ImageSearch, NewSource, StorageError};
+use rss_agregator::storage::{self, DueSource, NewSource, PageVisit, StorageError};
 use rusqlite::{Connection, OptionalExtension};
 
 /// Pasta temporária, apagada no fim do teste.
@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "11");
+    assert_eq!(pragma(&connection, "user_version"), "12");
 }
 
 #[test]
@@ -623,6 +623,8 @@ fn at_version(dir: &TempDir, version: usize) -> Connection {
         include_str!("../src/storage/migrations/007_card_weights.sql"),
         include_str!("../src/storage/migrations/008_preference.sql"),
         include_str!("../src/storage/migrations/009_account.sql"),
+        include_str!("../src/storage/migrations/010_account_choices.sql"),
+        include_str!("../src/storage/migrations/011_account_story.sql"),
     ];
     let connection = Connection::open(dir.database()).unwrap();
     for sql in &migrations[..version] {
@@ -674,8 +676,14 @@ fn accounts_that_already_exist_keep_what_they_saw() {
         assert_eq!(count(&connection, table), rows, "{table}");
     }
     // O rosto de quem publicou sai, e a foto de verdade fica.
-    let waiting = storage::articles_without_image(&connection, 10).unwrap();
-    assert_eq!(waiting, [(1, "https://example.com/a".into())]);
+    let images: Vec<Option<String>> = connection
+        .prepare("SELECT image_url FROM article ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(images, [None, Some("https://example.com/b.jpg".into())]);
     let broken: Option<String> = connection
         .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
         .optional()
@@ -683,47 +691,140 @@ fn accounts_that_already_exist_keep_what_they_saw() {
     assert_eq!(broken, None);
 }
 
+/// Números dos artigos em que ainda falta algo, na ordem em que serão abertos.
+fn incomplete(connection: &Connection) -> Vec<i64> {
+    let articles = storage::incomplete_articles(connection, 10).unwrap();
+    articles.into_iter().map(|article| article.id).collect()
+}
+
 #[test]
-fn gives_up_on_a_photo_after_three_failures() {
-    let dir = TempDir::new("images");
+fn looks_again_for_the_summaries_it_did_not_look_for_before() {
+    let dir = TempDir::new("old-summaries");
+    let old = at_version(&dir, 11);
+    old.execute_batch(
+        "INSERT INTO source (id, name, url, kind, origin) VALUES
+             (1, 'One', 'https://1.example', 'rss', 'catalogo');
+         INSERT INTO story (id, title, first_seen_at) VALUES (1, 'A', 5);
+         INSERT INTO article (id, source_id, story_id, external_id, canonical_url, title, summary, image_url, image_tries)
+         VALUES (1, 1, 1, 'a', 'https://example.com/a', 'A', NULL, NULL, 3),
+                (2, 1, 1, 'b', 'https://example.com/b', 'B', 'https://example.com/other...', 'https://example.com/b.jpg', 1),
+                (3, 1, 1, 'c', 'https://example.com/c', 'C', 'https://example.com is down', NULL, 3);",
+    )
+    .unwrap();
+    drop(old);
+
+    let connection = storage::open(&dir.database()).unwrap();
+
+    let mut waiting = incomplete(&connection);
+    waiting.sort_unstable();
+    assert_eq!(waiting, [1, 2], "o artigo 3 já tem resumo");
+}
+
+#[test]
+fn gives_up_on_a_page_after_three_failures() {
+    let dir = TempDir::new("pages");
     let mut connection = with_sources(&dir);
-    let without = |id, published_at| Article {
+    let without_image = |id, published_at| Article {
         image_url: None,
         published_at: Some(published_at),
         ..article(id, None)
+    };
+    let without_summary = Article {
+        summary: None,
+        published_at: Some(NOW - 20),
+        ..article("d", None)
     };
     save(
         &mut connection,
         1,
         &[
-            without("b", NOW - 9),
-            without("a", NOW - 5),
+            without_image("b", NOW - 9),
+            without_image("a", NOW - 5),
             article("c", None),
+            without_summary,
         ],
     );
-    let waiting = |connection: &Connection| -> Vec<i64> {
-        let articles = storage::articles_without_image(connection, 10).unwrap();
-        articles.into_iter().map(|(id, _)| id).collect()
+    assert_eq!(incomplete(&connection), [3, 2, 1]);
+
+    storage::save_page(&connection, 3, &PageVisit::Failed).unwrap();
+    assert_eq!(
+        incomplete(&connection),
+        [2, 1, 3],
+        "quem falhou espera a vez"
+    );
+    let nothing = PageVisit::Opened {
+        image: None,
+        summary: None,
     };
-    assert_eq!(waiting(&connection), [2, 1]);
-
-    storage::save_image(&connection, 2, &ImageSearch::Failed).unwrap();
-    assert_eq!(waiting(&connection), [1, 2], "quem falhou espera a vez");
-    storage::save_image(&connection, 1, &ImageSearch::Missing).unwrap();
-    for _ in 0..2 {
-        assert_eq!(waiting(&connection), [2]);
-        storage::save_image(&connection, 2, &ImageSearch::Failed).unwrap();
+    for id in [1, 2] {
+        storage::save_page(&connection, id, &nothing).unwrap();
     }
-    assert!(waiting(&connection).is_empty());
+    for _ in 0..2 {
+        assert_eq!(incomplete(&connection), [3]);
+        storage::save_page(&connection, 3, &PageVisit::Failed).unwrap();
+    }
+    assert!(incomplete(&connection).is_empty());
+}
 
+#[test]
+fn completes_an_article_without_changing_what_the_feed_sent() {
+    let dir = TempDir::new("complete");
+    let mut connection = with_sources(&dir);
+    let page = PageVisit::Opened {
+        image: Some("https://example.com/page.jpg".into()),
+        summary: Some("From the page".into()),
+    };
+    let read = |connection: &Connection, id: i64| -> (Option<String>, Option<String>) {
+        connection
+            .query_row(
+                "SELECT image_url, summary FROM article WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    let bare = |id| Article {
+        image_url: None,
+        summary: None,
+        ..article(id, Some(NOW))
+    };
+    save(&mut connection, 1, &[bare("a")]);
+    save(
+        &mut connection,
+        1,
+        &[Article {
+            image_url: None,
+            ..article("b", Some(NOW))
+        }],
+    );
+    for id in [1, 2] {
+        storage::save_page(&connection, id, &page).unwrap();
+    }
+    let image = Some("https://example.com/page.jpg".to_owned());
+    assert_eq!(
+        read(&connection, 1),
+        (image.clone(), Some("From the page".into()))
+    );
+    assert_eq!(read(&connection, 2), (image, Some("Summary".into())));
+
+    // Nesta fonte a foto da página não serve, mas o resumo serve.
     connection
         .execute("UPDATE source SET settings = '{\"page_image\":false}'", [])
         .unwrap();
-    save(&mut connection, 1, &[without("d", NOW)]);
-    assert!(
-        waiting(&connection).is_empty(),
-        "a fonte não tem foto na página"
+    save(
+        &mut connection,
+        1,
+        &[
+            bare("c"),
+            Article {
+                image_url: None,
+                ..article("d", Some(NOW))
+            },
+        ],
     );
+    assert_eq!(incomplete(&connection), [3]);
+    storage::save_page(&connection, 3, &page).unwrap();
+    assert_eq!(read(&connection, 3), (None, Some("From the page".into())));
 }
 
 #[test]

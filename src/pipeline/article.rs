@@ -4,9 +4,12 @@ use super::{link, text};
 use crate::feed::FeedItem;
 
 const TITLE_LIMIT: usize = 300;
-const SUMMARY_LIMIT: usize = 500;
+pub(super) const SUMMARY_LIMIT: usize = 500;
 /// Título tirado do resumo, quando o feed não manda um.
 const BORROWED_TITLE_LIMIT: usize = 120;
+
+/// Quantas palavras um resumo com link precisa ter. "Link to: https://..." não diz nada.
+const MIN_WORDS_BY_LINK: usize = 3;
 
 /// Um item de feed com o link limpo e os textos sem HTML.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,14 +43,21 @@ impl Article {
         Some(Self {
             external_id: item.external_id,
             canonical_url: link::canonical(&item.url),
-            // Resumo igual ao título não acrescenta nada.
-            summary: summary.filter(|summary| *summary != title),
+            summary: summary.filter(|summary| says_more(summary, &title)),
             title,
             author: clean(item.author, TITLE_LIMIT),
             image_url: item.image_url,
             published_at: item.published_at.map(|date| date.min(now)),
         })
     }
+}
+
+/// Resumo vazio, igual ao título ou que é quase só um link não acrescenta nada.
+pub(super) fn says_more(summary: &str, title: &str) -> bool {
+    let is_link = |word: &&str| word.starts_with("http://") || word.starts_with("https://");
+    let links = summary.split_whitespace().filter(is_link).count();
+    let words = summary.split_whitespace().count() - links;
+    summary != title && words > 0 && (links == 0 || words >= MIN_WORDS_BY_LINK)
 }
 
 #[cfg(test)]
@@ -97,6 +107,31 @@ mod tests {
 
         assert_eq!(article.title, "A short summary.");
         assert_eq!(article.summary, None);
+    }
+
+    #[test]
+    fn a_link_is_not_a_summary() {
+        for (html, expected) in [
+            (
+                "<a href='https://example.com/b'>https://example.com/b...</a>",
+                None,
+            ),
+            ("https://example.com/b http://example.com/c", None),
+            ("Link to: https://example.com/b", None),
+            (
+                "The code is at https://example.com/b",
+                Some("The code is at https://example.com/b"),
+            ),
+        ] {
+            let article = Article::from_item(
+                FeedItem {
+                    summary: Some(html.into()),
+                    ..item()
+                },
+                NOW,
+            );
+            assert_eq!(article.unwrap().summary.as_deref(), expected, "{html}");
+        }
     }
 
     #[test]
