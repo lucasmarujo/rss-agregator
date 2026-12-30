@@ -137,5 +137,7 @@ export async function startShore(shore: HTMLElement): Promise<() => void> {
   new ResizeObserver(refresh).observe(shore);
   document.addEventListener("visibilitychange", update);
   calm.addEventListener("change", update);
+  // Parada, a água não se redesenha sozinha, e a rolagem traz um trecho ainda vazio.
+  addEventListener("scroll", () => { if (calm.matches) draw(); }, { passive: true });
   return refresh;
 }
