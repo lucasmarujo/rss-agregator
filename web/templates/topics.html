@@ -7,14 +7,14 @@
 <p class="notice" id="topics-notice" role="status" hidden></p>
 <ul class="topic-list"{% if topics.is_empty() %} hidden{% endif %}>
   {% for topic in topics %}
-  <li class="topic-row{% if !topic.enabled %} off{% endif %}" data-id="{{ topic.id }}" data-name="{{ topic.name }}">
+  <li class="topic-row{% if !topic.enabled %} off{% endif %}" data-id="{{ topic.id }}" data-name="{{ topic.shown_name() }}">
     <div class="topic-about">
-      <h2><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></h2>
-      <p><span class="keywords">{{ topic.keywords.join(", ") }}</span> <a class="edit" href="/topics/{{ topic.id }}/edit" aria-label="{{ crate::t("Editar", "Edit") }} {{ topic.name }}">{{ crate::t("Editar", "Edit") }}</a></p>
+      <h2><a href="/topics/{{ topic.id }}">{{ topic.shown_name() }}</a></h2>
+      <p><span class="keywords">{{ topic.keywords.join(", ") }}</span> <a class="edit" href="/topics/{{ topic.id }}/edit" aria-label="{{ crate::t("Editar", "Edit") }} {{ topic.shown_name() }}">{{ crate::t("Editar", "Edit") }}</a></p>
     </div>
     {% let weight = topic.weight %}
     {% include "components/weight.html" %}
-    <input class="switch" type="checkbox" role="switch" aria-label="{{ crate::t("Usar o tema", "Use the topic") }} {{ topic.name }}"{% if topic.enabled %} checked{% endif %}>
+    <input class="switch" type="checkbox" role="switch" aria-label="{{ crate::t("Usar o tema", "Use the topic") }} {{ topic.shown_name() }}"{% if topic.enabled %} checked{% endif %}>
   </li>
   {% endfor %}
 </ul>

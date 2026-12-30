@@ -26,7 +26,7 @@
   <li class="news with-photo{% if item.is_video() %} video{% endif %}" data-id="{{ item.id }}">
     <div class="news-text">
       {% if let Some(topic) = item.topic %}
-      <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+      <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.shown_name() }}</a></p>
       {% endif %}
       <h2><a class="cover" href="/articles/{{ item.id }}">{{ item.title }}</a></h2>
       <p class="summary">{{ item.summary }}</p>

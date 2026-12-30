@@ -27,7 +27,7 @@
     <select class="button soft small" name="topic" aria-label="{{ crate::t("Tema", "Topic") }}">
       <option value="">{{ crate::t("Todos os temas", "All topics") }}</option>
       {% for topic in topics %}
-      <option value="{{ topic.id }}"{% if search.topic.as_ref() == Some(&topic.id) %} selected{% endif %}>{{ topic.name }}</option>
+      <option value="{{ topic.id }}"{% if search.topic.as_ref() == Some(&topic.id) %} selected{% endif %}>{{ topic.shown_name() }}</option>
       {% endfor %}
     </select>
     <select class="button soft small" name="source" aria-label="{{ crate::t("Fonte", "Source") }}">
