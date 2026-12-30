@@ -87,8 +87,14 @@
   .article-text { margin-top: 27px; columns: 3; column-gap: 30px; column-rule: 2px solid var(--line); }
   /* Um parágrafo só não enche três colunas. */
   .article-text:has(> :only-child) { max-width: 646px; columns: 1; }
-  .article-text h2 { margin: 17px 0 10px; font-size: 36px; break-after: avoid; }
+  .article-text h2 { margin: 17px 0 10px; font-size: 30px; line-height: 1.05; break-after: avoid; }
+  .article-text > h2:first-child { margin-top: 0; }
   .long { margin-bottom: 17px; font-size: 17px; line-height: 26.5px; color: var(--text-long); }
+  .points { margin: 0 0 17px; padding-left: 20px; list-style: square; font-size: 17px; line-height: 26.5px; color: var(--text-long); }
+  .points li { break-inside: avoid; }
+  .points li + li { margin-top: 8px; }
+  .points li::marker { color: var(--pink); }
+  .note a { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   blockquote { margin: 0 0 17px; padding-left: 16px; border-left: 8px solid var(--pink); font: 800 36px/1 var(--font-title); color: var(--quote); break-inside: avoid; }
   /* Quem tem "Em números" já mostra ali o que a citação repete. */
   .article-top:has(.figures) + .article-text blockquote { display: none; }

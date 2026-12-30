@@ -332,6 +332,9 @@ async fn article_shows_the_summary_and_the_source() {
         "<strong>Até 40%</strong> de queda no tráfego",
         "<h2>O que os números mostram</h2>",
         "<blockquote>Os cliques caem quase pela metade.</blockquote>",
+        "<ul class=\"points\"><li>Os números brasileiros",
+        "Resumo feito com trechos da notícia",
+        "rel=\"noopener noreferrer\">Tecnoblog</a>.",
         "href=\"https://tecnoblog.net/\" target=\"_blank\" rel=\"noopener noreferrer\"",
         "href=\"/articles/3\"",
     ] {
@@ -350,6 +353,12 @@ async fn article_shows_the_summary_only_once() {
     let summary = "<p class=\"summary\">Panos Panay fala";
     assert_eq!(response.matches(summary).count(), 1, "{response}");
     assert!(!response.contains("class=\"long\""), "{response}");
+    // Sem o texto da notícia, a página avisa e continua mostrando a fonte.
+    assert!(response.contains("Resumo parcial."), "{response}");
+    assert!(
+        response.contains("Texto completo em <a href="),
+        "{response}"
+    );
 }
 
 #[tokio::test]

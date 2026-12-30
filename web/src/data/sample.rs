@@ -59,7 +59,10 @@ impl SampleFeed {
             Block::Heading("O que os números mostram".into()),
             Block::Paragraph("Segundo a Pew Research Center, os cliques caem quase pela metade quando a busca mostra um resumo de IA. No Brasil, um levantamento da Read AI de 2025 apontou quedas de até 40% no tráfego orgânico de criadores.".into()),
             Block::Quote("Os cliques caem quase pela metade.".into()),
-            Block::Paragraph("Os números brasileiros motivaram um pedido de investigação ao Cade. Na semana passada, o Google também começou a exibir anúncios dentro dos resumos de IA no país.".into()),
+            Block::List(vec![
+                "Os números brasileiros motivaram um pedido de investigação ao Cade.".into(),
+                "Na semana passada, o Google também começou a exibir anúncios dentro dos resumos de IA no país.".into(),
+            ]),
             Block::Heading("O que o Google diz".into()),
             Block::Paragraph("O texto apagado tratava como rompido um acordo de 25 anos entre quem publica e quem busca. O CEO do Google, Sundar Pichai, discorda da ideia de que as visitas aos sites cheguem a zero.".into()),
         ];
@@ -326,6 +329,7 @@ fn news(
         published: published.into(),
         published_full: None,
         blocks: Vec::new(),
+        partial: false,
         figures: Vec::new(),
     }
 }

@@ -6,6 +6,7 @@ pub enum Block {
     Heading(String),
     Paragraph(String),
     Quote(String),
+    List(Vec<String>),
 }
 
 /// Um número de destaque, como "Até 40%", e o que ele quer dizer.
@@ -34,7 +35,10 @@ pub struct Article {
     pub published: String,
     /// Data completa, quando a fonte informa.
     pub published_full: Option<String>,
+    /// Vazio enquanto a página da notícia não foi lida, ou se ela não abriu.
     pub blocks: Vec<Block>,
+    /// A fonte só mostra a notícia inteira para quem assina.
+    pub partial: bool,
     /// Aparecem na notícia aberta do Jornal.
     pub figures: Vec<Figure>,
 }

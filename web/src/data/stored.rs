@@ -6,7 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use chrono::{DateTime, Datelike, FixedOffset, Timelike};
 use rss_agregator::age::age;
 use rss_agregator::feed::Adapter;
-use rss_agregator::pipeline::SearchTerms;
+use rss_agregator::pipeline::{Digest, SearchTerms, Section};
 use rss_agregator::scheduler::unix_now;
 use rss_agregator::storage::{
     self, FollowedSource, FollowedTopic, ReadStory, StorageError, StoryFilter,
@@ -14,8 +14,9 @@ use rss_agregator::storage::{
 use rusqlite::Connection;
 
 use super::{FeedRepository, MAX_RESULTS, RepositoryError};
-use crate::domain::{Article, Notify, ReadySource, Search, Source, SourceKind, Topic};
+use crate::domain::{Article, Block, Notify, ReadySource, Search, Source, SourceKind, Topic};
 use crate::lang::Lang;
+use crate::t;
 
 /// Quantas notícias uma página mostra, no máximo.
 const PAGE_SIZE: u32 = 50;
@@ -145,11 +146,19 @@ impl FeedRepository for StoredFeed {
         let Ok(id) = i64::try_from(id) else {
             return Ok(None);
         };
-        if let Some(article) = self.stories(account, StoryFilter::Story(id), 1)?.pop() {
-            return Ok(Some(article));
+        let mut article = self.stories(account, StoryFilter::Story(id), 1)?.pop();
+        if article.is_none() {
+            // A que a pessoa salvou continua abrindo depois que ela deixa ou pausa a fonte.
+            article = self.saved_articles(account, Some(id))?.pop();
         }
-        // A que a pessoa salvou continua abrindo depois que ela deixa ou pausa a fonte.
-        Ok(self.saved_articles(account, Some(id))?.pop())
+        if let Some(article) = &mut article
+            && let Some(digest) =
+                self.read(|connection| storage::article_digest(connection, &article.url))?
+        {
+            article.partial = digest.partial;
+            article.blocks = blocks(digest);
+        }
+        Ok(article)
     }
 
     fn search(&self, account: i64, search: &Search) -> Result<Vec<Article>, RepositoryError> {
@@ -278,8 +287,34 @@ fn article(story: ReadStory, source: Source, topic: Option<Topic>, now: i64) -> 
         published: short_age(now - story.date),
         published_full: full_date(story.date),
         blocks: Vec::new(),
+        partial: false,
         figures: Vec::new(),
     }
+}
+
+/// O resumo como a página o mostra: o começo em parágrafos e o resto em tópicos com subtítulo.
+fn blocks(digest: Digest) -> Vec<Block> {
+    let mut blocks = Vec::new();
+    for (section, mut points) in digest.sections {
+        let heading = match section {
+            Section::Opening => {
+                blocks.extend(points.into_iter().map(Block::Paragraph));
+                continue;
+            }
+            Section::Titled(title) => title,
+            Section::Main => t("Pontos principais", "Key points").into(),
+            Section::Numbers => t("Em números", "By the numbers").into(),
+            Section::Quotes => t("O que foi dito", "What was said").into(),
+            Section::More => t("Mais detalhes", "More details").into(),
+        };
+        blocks.push(Block::Heading(heading));
+        blocks.push(if points.len() == 1 {
+            Block::Paragraph(points.remove(0))
+        } else {
+            Block::List(points)
+        });
+    }
+    blocks
 }
 
 /// Deixa o endereço curto: sem "https://", sem "www." e sem a barra do fim.
@@ -349,6 +384,30 @@ mod tests {
                 ]
             );
         });
+    }
+
+    #[test]
+    fn organizes_the_digest_in_blocks() {
+        let digest = Digest {
+            sections: vec![
+                (Section::Opening, vec!["A".into(), "B".into()]),
+                (Section::Titled("Preço".into()), vec!["C".into()]),
+                (Section::Main, vec!["D".into(), "E".into()]),
+            ],
+            partial: false,
+        };
+        let expected = |main: &str| {
+            [
+                Block::Paragraph("A".into()),
+                Block::Paragraph("B".into()),
+                Block::Heading("Preço".into()),
+                Block::Paragraph("C".into()),
+                Block::Heading(main.into()),
+                Block::List(vec!["D".into(), "E".into()]),
+            ]
+        };
+        assert_eq!(blocks(digest.clone()), expected("Pontos principais"));
+        Lang::English.run(|| assert_eq!(blocks(digest), expected("Key points")));
     }
 
     #[test]
