@@ -1,5 +1,6 @@
 import { attempt, send } from "./api.ts";
 import { $ } from "./dom.ts";
+import { t } from "./lang.ts";
 import { refresh } from "./navigate.ts";
 import { leaveNotice, showNotice } from "./notice.ts";
 
@@ -27,7 +28,7 @@ export function setUpSaved(): void {
     const id = story.dataset.id!;
     void attempt(place, async () => {
       await send("DELETE", pathOf(id));
-      leaveNotice({ text: `“${$("h2", story)!.textContent}” saiu dos salvos.`, removed: id });
+      leaveNotice({ text: `“${$("h2", story)!.textContent}” ${t("saiu dos salvos.", "was removed from saved.")}`, removed: id });
       reload("#saved-notice button");
     });
   });

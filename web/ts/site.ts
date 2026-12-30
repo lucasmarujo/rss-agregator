@@ -1,5 +1,6 @@
 import { $ } from "./dom.ts";
 import { setUpInstall } from "./install.ts";
+import { setUpLanguage } from "./lang.ts";
 import { setUpNavigation } from "./navigate.ts";
 import { setUpPhotos } from "./photos.ts";
 import { setUpSaved } from "./saved.ts";
@@ -33,6 +34,7 @@ function setUpPage(): void {
 }
 
 setUpPhotos();
+setUpLanguage();
 setUpPage();
 setUpNavigation(() => {
   setUpPage();

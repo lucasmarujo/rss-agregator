@@ -3,12 +3,12 @@
 {% block content %}
 <h1 tabindex="-1">{{ topic.name }}</h1>
 {% if !topic.keywords.is_empty() %}
-<p class="intro">Mostra o que fala de {{ topic.keywords_text() }}.</p>
+<p class="intro">{{ crate::t("Mostra o que fala de", "Shows what mentions") }} {{ topic.keywords_text() }}.</p>
 {% endif %}
-<p class="actions topic-actions"><a class="button small" href="/topics/{{ topic.id }}/edit">Editar tema</a><button class="button soft small" id="leave-topic" type="button" data-id="{{ topic.id }}" data-name="{{ topic.name }}">Deixar de seguir</button></p>
+<p class="actions topic-actions"><a class="button small" href="/topics/{{ topic.id }}/edit">{{ crate::t("Editar tema", "Edit topic") }}</a><button class="button soft small" id="leave-topic" type="button" data-id="{{ topic.id }}" data-name="{{ topic.name }}">{{ crate::t("Deixar de seguir", "Unfollow") }}</button></p>
 <p class="notice" id="topic-notice" role="status" hidden></p>
 {% if articles.is_empty() %}
-<p class="message">Nenhuma notícia deste tema por enquanto.</p>
+<p class="message">{{ crate::t("Nenhuma notícia deste tema por enquanto.", "No news on this topic for now.") }}</p>
 {% else %}
 {% include "components/story_list.html" %}
 {% endif %}

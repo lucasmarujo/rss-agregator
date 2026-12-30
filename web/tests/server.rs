@@ -20,6 +20,19 @@ async fn get(path: &'static str) -> String {
 }
 
 async fn get_from(feed: Arc<dyn FeedRepository>, path: &'static str) -> String {
+    get_with(feed, path, "").await
+}
+
+/// Abre a página como quem escolheu o inglês.
+async fn get_in_english(path: &'static str) -> String {
+    get_with(Arc::new(SampleFeed::new()), path, "mode=dark; lang=en").await
+}
+
+async fn get_with(
+    feed: Arc<dyn FeedRepository>,
+    path: &'static str,
+    cookie: &'static str,
+) -> String {
     let static_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
     let database = || storage::open(Path::new(":memory:")).unwrap();
     let access = Arc::new(Access::new(Login::Off, false, database()));
@@ -28,21 +41,21 @@ async fn get_from(feed: Arc<dyn FeedRepository>, path: &'static str) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await });
-    let response = tokio::task::spawn_blocking(move || request(address, path))
+    let response = tokio::task::spawn_blocking(move || request(address, path, cookie))
         .await
         .unwrap();
     server.abort();
     response
 }
 
-fn request(address: SocketAddr, path: &str) -> String {
+fn request(address: SocketAddr, path: &str, cookie: &str) -> String {
     let mut stream = TcpStream::connect(address).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: localhost\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n"
     )
     .unwrap();
     let mut response = Vec::new();
@@ -545,4 +558,42 @@ async fn news_without_a_photo_leave_no_empty_frame() {
         assert!(!response.contains("article-photo"), "{path}");
         assert!(!response.contains("<div class=\"photo\"></div>"), "{path}");
     }
+}
+
+#[tokio::test]
+async fn pages_are_in_portuguese_until_someone_chooses() {
+    let response = get("/").await;
+    assert!(response.contains("<html lang=\"pt-BR\""), "{response}");
+    assert!(response.contains("Switch to English"), "{response}");
+}
+
+#[tokio::test]
+async fn the_whole_interface_changes_to_english() {
+    // Um pedaço de cada página, e o texto em português que não pode sobrar.
+    for (path, english, portuguese) in [
+        ("/", "Search news", "Buscar notícias"),
+        ("/", "8 stories from your sources", "das suas fontes"),
+        ("/articles/1", "Read on Tecnoblog", "Ler em"),
+        ("/saved", "Saved stories stay here", "As salvas"),
+        ("/search?days=7", "Last 7 days", "Últimos 7 dias"),
+        ("/topics", "Create topic", "Criar tema"),
+        ("/topics/1", "Unfollow", "Deixar de seguir"),
+        ("/topics/1/edit", "Delete topic", "Apagar tema"),
+        ("/sources", "Add source", "Adicionar fonte"),
+        ("/sources/new", "Only what matters", "Só o importante"),
+        ("/settings", "Site style", "Estilo do site"),
+        ("/privacidade", "What we store", "O que guardamos"),
+        ("/nothing", "Page not found", "Página não encontrada"),
+    ] {
+        let response = get_in_english(path).await;
+        assert!(response.contains("<html lang=\"en\""), "{path}");
+        assert!(response.contains(english), "{path}: {response}");
+        assert!(!response.contains(portuguese), "{path}: {response}");
+    }
+}
+
+#[tokio::test]
+async fn news_stay_in_their_own_language() {
+    let response = get_in_english("/").await;
+    assert!(response.contains("Google finalmente admite"), "{response}");
 }

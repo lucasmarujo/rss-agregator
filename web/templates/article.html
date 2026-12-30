@@ -2,7 +2,7 @@
 {% block title %}{{ article.title }}{% endblock %}
 {% block page_class %}reading{% endblock %}
 {% block content %}
-<p class="folio"><a class="back" href="/"><span class="only-orla">Voltar para hoje</span><span class="only-jornal">Voltar para a primeira página</span></a><span class="only-jornal">Página 2</span></p>
+<p class="folio"><a class="back" href="/"><span class="only-orla">{{ crate::t("Voltar para hoje", "Back to today") }}</span><span class="only-jornal">{{ crate::t("Voltar para a primeira página", "Back to the front page") }}</span></a><span class="only-jornal">{{ crate::t("Página 2", "Page 2") }}</span></p>
 <div class="story">
 <header class="article-head">
   {% if let Some(topic) = article.topic %}
@@ -14,10 +14,10 @@
   {% endif %}
   <p class="meta">{{ article.byline() }}<span class="only-jornal">, </span><span class="date">{{ article.date() }}</span></p>
   <div class="actions story-actions" data-id="{{ article.id }}"{% if saved %} data-saved{% endif %}>
-    <a class="button" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}Assistir no YouTube{% else %}Ler em {{ article.source.name }}{% endif %}</a>
-    <button class="button soft save-story" type="button">{% if saved %}Tirar dos salvos{% else %}Salvar{% endif %}</button>
+    <a class="button" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}{{ crate::t("Assistir no YouTube", "Watch on YouTube") }}{% else %}{{ crate::t("Ler em", "Read on") }} {{ article.source.name }}{% endif %}</a>
+    <button class="button soft save-story" type="button">{% if saved %}{{ crate::t("Tirar dos salvos", "Remove from saved") }}{% else %}{{ crate::t("Salvar", "Save") }}{% endif %}</button>
     {% if let Some(topic) = article.topic %}
-    <button class="button soft less-topic" type="button" data-topic="{{ topic.id }}" data-name="{{ topic.name }}" aria-label="Menos disso: diminuir o peso de {{ topic.name }}">Menos disso</button>
+    <button class="button soft less-topic" type="button" data-topic="{{ topic.id }}" data-name="{{ topic.name }}" aria-label="{{ crate::t("Menos disso: diminuir o peso de", "Less of this: lower the weight of") }} {{ topic.name }}">{{ crate::t("Menos disso", "Less of this") }}</button>
     {% endif %}
   </div>
   <p class="notice" role="status" hidden></p>
@@ -30,7 +30,7 @@
     {% endif %}
     {% if !article.figures.is_empty() %}
     <aside class="figures only-jornal">
-      <h2>Em números</h2>
+      <h2>{{ crate::t("Em números", "By the numbers") }}</h2>
       {% for figure in article.figures %}
       <p><strong>{{ figure.value }}</strong> {{ figure.text }}</p>
       {% endfor %}
@@ -49,10 +49,10 @@
   {% endfor %}
   </div>
   {% endif %}
-  <p class="note">{% if article.summary.is_empty() %}Esta notícia veio sem resumo.{% else %}Resumo enviado por {{ article.source.name }}.{% endif %} O texto completo está na fonte.</p>
+  <p class="note">{% if article.summary.is_empty() %}{{ crate::t("Esta notícia veio sem resumo.", "This story came without a summary.") }}{% else %}{{ crate::t("Resumo enviado por", "Summary sent by") }} {{ article.source.name }}.{% endif %} {{ crate::t("O texto completo está na fonte.", "The full text is at the source.") }}</p>
   {% if !next.is_empty() %}
   <section class="after">
-    <h2><span class="only-orla">Leia depois</span><span class="only-jornal">Na próxima página</span></h2>
+    <h2><span class="only-orla">{{ crate::t("Leia depois", "Read next") }}</span><span class="only-jornal">{{ crate::t("Na próxima página", "On the next page") }}</span></h2>
     <div class="after-list">
     {% for item in next %}
     <article class="next">

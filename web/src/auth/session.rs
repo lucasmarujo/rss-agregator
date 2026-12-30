@@ -60,6 +60,10 @@ fn write_cookie(name: &str, value: &str, max_age: i64, secure: bool) -> String {
 }
 
 pub fn read_cookie(headers: &HeaderMap, name: &str) -> Option<Token> {
+    cookie_value(headers, name).and_then(Token::parse)
+}
+
+pub fn cookie_value<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -67,7 +71,7 @@ pub fn read_cookie(headers: &HeaderMap, name: &str) -> Option<Token> {
         .flat_map(|value| value.split(';'))
         .filter_map(|pair| pair.trim().split_once('='))
         .find(|(key, _)| *key == name)
-        .and_then(|(_, value)| Token::parse(value))
+        .map(|(_, value)| value)
 }
 
 #[cfg(test)]

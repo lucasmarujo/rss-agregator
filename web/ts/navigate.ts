@@ -45,6 +45,12 @@ async function open(url: URL, scroll: number, save: () => void, focus = "main h1
   // Outro clique veio depois deste.
   if (mine !== turn) return;
 
+  // O idioma mudou em outra aba. O alto da página também precisa mudar, então ela abre inteira.
+  if (next.documentElement.lang !== document.documentElement.lang) {
+    location.href = url.href;
+    return;
+  }
+
   const toHome = next.body.classList.contains("home");
   const fromHome = document.body.classList.contains("home");
   // A onda só cobre a tela na Orla. No Jornal, ela já está no topo de todas as páginas.

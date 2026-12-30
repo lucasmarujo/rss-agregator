@@ -1,4 +1,5 @@
 import { $, all } from "./dom.ts";
+import { t } from "./lang.ts";
 import { go } from "./navigate.ts";
 import { matches } from "./text.ts";
 
@@ -44,11 +45,13 @@ export function setUpSearch(): () => void {
     for (const block of all(".block")) block.hidden = !block.querySelector("li:not([hidden])");
     document.body.classList.toggle("searching", searching);
     result.hidden = !searching;
-    result.textContent = count === 0 ? "Nada encontrado. Tente outra palavra." : count === 1 ? "1 resultado" : `${count} resultados`;
+    result.textContent = count === 0
+      ? t("Nada encontrado. Tente outra palavra.", "Nothing found. Try another word.")
+      : count === 1 ? t("1 resultado", "1 result") : t(`${count} resultados`, `${count} results`);
     if (!searching) return;
     const more = document.createElement("a");
     more.href = addressOf(search.form!);
-    more.textContent = "Buscar nos últimos 30 dias";
+    more.textContent = t("Buscar nos últimos 30 dias", "Search the last 30 days");
     result.append(" ", more);
   }
 

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Hoje{% endblock %}
+{% block title %}{{ crate::t("Hoje", "Today") }}{% endblock %}
 {% block page_class %}home{% endblock %}
 {% block content %}
-<p class="dateline"><span id="today"></span><span>{{ news_count }} {% if news_count == 1 %}notícia{% else %}notícias{% endif %} das suas fontes</span></p>
+<p class="dateline"><span id="today"></span><span>{{ news_count }} {% if news_count == 1 %}{{ crate::t("notícia", "story") }}{% else %}{{ crate::t("notícias", "stories") }}{% endif %} {{ crate::t("das suas fontes", "from your sources") }}</span></p>
 {% if let Some(lead) = lead %}
 <section class="lead">
   <h1 tabindex="-1">{{ lead.title }}</h1>
@@ -17,15 +17,15 @@
     <p class="detail">{{ detail }}</p>
     {% endif %}
     <p class="meta">{{ lead.source.name }}, {{ lead.published }}</p>
-    <a class="button" href="/articles/{{ lead.id }}">Ler a notícia</a>
+    <a class="button" href="/articles/{{ lead.id }}">{{ crate::t("Ler a notícia", "Read the story") }}</a>
   </div>
 </section>
 {% endif %}
 <section class="feed">
-  <h2 class="section-title">Chegou com a onda</h2>
+  <h2 class="section-title">{{ crate::t("Chegou com a onda", "Washed in with the wave") }}</h2>
   <p id="result" class="message" role="status" hidden></p>
   {% if lead.is_none() && videos.is_empty() %}
-  <p>Nenhuma notícia por enquanto.</p>
+  <p>{{ crate::t("Nenhuma notícia por enquanto.", "No news for now.") }}</p>
   {% endif %}
   {% if lead.is_some() || !news.is_empty() %}
   <ul class="rows">
@@ -44,7 +44,7 @@
   {% endif %}
   {% if !videos.is_empty() %}
   <section class="block">
-    <h2 class="section-title">Vídeos dos seus canais</h2>
+    <h2 class="section-title">{{ crate::t("Vídeos dos seus canais", "Videos from your channels") }}</h2>
     <ul class="cards">
       {% for item in videos %}
       <li class="card">
@@ -53,10 +53,10 @@
           <span class="play"><svg viewBox="0 0 6 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FFFFFF" d="M0 0h2v1h2v1h1v1h1v1H5v1H4v1H2v1H0z"/></svg></span>
         </div>
         <div class="card-text">
-          <p class="kicker">Vídeo em destaque</p>
+          <p class="kicker">{{ crate::t("Vídeo em destaque", "Featured video") }}</p>
           <h3 id="title-{{ item.id }}"><a class="cover" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
-          <p class="meta">{{ item.source.name }} no YouTube, {{ item.published }}</p>
-          <span class="button watch" aria-hidden="true">Assistir</span>
+          <p class="meta">{{ item.source.name }} {{ crate::t("no YouTube", "on YouTube") }}, {{ item.published }}</p>
+          <span class="button watch" aria-hidden="true">{{ crate::t("Assistir", "Watch") }}</span>
           {% include "components/story_actions.html" %}
         </div>
       </li>
@@ -66,7 +66,7 @@
   {% endif %}
   {% if !more.is_empty() %}
   <section class="block">
-    <h2 class="section-title">Mais notícias</h2>
+    <h2 class="section-title">{{ crate::t("Mais notícias", "More news") }}</h2>
     <ul class="rows">
       {% for item in more %}
       <li class="news with-photo">

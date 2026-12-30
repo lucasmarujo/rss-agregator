@@ -1,5 +1,6 @@
 import { attempt, once, send } from "./api.ts";
 import { $, all } from "./dom.ts";
+import { t } from "./lang.ts";
 import { offerUndo, say } from "./notice.ts";
 import { MAX_WEIGHT } from "./weight.ts";
 
@@ -22,7 +23,7 @@ function setUpSave(actions: HTMLElement, result: HTMLElement): void {
     void once(button, result, async () => {
       await send(saved ? "DELETE" : "PUT", `/articles/${actions.dataset.id}/saved`);
       actions.toggleAttribute("data-saved", !saved);
-      button.textContent = saved ? "Salvar" : "Tirar dos salvos";
+      button.textContent = saved ? t("Salvar", "Save") : t("Tirar dos salvos", "Remove from saved");
     });
   });
 }
@@ -37,15 +38,18 @@ function setUpLess(button: HTMLElement, result: HTMLElement): void {
     void once(button, result, async () => {
       const { before, weight } = await send("POST", `${path}/less`) as { before: number; weight: number };
       if (weight === before) {
-        say(result, `${name} já está com o peso mínimo.`);
+        say(result, t(`${name} já está com o peso mínimo.`, `${name} is already at the lowest weight.`));
         return;
       }
-      say(result, `${name} vai ficar mais abaixo na lista. O peso foi de ${before} para ${weight}, de um máximo de ${MAX_WEIGHT}.`);
+      say(result, t(
+        `${name} vai ficar mais abaixo na lista. O peso foi de ${before} para ${weight}, de um máximo de ${MAX_WEIGHT}.`,
+        `${name} will move down the list. Its weight went from ${before} to ${weight}, out of a maximum of ${MAX_WEIGHT}.`,
+      ));
       offerUndo(result, () => {
         button.focus();
         void attempt(result, async () => {
           await send("PUT", `${path}/weight`, { weight: before });
-          say(result, `${name} voltou para o peso ${before}.`);
+          say(result, t(`${name} voltou para o peso ${before}.`, `${name} is back to weight ${before}.`));
         });
       });
     });

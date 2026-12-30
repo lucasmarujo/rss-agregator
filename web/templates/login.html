@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Entrar{% endblock %}
+{% block title %}{{ crate::t("Entrar", "Sign in") }}{% endblock %}
 {% block menu %}<nav class="menu" hidden></nav>{% endblock %}
 {% block content %}
-<h1 tabindex="-1">Entrar</h1>
-<p class="intro">As notícias de IA que importam, num lugar só. Use a sua conta do Google. Na primeira vez, a conta é criada na hora.</p>
+<h1 tabindex="-1">{{ crate::t("Entrar", "Sign in") }}</h1>
+<p class="intro">{{ crate::t("As notícias de IA que importam, num lugar só. Use a sua conta do Google. Na primeira vez, a conta é criada na hora.", "The AI news that matters, all in one place. Use your Google account. The first time, your account is created right away.") }}</p>
 {% if failed %}
-<p class="message" role="alert">Não deu para entrar. Tente de novo.</p>
+<p class="message" role="alert">{{ crate::t("Não deu para entrar. Tente de novo.", "We could not sign you in. Try again.") }}</p>
 {% endif %}
 {% if available %}
-<form method="post" action="/auth/google"><button class="button" type="submit">Entrar com o Google</button></form>
-<p class="help">Só recebemos o seu nome, o seu e-mail e o número da sua conta. <a href="/privacidade">Veja como cuidamos deles</a>.</p>
+<form method="post" action="/auth/google"><button class="button" type="submit">{{ crate::t("Entrar com o Google", "Sign in with Google") }}</button></form>
+<p class="help">{{ crate::t("Só recebemos o seu nome, o seu e-mail e o número da sua conta.", "We only receive your name, your email and your account number.") }} <a href="/privacidade">{{ crate::t("Veja como cuidamos deles", "See how we take care of them") }}</a>.</p>
 {% else %}
-<p class="message">O login ainda não está pronto. Volte daqui a pouco.</p>
+<p class="message">{{ crate::t("O login ainda não está pronto. Volte daqui a pouco.", "Sign-in is not ready yet. Come back in a little while.") }}</p>
 {% endif %}
 {% endblock %}

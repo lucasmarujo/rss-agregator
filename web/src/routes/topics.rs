@@ -11,6 +11,7 @@ use super::sources::done;
 use super::{Choices, Feed, Page, Reader, read, render, save};
 use crate::domain::{Topic, TopicForm, check_weight};
 use crate::error::{AppError, Refusal};
+use crate::t;
 
 #[derive(Template)]
 #[template(path = "topics.html")]
@@ -151,10 +152,14 @@ pub async fn restore(
 fn answer(saved: SavedTopic) -> Result<StatusCode, Refusal> {
     match saved {
         SavedTopic::Done(_) => Ok(StatusCode::NO_CONTENT),
-        SavedTopic::NameTaken => Err(Refusal::Because("Você já tem um tema com este nome.")),
-        SavedTopic::Full => Err(Refusal::Because(
+        SavedTopic::NameTaken => Err(Refusal::Because(t(
+            "Você já tem um tema com este nome.",
+            "You already have a topic with this name.",
+        ))),
+        SavedTopic::Full => Err(Refusal::Because(t(
             "Você já tem 50 temas, que é o máximo. Apague um para criar outro.",
-        )),
+            "You already have 50 topics, which is the limit. Delete one to create another.",
+        ))),
         SavedTopic::Unknown => Err(Refusal::NotFound),
     }
 }

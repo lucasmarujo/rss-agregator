@@ -1,5 +1,6 @@
 import { attempt, once, send, submit } from "./api.ts";
 import { $ } from "./dom.ts";
+import { t } from "./lang.ts";
 import { go, refresh } from "./navigate.ts";
 import { leaveNotice, say, showNotice } from "./notice.ts";
 import { splitKeywords } from "./text.ts";
@@ -25,9 +26,9 @@ function showWeight(topic: HTMLElement, weight: number): void {
 /** O nome do tema diferencia os controles para quem usa leitor de tela. */
 function nameWeight(topic: HTMLElement): void {
   const name = topic.dataset.name!;
-  slider(topic).setAttribute("aria-label", `Peso de ${name}`);
-  $(".less", topic)!.setAttribute("aria-label", `Diminuir o peso de ${name}`);
-  $(".more", topic)!.setAttribute("aria-label", `Aumentar o peso de ${name}`);
+  slider(topic).setAttribute("aria-label", t(`Peso de ${name}`, `Weight of ${name}`));
+  $(".less", topic)!.setAttribute("aria-label", t(`Diminuir o peso de ${name}`, `Lower the weight of ${name}`));
+  $(".more", topic)!.setAttribute("aria-label", t(`Aumentar o peso de ${name}`, `Raise the weight of ${name}`));
 }
 
 /** Liga as ondas de peso que estão em `area`. Cada uma fica dentro de um bloco com o `data-id` do tema. */
@@ -103,7 +104,7 @@ export function setUpTopicList(): void {
     if (!values) return;
     void submit(form, result, async () => {
       await send("POST", "/topics", { ...values, weight: Number(form.dataset.weight) });
-      leaveNotice({ text: `${values.name} está nos seus temas.` });
+      leaveNotice({ text: t(`${values.name} está nos seus temas.`, `${values.name} is in your topics.`) });
       go("/topics");
     });
   });
@@ -118,7 +119,7 @@ export function setUpTopicList(): void {
 function setUpRemove(button: HTMLElement, place: HTMLElement, id: string, name: string): void {
   button.addEventListener("click", () => void once(button, place, async () => {
     await send("DELETE", pathOf(id));
-    leaveNotice({ text: `${name} saiu dos seus temas.`, removed: id });
+    leaveNotice({ text: t(`${name} saiu dos seus temas.`, `${name} was removed from your topics.`), removed: id });
     go("/topics");
   }));
 }
@@ -147,7 +148,7 @@ export function setUpEditTopic(): void {
     if (!values) return;
     void submit(form, result, async () => {
       await send("PUT", path, { ...values, weight: slider(form).valueAsNumber });
-      leaveNotice({ text: `Mudanças em ${values.name} salvas.` });
+      leaveNotice({ text: t(`Mudanças em ${values.name} salvas.`, `Changes to ${values.name} saved.`) });
       go("/topics");
     });
   });

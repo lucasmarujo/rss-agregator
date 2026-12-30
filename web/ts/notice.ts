@@ -1,3 +1,5 @@
+import { t } from "./lang.ts";
+
 /** Recado para a próxima lista, como "Tecnoblog saiu da sua lista". */
 interface Notice {
   text: string;
@@ -28,7 +30,7 @@ export function showNotice(place: HTMLElement, undo: (removed: string) => void):
 export function offerUndo(place: HTMLElement, undo: () => void): void {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = "Desfazer";
+  button.textContent = t("Desfazer", "Undo");
   button.addEventListener("click", () => {
     say(place, "");
     undo();

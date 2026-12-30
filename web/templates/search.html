@@ -1,37 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Busca{% endblock %}
+{% block title %}{{ crate::t("Busca", "Search") }}{% endblock %}
 {% block content %}
-<h1 tabindex="-1">Busca</h1>
+<h1 tabindex="-1">{{ crate::t("Busca", "Search") }}</h1>
 <p class="intro">
   {%- if !search.is_started() -%}
-  Procure em tudo o que chegou das suas fontes nos últimos 30 dias.
+  {{ crate::t("Procure em tudo o que chegou das suas fontes nos últimos 30 dias.", "Search everything your sources published in the last 30 days.") }}
   {%- else -%}
-  {% if articles.is_empty() %}Nada encontrado{% else if has_more %}Mais de {{ articles.len() }} resultados{% else if articles.len() == 1 %}1 resultado{% else %}{{ articles.len() }} resultados{% endif %}
-  {%- if !search.text.is_empty() %} para “{{ search.text }}”{% endif %}.
-  {%- if articles.is_empty() %} Tente outra palavra ou mude os filtros.{% endif %}
-  {%- if has_more %} Estes são os mais novos.{% endif %}
+  {% if articles.is_empty() %}{{ crate::t("Nada encontrado", "Nothing found") }}{% else if has_more %}{{ crate::t("Mais de", "More than") }} {{ articles.len() }} {{ crate::t("resultados", "results") }}{% else if articles.len() == 1 %}{{ crate::t("1 resultado", "1 result") }}{% else %}{{ articles.len() }} {{ crate::t("resultados", "results") }}{% endif %}
+  {%- if !search.text.is_empty() %} {{ crate::t("para", "for") }} “{{ search.text }}”{% endif %}.
+  {%- if articles.is_empty() %} {{ crate::t("Tente outra palavra ou mude os filtros.", "Try another word or change the filters.") }}{% endif %}
+  {%- if has_more %} {{ crate::t("Estes são os mais novos.", "These are the newest.") }}{% endif %}
   {%- endif -%}
 </p>
 <form id="search-form" action="/search" autocomplete="off">
   <div class="link-form">
-    <input class="field" type="search" name="q" maxlength="100" aria-label="Palavras para buscar" placeholder="agente" value="{{ search.text }}">
-    <button class="button" type="submit">Buscar</button>
+    <input class="field" type="search" name="q" maxlength="100" aria-label="{{ crate::t("Palavras para buscar", "Words to search for") }}" placeholder="{{ crate::t("agente", "agent") }}" value="{{ search.text }}">
+    <button class="button" type="submit">{{ crate::t("Buscar", "Search") }}</button>
   </div>
   <div class="filters">
-    <select class="button soft small" name="days" aria-label="Data">
-      <option value="">Últimos 30 dias</option>
+    <select class="button soft small" name="days" aria-label="{{ crate::t("Data", "Date") }}">
+      <option value="">{{ crate::t("Últimos 30 dias", "Last 30 days") }}</option>
       {% for (days, name) in periods %}
       <option value="{{ days }}"{% if search.days == *days %} selected{% endif %}>{{ name }}</option>
       {% endfor %}
     </select>
-    <select class="button soft small" name="topic" aria-label="Tema">
-      <option value="">Todos os temas</option>
+    <select class="button soft small" name="topic" aria-label="{{ crate::t("Tema", "Topic") }}">
+      <option value="">{{ crate::t("Todos os temas", "All topics") }}</option>
       {% for topic in topics %}
       <option value="{{ topic.id }}"{% if search.topic.as_ref() == Some(&topic.id) %} selected{% endif %}>{{ topic.name }}</option>
       {% endfor %}
     </select>
-    <select class="button soft small" name="source" aria-label="Fonte">
-      <option value="">Todas as fontes</option>
+    <select class="button soft small" name="source" aria-label="{{ crate::t("Fonte", "Source") }}">
+      <option value="">{{ crate::t("Todas as fontes", "All sources") }}</option>
       {% for source in sources %}
       <option value="{{ source.id }}"{% if search.source.as_ref() == Some(&source.id) %} selected{% endif %}>{{ source.name }}</option>
       {% endfor %}

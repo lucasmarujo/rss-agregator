@@ -27,14 +27,26 @@
 .top-search svg { flex: none; margin: 0 17px 0 11px; }
 .top-search button:not([hidden]) + svg { display: none; }
 
+/* O botão do idioma fica ao lado da busca. Sem JavaScript ele não faria nada, então não aparece. */
+.language { display: none; flex: none; width: 46px; height: 46px; padding: 0; place-items: center; border: 0; background: none; color: inherit; cursor: pointer; }
+.js .language { display: grid; }
+.language:hover svg { transform: scale(1.12); }
+:is(.home, [data-style="jornal"]) .language { margin-left: -14px; border: 2px solid; background: light-dark(rgb(255 249 236 / .9), rgb(23 23 27 / .8)); }
+/* Na água da Orla, a busca é a última aba do menu. */
+[data-style="orla"] .page .language { position: absolute; left: 212px; bottom: 1px; }
+[data-style="orla"] .page .top:has(.menu[hidden]) .language { position: static; margin: 16px 0 0 -11px; }
+
 /* Telas menores: nome e busca na primeira linha, abas na segunda. */
 @media (max-width: 1100px) {
   :is(.home, [data-style="jornal"]) .top { flex-wrap: wrap; gap: 8px 24px; padding: 16px 24px; }
   :is(.home, [data-style="jornal"]) .bar { display: contents; }
   :is(.home, [data-style="jornal"]) .logo { margin: 0 0 0 -3px; gap: 10px; font-size: 53px; }
   :is(.home, [data-style="jornal"]) .menu { order: 1; flex: 1 0 100%; flex-wrap: wrap; padding: 8px 0 12px; }
+  [data-style="orla"] :is(.page, .reading) .menu { padding-right: 46px; }
+  [data-style="orla"] :is(.page, .reading) .language { position: absolute; left: auto; right: 16px; bottom: 25px; }
 }
 @media (max-width: 640px) {
   :is(.home, [data-style="jornal"]) .menu { gap: 8px 24px; }
-  .top-search { order: 2; flex: 1 0 100%; }
+  .top-search { order: 2; flex: 1 1 0; }
+  .language { order: 3; }
 }

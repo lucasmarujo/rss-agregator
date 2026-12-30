@@ -15,6 +15,7 @@ use rusqlite::Connection;
 
 use super::{FeedRepository, MAX_RESULTS, RepositoryError};
 use crate::domain::{Article, Notify, ReadySource, Search, Source, SourceKind, Topic};
+use crate::lang::Lang;
 
 /// Quantas notícias uma página mostra, no máximo.
 const PAGE_SIZE: u32 = 50;
@@ -35,6 +36,20 @@ const MONTHS: [&str; 12] = [
     "outubro",
     "novembro",
     "dezembro",
+];
+const ENGLISH_MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 
 pub struct StoredFeed {
@@ -260,7 +275,7 @@ fn article(story: ReadStory, source: Source, topic: Option<Topic>, now: i64) -> 
         author: story.author,
         // Numa página segura, o navegador bloqueia ou troca o endereço sem HTTPS.
         image: story.image_url.filter(|url| url.starts_with("https://")),
-        published: age(now - story.date),
+        published: short_age(now - story.date),
         published_full: full_date(story.date),
         blocks: Vec::new(),
         figures: Vec::new(),
@@ -274,18 +289,32 @@ fn short_link(url: &str) -> String {
     link.trim_end_matches('/').into()
 }
 
-/// "22 de dezembro de 2026, 18:48".
+/// "há 3 h" ou "3 h ago". Recebe a idade em segundos.
+fn short_age(seconds: i64) -> String {
+    if Lang::current() == Lang::Portuguese {
+        return age(seconds);
+    }
+    match seconds {
+        ..60 => "just now".into(),
+        60..3600 => format!("{} min ago", seconds / 60),
+        3600..DAY => format!("{} h ago", seconds / 3600),
+        _ => match seconds / DAY {
+            1 => "1 day ago".into(),
+            days => format!("{days} days ago"),
+        },
+    }
+}
+
+/// "22 de dezembro de 2026, 18:48" ou "December 22, 2026, 18:48".
 fn full_date(seconds: i64) -> Option<String> {
     let date =
         DateTime::from_timestamp(seconds, 0)?.with_timezone(&FixedOffset::east_opt(BRASILIA)?);
-    Some(format!(
-        "{} de {} de {}, {:02}:{:02}",
-        date.day(),
-        MONTHS[date.month0() as usize],
-        date.year(),
-        date.hour(),
-        date.minute()
-    ))
+    let (day, year, month) = (date.day(), date.year(), date.month0() as usize);
+    let day = match Lang::current() {
+        Lang::Portuguese => format!("{day} de {} de {year}", MONTHS[month]),
+        Lang::English => format!("{} {day}, {year}", ENGLISH_MONTHS[month]),
+    };
+    Some(format!("{day}, {:02}:{:02}", date.hour(), date.minute()))
 }
 
 #[cfg(test)]
@@ -299,6 +328,27 @@ mod tests {
             Some("24 de dezembro de 2026, 22:48")
         );
         assert_eq!(full_date(i64::MAX), None);
+    }
+
+    #[test]
+    fn writes_the_dates_in_english() {
+        Lang::English.run(|| {
+            assert_eq!(
+                full_date(1_798_163_280).as_deref(),
+                Some("December 24, 2026, 22:48")
+            );
+            let ages = [-5, 60, 3 * 3600, DAY, 3 * DAY].map(short_age);
+            assert_eq!(
+                ages,
+                [
+                    "just now",
+                    "1 min ago",
+                    "3 h ago",
+                    "1 day ago",
+                    "3 days ago"
+                ]
+            );
+        });
     }
 
     #[test]

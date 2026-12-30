@@ -9,7 +9,9 @@ use rss_agregator::storage::{self, Account, GoogleProfile, StorageError};
 use rusqlite::Connection;
 
 pub use google::{Endpoints, Google, GoogleError};
-pub use session::{LOGIN_COOKIE, SESSION_COOKIE, Token, cookie, expired_cookie, read_cookie};
+pub use session::{
+    LOGIN_COOKIE, SESSION_COOKIE, Token, cookie, cookie_value, expired_cookie, read_cookie,
+};
 
 /// Por quanto tempo a pessoa continua conectada: 30 dias, em segundos.
 pub const SESSION_AGE: i64 = 30 * 24 * 60 * 60;
