@@ -16,8 +16,8 @@ const SAND_END = 76;
 const MENU_FOAM = 66;
 /** Instante em que a cena começa, e que fica para quem prefere a cena parada: espuma no alto. */
 const STILL_TIME = 8.2;
-/** Quanto depois de Octo chegar embaixo fica a cena parada: ele lendo, e ninguém cortado pela borda. */
-const STILL_AFTER = 12;
+/** O quadro dos personagens na cena parada: Octo com o livro aberto e o caranguejo com o suco. */
+const STILL_FRAME = 0;
 
 const PALETTES: Record<Mode, Palette> = {
   light: { wet: [212, 181, 130], shade: [134, 168, 255], mark: [206, 172, 118], lift: [0, 1, 0] },
@@ -126,7 +126,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     stage = {
       width: scene.clientWidth, height: free, shore: offsetX * cell, pixel, rise, indent: 72 * (full - unit),
     };
-    // Um ponto do canvas por ponto da tela: quem anda pode parar entre dois pixels do desenho.
+    // Um ponto do canvas por ponto da tela.
     crowd.width = Math.ceil(stage.width * devicePixelRatio);
     crowd.height = Math.ceil(height * devicePixelRatio);
     crowd.style.width = `${crowd.width / devicePixelRatio}px`;
@@ -191,8 +191,8 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     crowdContext!.setTransform(scale, 0, 0, scale, Math.round(x * scale) - x * scale, Math.round(y * scale) - y * scale);
     drawFading(crowdContext!, edges, x, y, width, height, (at) => at.drawImage(hermes, surfingSheet(time) * width, 0, width, height, 0, 0, width, height));
     crowdContext!.resetTransform();
-    const frame = calm.matches ? cast.walk + STILL_AFTER : clock * ACTOR_RATE;
-    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, (sandShift * cell) / pixel), mode, scale, { top: edges.top, bottom: null });
+    const frame = calm.matches ? STILL_FRAME : clock * ACTOR_RATE;
+    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, (sandShift * cell) / pixel), mode, scale);
   }
 
   // O relógio só anda com a praia à vista.

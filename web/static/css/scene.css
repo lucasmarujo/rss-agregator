@@ -10,7 +10,7 @@ body { container-type: inline-size; }
 .scene { position: relative; z-index: 0; height: var(--scene-height); overflow: hidden; background: var(--sand); pointer-events: none; }
 .scene-move { position: absolute; top: var(--scene-shift, 0px); left: min(0px, 100cqw - 640px); width: calc(1440 * var(--u)); height: calc(810 * var(--u)); will-change: transform; }
 .sea { position: absolute; inset: 0; background: var(--sea-image) 0 0 / 100% 100%; }
-.octopus { position: absolute; left: calc(640 * var(--u)); top: calc(340 * var(--u)); width: calc(125 * var(--u)); height: calc(120 * var(--u)); background: url("/static/img/beach/octo.png") 0 0 / 2400% 100% no-repeat; image-rendering: pixelated; }
+.octopus { position: absolute; left: calc(640 * var(--u)); top: calc(340 * var(--u)); width: calc(125 * var(--u)); height: calc(120 * var(--u)); background: url("/static/img/beach/octo.png") 14.815% 0 / 2800% 100% no-repeat; image-rendering: pixelated; }
 /* A passagem para a cor lisa: só quatro fileiras de quadradinhos, no fim do cenário. */
 .scene-edge { position: absolute; inset: auto 0 -1px; height: calc(30 * var(--u)); background: var(--back); mask: url("/static/img/scene-edge.png") 0 0 / calc(1440 * var(--u)) 100% repeat-x; }
 

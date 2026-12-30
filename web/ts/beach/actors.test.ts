@@ -5,7 +5,7 @@ import { ACTS, LOOP, WORKS } from "./acts.ts";
 import { actorsAt, type Stage } from "./actors.ts";
 import { castFor, unitFor, type Style } from "./cast.ts";
 import { layoutFor } from "./beach.ts";
-import { onStage, REST, roundTrip, TURN, walked } from "./route.ts";
+import { HOBBIES, HOBBY_FRAMES, poseAt, ROUND } from "./poses.ts";
 import { sheetOf, SPRITES, type SpriteName } from "./sprites.ts";
 
 /** Os tamanhos de cena que o CSS produz: largura, altura, até onde ela aparece e a altura da janela, quando ela é baixa. */
@@ -53,67 +53,52 @@ test("todo quadro usado existe na folha do personagem", () => {
   }
 });
 
-test("Octo e o caranguejo entram pelo alto, param, viram e saem por onde entraram, sem salto nem passar da borda", () => {
+test("Octo e o caranguejo ficam no lugar, inteiros e sem se encostar", () => {
   for (const scene of SCENES) {
     const [style, width] = scene;
-    const cast = castFor(style, width);
     const stage = stageFor(...scene);
-    for (const sprite of ["octo", "crab"] as const) {
-      const at = (frame: number, down = 0) => actorsAt(cast, stage, frame, down).find((actor) => actor.sprite === sprite)!;
-      const trip = roundTrip(cast);
-      const { late } = cast.routes.find((route) => route.sprite === sprite)!;
-      const time = (frame: number) => at(frame + late);
-      const xs = new Set<number>();
-      for (let frame = 0; frame < trip; frame += 0.5) {
-        const { x, y, ground } = at(frame);
-        xs.add(x);
-        assert.ok((ground + 2) * stage.pixel <= stage.height, `${scene}: ${sprite} em y ${y}`);
+    // Também com a página rolada.
+    for (const down of [0, 200]) {
+      const at = (frame: number) => actorsAt(castFor(style, width), stage, frame, down).filter(({ sprite }) => sprite === "octo" || sprite === "crab");
+      const place = (frame: number) => at(frame).map(({ sprite, x, y, ground }) => ({ sprite, x, y, ground }));
+      const first = place(0);
+      assert.equal(first.length, 2);
+      for (const { sprite, x, y, ground } of first) {
+        assert.ok(y >= 0 && (ground + 2) * stage.pixel <= stage.height, `${scene}: ${sprite} em y ${y}`);
         assert.ok(x >= 0 && (x + SPRITES[sprite].width) * stage.pixel <= width, `${scene}: ${sprite} em x ${x}`);
-        assert.ok((at(frame, 200).ground + 2) * stage.pixel <= stage.height, `${scene}: ${sprite} passa da borda na rolagem`);
-        const next = at(frame + 0.5);
-        assert.ok(Math.hypot(next.x - x, next.y - y) < 1, `${scene}: ${sprite} saltou`);
       }
-      assert.ok(xs.size > 50);
-      assert.deepEqual(at(trip), at(0));
-      // Fora da cena no começo e no fim, mesmo com a página rolada, e a volta passa pelos mesmos pontos da ida.
-      for (const down of [0, 200]) {
-        for (const frame of [0, onStage(cast.walk), trip - 1]) assert.ok(at(frame + late, down).ground < -2, `${scene}: ${sprite} aparece no alto`);
-      }
-      const stop = cast.walk + REST + TURN;
-      for (let frame = 0; frame < cast.walk; frame++) {
-        const [down, up] = [time(cast.walk - frame), time(stop + frame)];
-        assert.ok(Math.hypot(down.x - up.x, down.y - up.y) < 0.001, `${scene}: ${sprite} volta por outro caminho`);
-      }
-      // Desce de frente e sobe de costas.
-      const turned = sprite === "octo" ? 18 : 12;
-      assert.ok(time(cast.walk / 2).sheet < turned && time(stop + 5).sheet >= turned + 3);
+      const [one, other] = first;
+      const apart = (from: number, to: number, size: number, more: number) => (from < to ? to - from >= size : from - to >= more);
+      assert.ok(
+        apart(one.x, other.x, SPRITES[one.sprite].width, SPRITES[other.sprite].width) || apart(one.y, other.y, SPRITES[one.sprite].height, SPRITES[other.sprite].height),
+        `${scene}: os dois se encostam`,
+      );
+      for (let frame = 0; frame < ROUND; frame += 7) assert.deepEqual(place(frame), first);
     }
   }
 });
 
-test("a caminhada começa e termina devagar", () => {
-  assert.deepEqual([walked(0), walked(0.5), walked(1)], [0, 0.5, 1]);
-  for (let part = 0; part < 1; part += 0.01) assert.ok(walked(part + 0.01) > walked(part));
-  assert.ok(walked(0.05) < 0.01 && walked(0.95) > 0.99);
-});
-
-test("Octo e o caranguejo nunca se encostam", () => {
-  for (const scene of SCENES) {
-    const cast = castFor(scene[0], scene[1]);
-    const stage = stageFor(...scene);
-    for (let frame = 0; frame < roundTrip(cast); frame++) {
-      const actors = actorsAt(cast, stage, frame);
-      const octo = actors.find((actor) => actor.sprite === "octo");
-      const crab = actors.find((actor) => actor.sprite === "crab");
-      // Fora da cena, um pode estar no lugar do outro.
-      if (!octo || !crab || octo.ground < -2 || crab.ground < -2) continue;
-      const apart = Math.abs(octo.x + 25 - crab.x - 22) > 38 || Math.abs(octo.ground - crab.ground) > 28;
-      assert.ok(apart, `${scene}, quadro ${frame}`);
-    }
+test("cada um troca de passatempo, e nunca os dois fazem a mesma coisa", () => {
+  for (const beats of Object.values(HOBBIES)) {
+    assert.equal(beats.reduce((sum, [frames]) => sum + frames, 0), HOBBY_FRAMES);
+    // Pega e guarda o objeto com as mãos vazias, e nenhum desenho pula rápido demais.
+    assert.equal(beats[0][1], 0);
+    assert.ok(beats.every(([frames]) => frames >= 2));
   }
+  const seen = { octo: new Set<string>(), crab: new Set<string>() };
+  for (let frame = 0; frame < ROUND; frame++) {
+    const [octo, crab] = [poseAt("octo", frame), poseAt("crab", frame)];
+    assert.notEqual(octo.hobby, crab.hobby);
+    seen.octo.add(octo.hobby);
+    seen.crab.add(crab.hobby);
+  }
+  assert.deepEqual([seen.octo.size, seen.crab.size], [3, 3]);
+  assert.deepEqual(poseAt("octo", ROUND), poseAt("octo", 0));
+  // A cena parada, para quem prefere sem movimento: livro aberto e suco na mão.
+  assert.deepEqual([poseAt("octo", 0).sheet, poseAt("crab", 0).hobby], [4, "juice"]);
 });
 
-test("quem não anda fica inteiro na cena, e acima da folha", () => {
+test("os grupos ficam inteiros na cena e acima da folha", () => {
   for (const scene of SCENES) {
     const [style, width] = scene;
     const cast = castFor(style, width);
