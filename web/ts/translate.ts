@@ -9,7 +9,7 @@ const STORIES = ".lead, .news, .card, .next, .reading .article-head, .reading .a
 /** O que vem escrito da fonte. O que é do site já chega no idioma certo. */
 const TEXTS = "h1, :is(.news, .next) :is(h2, h3) a, .card h3 a, .summary, .detail, .article-text :is(h2, p, li, blockquote)";
 const MEMORY = "translations";
-/** Quem disse "Agora não" só é convidado de novo se trocar o idioma. */
+/** O idioma em que a pessoa fechou o recado do canto. */
 const REFUSED = "translation-refused";
 
 interface Part { place: HTMLElement; text: string; from: string }
@@ -83,22 +83,47 @@ async function translate(parts: Part[], to: string, mine: number): Promise<void>
   remember();
 }
 
-/** Pergunta antes de baixar o tradutor. O navegador só deixa baixar depois de um clique. */
-function offer(from: string, to: string): void {
-  if ($("#translation-offer") || sessionStorage.getItem(REFUSED) === to) return;
+/** O recado do canto. Fechado, ele só volta em outra visita ou se a pessoa trocar o idioma. */
+function openBox(message: string, to: string, close: string): { box: HTMLElement; text: HTMLElement; no: HTMLElement } | null {
+  if ($("#translation-offer") || sessionStorage.getItem(REFUSED) === to) return null;
   const box = document.createElement("div");
   box.id = "translation-offer";
   box.setAttribute("role", "status");
   const text = document.createElement("p");
-  text.textContent = t("Traduzir as notícias para o português? O navegador baixa o tradutor uma vez só, de graça.", "Translate the stories into English? The browser downloads the translator only once, for free.");
+  text.textContent = message;
+  const no = document.createElement("button");
+  no.type = "button";
+  no.className = "button soft small";
+  no.textContent = close;
+  no.addEventListener("click", () => {
+    sessionStorage.setItem(REFUSED, to);
+    box.remove();
+  });
+  box.append(text, no);
+  document.body.append(box);
+  return { box, text, no };
+}
+
+/** Diz por que as notícias continuam no idioma original. */
+function explain(to: string): void {
+  openBox(t(
+    "Este navegador não traduz as notícias, então elas ficam no idioma original. Para ler em português, abra o site no Chrome ou no Edge.",
+    "This browser cannot translate the stories, so they stay in their original language. To read them in English, open the site in Chrome or Edge.",
+  ), to, t("Entendi", "Got it"));
+}
+
+/** Pergunta antes de baixar o tradutor. O navegador só deixa baixar depois de um clique. */
+function offer(from: string, to: string): void {
+  const opened = openBox(t(
+    "Traduzir as notícias para o português? O navegador baixa o tradutor uma vez só, de graça.",
+    "Translate the stories into English? The browser downloads the translator only once, for free.",
+  ), to, t("Agora não", "Not now"));
+  if (!opened) return;
+  const { box, text, no } = opened;
   const yes = document.createElement("button");
   yes.type = "button";
   yes.className = "button small";
   yes.textContent = t("Traduzir", "Translate");
-  const no = document.createElement("button");
-  no.type = "button";
-  no.className = "button soft small";
-  no.textContent = t("Agora não", "Not now");
   yes.addEventListener("click", () => {
     yes.remove();
     text.textContent = t("Baixando o tradutor…", "Downloading the translator…");
@@ -112,12 +137,7 @@ function offer(from: string, to: string): void {
       no.textContent = t("Fechar", "Close");
     });
   });
-  no.addEventListener("click", () => {
-    sessionStorage.setItem(REFUSED, to);
-    box.remove();
-  });
-  box.append(text, yes, no);
-  document.body.append(box);
+  no.before(yes);
 }
 
 /** Traduz a página à vista. Sem tradutor no navegador, tudo fica no idioma original. */
@@ -125,7 +145,11 @@ export async function translatePage(): Promise<void> {
   const mine = ++turn;
   const to = t("pt", "en");
   const parts = partsToTranslate(to);
-  if (!parts.length || !("Translator" in globalThis)) return;
+  if (!parts.length) return;
+  if (!("Translator" in globalThis)) {
+    explain(to);
+    return;
+  }
   // Com dois idiomas no site, o que falta traduzir está todo no outro.
   const { from } = parts[0];
   const state = translators.has(`${from}-${to}`)
@@ -134,6 +158,7 @@ export async function translatePage(): Promise<void> {
   if (mine !== turn) return;
   if (state === "available") await translate(parts, to, mine);
   else if (state === "downloadable" || state === "downloading") offer(from, to);
+  else explain(to);
 }
 
 export function setUpTranslation(): void {
