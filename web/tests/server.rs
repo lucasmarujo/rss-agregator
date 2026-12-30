@@ -173,7 +173,7 @@ async fn unknown_page_answers_404() {
 
 #[tokio::test]
 async fn serves_static_files_only() {
-    let font = get("/static/fonts/Jersey25-Regular.woff2").await;
+    let font = get("/static/fonts/Barlow-ExtraBold.woff2").await;
     assert!(font.starts_with("HTTP/1.1 200 OK"), "fonte não encontrada");
     assert!(font.contains("content-type: font/woff2"), "tipo errado");
     for path in ["/static/../Cargo.toml", "/static/%2e%2e/Cargo.toml"] {
@@ -191,6 +191,15 @@ async fn manifest_lets_the_site_be_installed() {
     assert!(response.contains(&name), "faltou {name} em {response}");
     for icon in ["/static/img/icon-192.png", "/static/img/icon-512.png"] {
         assert!(response.contains(icon), "faltou {icon} em {response}");
+        assert!(get(icon).await.contains("content-type: image/png"));
+    }
+    // A aba do navegador usa o mesmo desenho.
+    for icon in [
+        "/static/img/icon-16.png",
+        "/static/img/hat-32.png",
+        "/static/img/icon-48.png",
+    ] {
+        assert!(get("/").await.contains(&format!("href=\"{icon}")));
         assert!(get(icon).await.contains("content-type: image/png"));
     }
 }
@@ -564,7 +573,15 @@ async fn news_without_a_photo_leave_no_empty_frame() {
 async fn pages_are_in_portuguese_until_someone_chooses() {
     let response = get("/").await;
     assert!(response.contains("<html lang=\"pt-BR\""), "{response}");
-    assert!(response.contains("Switch to English"), "{response}");
+    // O globo mostra os dois idiomas e marca o da página.
+    for option in [
+        "lang=\"pt-BR\" aria-pressed=\"true\">Português",
+        "lang=\"en\" aria-pressed=\"false\">English",
+    ] {
+        assert!(response.contains(option), "faltou {option}: {response}");
+    }
+    let english = get_in_english("/").await;
+    assert!(english.contains("lang=\"en\" aria-pressed=\"true\">English"));
 }
 
 #[tokio::test]

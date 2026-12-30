@@ -32,6 +32,12 @@
 .js .language { display: grid; }
 .language:hover svg { transform: scale(1.12); }
 :is(.home, [data-style="jornal"]) .language { margin-left: -14px; border: 2px solid; background: light-dark(rgb(255 249 236 / .9), rgb(23 23 27 / .8)); }
+/* As opções do globo. O JavaScript põe a caixa logo abaixo dele, sem passar da borda da tela. */
+.languages { position: absolute; inset: auto; width: 168px; margin: 0; padding: 6px; border: 2px solid var(--on-sand); background: var(--card); color: var(--text); }
+.languages button { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: var(--body-weight) 18px var(--font-body); cursor: pointer; }
+.languages button:hover { background: var(--button-soft); color: var(--on-button-soft); }
+.languages [aria-pressed="true"] { font-weight: 600; }
+.languages [aria-pressed="true"]::after { content: ""; width: 7px; height: 13px; margin: -4px 3px 0 0; border: solid var(--link); border-width: 0 3px 3px 0; transform: rotate(45deg); }
 /* Na água da Orla, a busca é a última aba do menu. */
 [data-style="orla"] .page .language { position: absolute; left: 212px; bottom: 1px; }
 [data-style="orla"] .page .top:has(.menu[hidden]) .language { position: static; margin: 16px 0 0 -11px; }
