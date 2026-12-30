@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use rss_agregator::feed::{Adapter, Validators};
-use rss_agregator::pipeline::Article;
+use rss_agregator::pipeline::{Article, Digest, Section};
 use rss_agregator::storage::{self, DueSource, NewSource, PageVisit, StorageError};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -70,7 +70,7 @@ fn creates_the_file_with_every_table_and_setting() {
 
     assert_eq!(pragma(&connection, "journal_mode"), "wal");
     assert_eq!(pragma(&connection, "foreign_keys"), "1");
-    assert_eq!(pragma(&connection, "user_version"), "12");
+    assert_eq!(pragma(&connection, "user_version"), "13");
 }
 
 #[test]
@@ -715,9 +715,19 @@ fn looks_again_for_the_summaries_it_did_not_look_for_before() {
 
     let connection = storage::open(&dir.database()).unwrap();
 
+    let summary = |id: i64| -> Option<String> {
+        connection
+            .query_row("SELECT summary FROM article WHERE id = ?1", [id], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    };
+    assert_eq!([1, 2].map(summary), [None, None]);
+    assert_eq!(summary(3).as_deref(), Some("https://example.com is down"));
+    // O resumo organizado ainda falta em todos, então as três páginas são abertas de novo.
     let mut waiting = incomplete(&connection);
     waiting.sort_unstable();
-    assert_eq!(waiting, [1, 2], "o artigo 3 já tem resumo");
+    assert_eq!(waiting, [1, 2, 3]);
 }
 
 #[test]
@@ -744,19 +754,21 @@ fn gives_up_on_a_page_after_three_failures() {
             without_summary,
         ],
     );
-    assert_eq!(incomplete(&connection), [3, 2, 1]);
+    // O artigo 4 tem tudo do feed, mas a página dele ainda não foi lida.
+    assert_eq!(incomplete(&connection), [3, 2, 1, 4]);
 
     storage::save_page(&connection, 3, &PageVisit::Failed).unwrap();
     assert_eq!(
         incomplete(&connection),
-        [2, 1, 3],
+        [2, 1, 4, 3],
         "quem falhou espera a vez"
     );
     let nothing = PageVisit::Opened {
         image: None,
         summary: None,
+        digest: None,
     };
-    for id in [1, 2] {
+    for id in [1, 2, 4] {
         storage::save_page(&connection, id, &nothing).unwrap();
     }
     for _ in 0..2 {
@@ -770,9 +782,14 @@ fn gives_up_on_a_page_after_three_failures() {
 fn completes_an_article_without_changing_what_the_feed_sent() {
     let dir = TempDir::new("complete");
     let mut connection = with_sources(&dir);
+    let digest = Digest {
+        sections: vec![(Section::Main, vec!["One point".into()])],
+        partial: true,
+    };
     let page = PageVisit::Opened {
         image: Some("https://example.com/page.jpg".into()),
         summary: Some("From the page".into()),
+        digest: Some(digest.clone()),
     };
     let read = |connection: &Connection, id: i64| -> (Option<String>, Option<String>) {
         connection
@@ -806,6 +823,9 @@ fn completes_an_article_without_changing_what_the_feed_sent() {
         (image.clone(), Some("From the page".into()))
     );
     assert_eq!(read(&connection, 2), (image, Some("Summary".into())));
+    let digest_of = |link| storage::article_digest(&connection, link).unwrap();
+    assert_eq!(digest_of("https://example.com/a"), Some(digest));
+    assert_eq!(digest_of("https://example.com/unknown"), None);
 
     // Nesta fonte a foto da página não serve, mas o resumo serve.
     connection
@@ -822,9 +842,24 @@ fn completes_an_article_without_changing_what_the_feed_sent() {
             },
         ],
     );
-    assert_eq!(incomplete(&connection), [3]);
     storage::save_page(&connection, 3, &page).unwrap();
     assert_eq!(read(&connection, 3), (None, Some("From the page".into())));
+}
+
+#[test]
+fn does_not_look_for_text_in_a_video() {
+    let dir = TempDir::new("video-pages");
+    let mut connection = with_sources(&dir);
+    connection
+        .execute("UPDATE source SET kind = 'youtube'", [])
+        .unwrap();
+    let without_image = Article {
+        image_url: None,
+        ..article("b", Some(NOW))
+    };
+    save(&mut connection, 1, &[article("a", Some(NOW))]);
+    save(&mut connection, 1, &[without_image]);
+    assert_eq!(incomplete(&connection), [2]);
 }
 
 #[test]

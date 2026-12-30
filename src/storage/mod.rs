@@ -38,7 +38,7 @@ pub use follows::{
     MAX_SOURCES, SavedSource, SourceChoices, change_source, follow_new_source, follow_source,
     pause_source, remove_source, use_source,
 };
-pub use pages::{IncompleteArticle, PageVisit, incomplete_articles, save_page};
+pub use pages::{IncompleteArticle, PageVisit, article_digest, incomplete_articles, save_page};
 pub use preferences::{pill_position, save_pill_position};
 pub use reading::{
     FollowedSource, FollowedTopic, ListedSource, ReadStory, ReadySource, StoryFilter,

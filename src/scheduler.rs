@@ -10,7 +10,7 @@ use rusqlite::Connection;
 use tokio::task::JoinSet;
 
 use crate::feed::{FeedError, Fetched, Fetcher, Validators, discover, youtube};
-use crate::pipeline::{Article, is_about_ai, page_summary};
+use crate::pipeline::{Article, is_about_ai, page_digest, page_summary};
 use crate::storage::{self, DueSource, IncompleteArticle, PageVisit, StorageError};
 
 const MINUTE: i64 = 60;
@@ -126,9 +126,10 @@ pub async fn run_due(
     }
 }
 
-/// Procura na página de cada notícia a foto e o resumo que o feed não mandou, para sempre.
+/// Lê a página de cada notícia uma vez, para sempre: monta o resumo organizado e procura a foto
+/// e a descrição que o feed não mandou.
 ///
-/// Só o site mostra os dois, então o desktop não chama isto. Pode rodar junto com [`run`].
+/// Só o site mostra isso, então o desktop não chama isto. Pode rodar junto com [`run`].
 pub async fn run_pages(fetcher: &Fetcher, connection: &RefCell<Connection>) {
     loop {
         match complete_articles(fetcher, connection).await {
@@ -145,9 +146,10 @@ pub async fn run_pages(fetcher: &Fetcher, connection: &RefCell<Connection>) {
 pub struct Found {
     pub images: usize,
     pub summaries: usize,
+    pub digests: usize,
 }
 
-/// Abre as páginas dos artigos mais novos em que falta algo e conta o que achou nelas.
+/// Abre as páginas dos artigos mais novos ainda não lidos e conta o que achou nelas.
 pub async fn complete_articles(
     fetcher: &Fetcher,
     connection: &RefCell<Connection>,
@@ -166,9 +168,15 @@ pub async fn complete_articles(
         match running.join_next().await {
             None => return Ok(found),
             Some(Ok((article_id, visit))) => {
-                if let PageVisit::Opened { image, summary } = &visit {
+                if let PageVisit::Opened {
+                    image,
+                    summary,
+                    digest,
+                } = &visit
+                {
                     found.images += usize::from(image.is_some());
                     found.summaries += usize::from(summary.is_some());
+                    found.digests += usize::from(digest.is_some());
                 }
                 storage::save_page(&connection.borrow(), article_id, &visit)?;
             }
@@ -181,6 +189,7 @@ async fn visit_page(fetcher: &Fetcher, article: &IncompleteArticle) -> PageVisit
     let nothing = PageVisit::Opened {
         image: None,
         summary: None,
+        digest: None,
     };
     let Ok(url) = Url::parse(&article.link) else {
         return nothing;
@@ -188,13 +197,17 @@ async fn visit_page(fetcher: &Fetcher, article: &IncompleteArticle) -> PageVisit
     match fetcher.fetch(&url, &Validators::default()).await {
         Ok(Fetched::Content { bytes, url, .. }) => {
             let html = String::from_utf8_lossy(&bytes);
+            let summary = page_summary(
+                discover::page_summary(&html).as_deref(),
+                &html,
+                &article.title,
+            );
+            // O site mostra a descrição do feed e, sem ela, a da página.
+            let shown = article.summary.as_deref().or(summary.as_deref());
             PageVisit::Opened {
                 image: discover::page_image(&html, &url).map(String::from),
-                summary: page_summary(
-                    discover::page_summary(&html).as_deref(),
-                    &html,
-                    &article.title,
-                ),
+                digest: page_digest(&html, &article.title, shown),
+                summary,
             }
         }
         Ok(Fetched::NotModified) | Err(FeedError::BlockedAddress | FeedError::TooLarge) => nothing,

@@ -1,6 +1,7 @@
 //! Processamento dos itens: limpeza, repetidas, temas e nota.
 
 mod article;
+mod digest;
 mod link;
 mod page;
 mod preview;
@@ -12,6 +13,7 @@ mod text;
 mod topic;
 
 pub use article::Article;
+pub use digest::{Digest, Section, page_digest};
 pub use page::page_summary;
 pub use preview::{Preview, preview};
 pub use score::{MIN_COUNTED_SCORE, SUMMARY_PENALTY, Score, Signals};

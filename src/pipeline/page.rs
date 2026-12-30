@@ -25,7 +25,11 @@ pub fn page_summary(announced: Option<&str>, html: &str, title: &str) -> Option<
         .and_then(|text| clean(text, title))
         .filter(|text| !SLOGANS.iter().any(|slogan| text.starts_with(slogan)));
     announced.or_else(|| {
-        paragraphs(html)
+        pieces(html)
+            .filter_map(|piece| match piece {
+                Piece::Paragraph(html) => Some(html),
+                Piece::Heading(_) | Piece::Item(_) => None,
+            })
             .filter_map(|paragraph| clean(paragraph, title))
             .find(|text| text.chars().count() >= MIN_PARAGRAPH)
     })
@@ -38,11 +42,20 @@ fn clean(html: &str, title: &str) -> Option<String> {
     (readable && says_more(&summary, title)).then_some(summary)
 }
 
-/// Os parágrafos da notícia, a partir do título dela na parte principal da página.
+/// Um pedaço do texto da notícia, ainda com as marcas de HTML de dentro dele.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Piece<'a> {
+    Heading(&'a str),
+    Paragraph(&'a str),
+    /// Um item de lista sem parágrafos dentro.
+    Item(&'a str),
+}
+
+/// Os pedaços da notícia, a partir do título dela na parte principal da página.
 ///
 /// Sem parte principal, nenhum: o começo de uma página qualquer costuma ser menu ou aviso.
 /// Só `<article>` não basta para achar o texto, porque alguns sites marcam assim cada comentário.
-fn paragraphs(html: &str) -> impl Iterator<Item = &str> {
+pub(super) fn pieces(html: &str) -> impl Iterator<Item = Piece<'_>> {
     let from = |html: &'_ str, names: &[&str]| {
         html.match_indices('<')
             .map(|(at, _)| at)
@@ -57,7 +70,29 @@ fn paragraphs(html: &str) -> impl Iterator<Item = &str> {
                 let inside = &rest[text::tag_end(rest)?..];
                 let (paragraph, after) = inside.split_at(text::closing_tag(inside, 0, "p")?);
                 rest = after;
-                return Some(paragraph);
+                return Some(Piece::Paragraph(paragraph));
+            }
+            if let Some(name) = ["h2", "h3"].into_iter().find(|name| opens(rest, name)) {
+                let inside = &rest[text::tag_end(rest)?..];
+                let (heading, after) = inside.split_at(text::closing_tag(inside, 0, name)?);
+                rest = after;
+                return Some(Piece::Heading(heading));
+            }
+            if opens(rest, "li") {
+                let inside = &rest[text::tag_end(rest)?..];
+                // O `</li>` pode faltar, e então o item vai até a próxima marca destas.
+                let end = inside.match_indices('<').map(|(at, _)| at).find(|at| {
+                    let tag = &inside[*at..];
+                    ["p", "ul", "ol", "li", "/li", "/ul", "/ol"]
+                        .iter()
+                        .any(|name| opens(tag, name))
+                })?;
+                let (item, after) = inside.split_at(end);
+                rest = after;
+                if item.trim().is_empty() {
+                    continue;
+                }
+                return Some(Piece::Item(item));
             }
             rest = match ASIDE.iter().find(|name| opens(rest, name)) {
                 Some(name) => &rest[text::closing_tag(rest, 0, name)?..],
