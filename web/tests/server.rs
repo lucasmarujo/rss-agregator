@@ -586,11 +586,13 @@ async fn pages_are_in_portuguese_until_someone_chooses() {
     for option in [
         "lang=\"pt-BR\" aria-pressed=\"true\">Português",
         "lang=\"en\" aria-pressed=\"false\">English",
+        "<span aria-hidden=\"true\">PT</span>",
     ] {
         assert!(response.contains(option), "faltou {option}: {response}");
     }
     let english = get_in_english("/").await;
     assert!(english.contains("lang=\"en\" aria-pressed=\"true\">English"));
+    assert!(english.contains("<span aria-hidden=\"true\">EN</span>"));
 }
 
 #[tokio::test]

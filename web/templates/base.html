@@ -36,6 +36,7 @@
     </form>
     <button class="language" id="language" type="button" popovertarget="languages" title="{{ crate::t("Idioma", "Language") }}" aria-label="{{ crate::t("Idioma: português", "Language: English") }}">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 0c-5 5.5-5 13.5 0 19m0-19c5 5.5 5 13.5 0 19M3 9h18M3 15h18" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <span aria-hidden="true">{{ crate::t("PT", "EN") }}</span>
     </button>
     <div class="languages" id="languages" popover role="group" aria-label="{{ crate::t("Idioma", "Language") }}">
       <button type="button" value="pt" lang="pt-BR" aria-pressed="{{ crate::t("true", "false") }}">Português</button>

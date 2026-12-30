@@ -7,7 +7,7 @@
   .reading :is(.top, .sheet) { display: contents; }
   .reading .logo { grid-area: 1 / 1; position: relative; z-index: 2; justify-self: start; margin: 30px 0 0 56px; color: var(--on-water); font-size: 57.5px; line-height: 63px; }
   .reading .menu { grid-area: 3 / 1; place-self: start; position: relative; z-index: 2; margin: 28px 0 48px 56px; color: var(--on-water); }
-  .reading .language { grid-area: 3 / 1; place-self: start; z-index: 2; margin: 300px 0 0 268px; color: var(--on-water); }
+  .reading .language { grid-area: 3 / 1; place-self: start; z-index: 2; margin: 352px 0 48px 45px; color: var(--on-water); }
   .folio { grid-area: 2 / 1; position: relative; z-index: 2; margin-left: 56px; color: var(--on-water); }
   .story { grid-area: 1 / 2 / 4 / 3; max-width: 940px; margin-left: 220px; padding: 44px 72px 72px 0; }
   .back { display: inline-block; margin: 35px 0 0; font-weight: 600; line-height: 23px; }
