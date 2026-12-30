@@ -5,8 +5,8 @@ export component Tray inherits SystemTrayIcon {
     callback open-sources;
     callback quit;
 
-    // O desenho de 16 ocupa o quadro todo; o de 32 tem margem e ficaria pequeno aqui.
-    icon: @image-url("../web/static/img/hat-16.png");
+    // O desenho de 16 não tem margem: ocupa a largura toda, como os vizinhos.
+    icon: @image-url("../web/static/img/icon-16.png");
     tooltip: "Wave Tech";
     clicked => {
         root.toggle-pill();
