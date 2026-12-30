@@ -10,6 +10,8 @@ export interface Cast {
   pixel: (unit: number) => number;
   /** `besideButton`: anda para a direita quando o botão da manchete chega perto do primeiro do grupo. */
   groups: readonly { act: keyof typeof ACTS; at: Point; from: From; besideButton?: boolean }[];
+  /** Quantos quadros quem anda na areia leva para descer. Os dois usam o mesmo tempo, para nunca se encontrarem. */
+  walk: number;
   routes: readonly (Route & { along: From })[];
 }
 
@@ -26,24 +28,10 @@ const ORLA_WIDE: Cast = {
     { act: "muse", at: [232, 318], from: "left", besideButton: true },
     { act: "dots", at: [95, 320], from: "left", besideButton: true },
   ],
+  walk: 132,
   routes: [
-    {
-      sprite: "octo", along: "left", enter: -177, from: [171, -7],
-      legs: [
-        { to: [259, 149], frames: 86 }, { rest: "read", frames: 47 },
-        { to: [332, 247], frames: 54 }, { rest: "read", frames: 36 },
-        { to: [408, 375], frames: 65 },
-      ],
-    },
-    {
-      // Passa entre Octo e a água.
-      sprite: "crab", along: "shore", enter: -50, from: [146, -7],
-      legs: [
-        { to: [194, 134], frames: 54 }, { rest: "look", frames: 24 },
-        { to: [252, 215], frames: 32 }, { rest: "news", frames: 35 },
-        { to: [377, 374], frames: 47 },
-      ],
-    },
+    { sprite: "octo", along: "left", from: [262, 96], to: [332, 247], rests: ["read", "read"], late: 0 },
+    { sprite: "crab", along: "shore", from: [181, 96], to: [252, 215], rests: ["look", "news"], late: 10 },
   ],
 };
 
@@ -54,30 +42,20 @@ const ORLA_MEDIUM: Cast = {
     { act: "builders", at: [12, 92], from: "left" },
     { act: "dots", at: [6, 174], from: "left" },
   ],
+  walk: 84,
   routes: [
-    {
-      sprite: "octo", along: "shore", enter: -80, from: [106, -6],
-      legs: [{ to: [163, 104], frames: 66 }, { rest: "read", frames: 60 }, { to: [232, 246], frames: 78 }],
-    },
-    {
-      sprite: "crab", along: "shore", enter: 72, from: [106, -6],
-      legs: [{ to: [154, 90], frames: 44 }, { rest: "news", frames: 46 }, { to: [232, 246], frames: 60 }],
-    },
+    { sprite: "octo", along: "shore", from: [165, 105], to: [208, 186], rests: ["read", "read"], late: 0 },
+    { sprite: "crab", along: "shore", from: [132, 40], to: [165, 110], rests: ["look", "news"], late: 10 },
   ],
 };
 
 const ORLA_SMALL: Cast = {
   pixel: () => 1.5,
   groups: [],
+  walk: 84,
   routes: [
-    {
-      sprite: "octo", along: "shore", enter: -80, from: [176, -6],
-      legs: [{ to: [218, 112], frames: 66 }, { rest: "read", frames: 60 }, { to: [264, 262], frames: 84 }],
-    },
-    {
-      sprite: "crab", along: "shore", enter: 72, from: [176, -6],
-      legs: [{ to: [212, 96], frames: 44 }, { rest: "news", frames: 46 }, { to: [264, 262], frames: 66 }],
-    },
+    { sprite: "octo", along: "shore", from: [216, 105], to: [243, 195], rests: ["read", "read"], late: 0 },
+    { sprite: "crab", along: "shore", from: [192, 40], to: [218, 115], rests: ["look", "news"], late: 10 },
   ],
 };
 
@@ -89,19 +67,10 @@ const JORNAL_WIDE: Cast = {
     { act: "muse", at: [74, 179], from: "shore" },
     { act: "dots", at: [14, 177], from: "left" },
   ],
+  walk: 108,
   routes: [
-    {
-      sprite: "octo", along: "shore", enter: -85, from: [122, -5],
-      legs: [{ to: [213, 115], frames: 72 }, { rest: "read", frames: 62 }, { to: [304, 238], frames: 74 }],
-    },
-    {
-      sprite: "crab", along: "left", enter: -70, from: [-24, 92],
-      legs: [
-        { to: [70, 98], frames: 56 }, { rest: "look", frames: 30 },
-        { to: [150, 92], frames: 48 }, { rest: "news", frames: 50 },
-        { to: [-24, 98], frames: 96 },
-      ],
-    },
+    { sprite: "octo", along: "shore", from: [199, 98], to: [250, 170], rests: ["read", "read"], late: 0 },
+    { sprite: "crab", along: "left", from: [30, 92], to: [150, 96], rests: ["look", "news"], late: 10 },
   ],
 };
 
@@ -112,30 +81,20 @@ const JORNAL_MEDIUM: Cast = {
     { act: "builders", at: [12, 78], from: "left" },
     { act: "dots", at: [6, 160], from: "left" },
   ],
+  walk: 72,
   routes: [
-    {
-      sprite: "octo", along: "shore", enter: -80, from: [112, -6],
-      legs: [{ to: [168, 92], frames: 60 }, { rest: "read", frames: 62 }, { to: [232, 222], frames: 78 }],
-    },
-    {
-      sprite: "crab", along: "shore", enter: 72, from: [112, -6],
-      legs: [{ to: [159, 78], frames: 40 }, { rest: "news", frames: 48 }, { to: [232, 222], frames: 62 }],
-    },
+    { sprite: "octo", along: "shore", from: [170, 96], to: [204, 162], rests: ["read", "read"], late: 0 },
+    { sprite: "crab", along: "shore", from: [138, 40], to: [166, 92], rests: ["look", "news"], late: 10 },
   ],
 };
 
 const JORNAL_SMALL: Cast = {
   pixel: () => 1.5,
   groups: [],
+  walk: 72,
   routes: [
-    {
-      sprite: "octo", along: "shore", enter: -80, from: [184, -6],
-      legs: [{ to: [222, 100], frames: 62 }, { rest: "read", frames: 60 }, { to: [262, 236], frames: 82 }],
-    },
-    {
-      sprite: "crab", along: "shore", enter: 72, from: [184, -6],
-      legs: [{ to: [216, 84], frames: 40 }, { rest: "news", frames: 48 }, { to: [262, 236], frames: 66 }],
-    },
+    { sprite: "octo", along: "shore", from: [221, 98], to: [245, 180], rests: ["read", "read"], late: 0 },
+    { sprite: "crab", along: "shore", from: [201, 40], to: [222, 100], rests: ["look", "news"], late: 10 },
   ],
 };
 

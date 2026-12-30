@@ -3,7 +3,7 @@ import { hash } from "./noise.ts";
 /** As bordas da cena que ficam no meio da página, em linhas do canvas. Onde não há corte aparente, a borda é null. */
 export interface Edges { top: number | null; bottom: number | null }
 
-/** Em quantas linhas o personagem se desfaz, antes de chegar na borda. */
+/** Em quantas linhas o desenho se desfaz, antes de chegar na borda. */
 const BAND = 34;
 
 /** Quanto sobra do desenho numa linha: 1 inteiro, 0 nada. */

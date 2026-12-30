@@ -1,7 +1,6 @@
 import { ACTS, LOOP, WORK_SHEETS, workAt, type Step } from "./acts.ts";
 import type { Cast } from "./cast.ts";
-import { drawFading, type Edges } from "./fade.ts";
-import { extraFrames, poseOn, type Route } from "./route.ts";
+import { poseOn } from "./route.ts";
 import { sheetOf, SPRITES, type Mode, type Sheets, type SpriteName } from "./sprites.ts";
 
 /** Quadros por segundo dos personagens. */
@@ -27,7 +26,7 @@ export interface Stage {
   indent: number;
 }
 
-/** Um personagem neste quadro. x e y são o canto de cima, em pixels do desenho. */
+/** Um personagem neste quadro. x e y são o canto de cima, em pixels do desenho. Quem anda pode estar entre dois pixels. */
 export interface Actor { sprite: SpriteName; sheet: number; x: number; y: number; ground: number }
 
 /** A mudança que vale neste quadro: a última que já começou. */
@@ -35,7 +34,7 @@ const stepAt = (steps: readonly Step[], frame: number) => steps.findLast((step) 
 
 /**
  * Quem está em cena num quadro, do fundo para a frente. `down` é quanto a areia já desceu com a rolagem.
- * Quem caminha desce junto e sai pela borda. Quem fica no lugar para antes dela, para não aparecer cortado.
+ * Todos param antes da borda, para ninguém aparecer cortado.
  */
 export function actorsAt(cast: Cast, stage: Stage, frame: number, down = 0): Actor[] {
   const { pixel } = stage;
@@ -44,64 +43,55 @@ export function actorsAt(cast: Cast, stage: Stage, frame: number, down = 0): Act
   const height = stage.height / pixel + rise;
   const start = { left: Math.round(stage.indent / pixel), shore: Math.round(stage.shore / pixel) };
   const actors: Actor[] = [];
+  /** Quanto dá para descer sem passar da borda. */
+  const room = (lowest: number) => Math.min(down, Math.max(0, Math.floor(height) - 3 - lowest));
 
   const beside = cast.groups.filter((group) => group.besideButton).map((group) => group.at[0]);
   const push = Math.max(0, Math.ceil((stage.button + 12) / pixel) - start.left - Math.min(...beside));
   for (const { act, at, from, besideButton } of cast.groups) {
     const x = start[from] + at[0] + (besideButton ? push : 0);
     const lowest = Math.max(...ACTS[act].map(({ ground }) => at[1] + ground));
-    const y = at[1] + Math.min(down, Math.max(0, Math.floor(height) - 3 - lowest)) - rise;
+    const y = at[1] + room(lowest) - rise;
     for (const { sprite, ground, steps } of ACTS[act]) {
       const [, sheet, stepX, stepY, floor = ground] = stepAt(steps, frame % LOOP);
-      const drawing = sprite === "sand" ? sheet + workAt(frame) * WORK_SHEETS : sheet;
+      const drawing = sprite === "sand" ? sheet + workAt(Math.floor(frame)) * WORK_SHEETS : sheet;
       actors.push({ sprite, sheet: drawing, x: x + stepX, y: y + stepY, ground: y + floor });
     }
   }
 
-  const loop = LOOP + Math.max(...cast.routes.map((route) => extraFrames(route, height)));
   for (const route of cast.routes) {
-    const pose = walkerAt(route, frame, loop, height);
-    if (!pose) continue;
-    const ground = pose.y + down - rise;
+    const pose = poseOn(route, cast.walk, frame);
+    const ground = pose.y + room(route.to[1]) - rise;
     const { width, height: tall } = SPRITES[route.sprite];
-    actors.push({ sprite: route.sprite, sheet: pose.sheet, x: start[route.along] + pose.x - width / 2, y: ground - tall + 1, ground });
+    // Nas telas mais estreitas, a areia encosta na borda.
+    const x = Math.max(0, start[route.along] + pose.x - width / 2);
+    actors.push({ sprite: route.sprite, sheet: pose.sheet, x, y: ground - tall + 1, ground });
   }
   return actors.sort((a, b) => a.ground - b.ground);
 }
 
-const walkerAt = (route: Route, frame: number, loop: number, height: number) =>
-  poseOn(route, (((frame - route.enter) % loop) + loop) % loop, height);
-
-const walks = (sprite: SpriteName) => sprite === "octo" || sprite === "crab";
-
-/** Desenha quem está na areia. Cada pixel do canvas é um pixel do desenho, e o CSS amplia sem borrar. */
-export function drawActors(context: CanvasRenderingContext2D, sheets: Sheets, actors: readonly Actor[], mode: Mode, edges: Edges): void {
-  for (const actor of actors) if (!walks(actor.sprite)) drawShadow(context, actor, mode, actor.x, actor.y);
-  for (const actor of actors) {
-    const { sprite, sheet, x, y } = actor;
+/** Desenha quem está na areia. `scale` é quantos pixels do canvas vale um pixel do desenho. */
+export function drawActors(context: CanvasRenderingContext2D, sheets: Sheets, actors: readonly Actor[], mode: Mode, scale: number): void {
+  for (const actor of actors) drawShadow(context, actor, mode, scale);
+  for (const { sprite, sheet, x, y } of actors) {
     const { width, height } = SPRITES[sprite];
     const image = sheets.get(sheetOf(sprite, mode))!;
-    if (!walks(sprite)) {
-      context.drawImage(image, sheet * width, 0, width, height, x, y, width, height);
-      continue;
-    }
-    // Quem atravessa a cena some com a própria sombra, que passa um pouco dos pés.
-    drawFading(context, edges, x, y, width, height + 4, (at) => {
-      drawShadow(at, actor, mode, 0, 0);
-      at.drawImage(image, sheet * width, 0, width, height, 0, 0, width, height);
-    });
+    context.drawImage(image, sheet * width, 0, width, height, Math.round(x * scale), Math.round(y * scale), Math.round(width * scale), Math.round(height * scale));
   }
 }
 
-/** A sombra do personagem, com o canto de cima dele desenhado em left, top. */
-function drawShadow(context: CanvasRenderingContext2D, { sprite, y, ground }: Actor, mode: Mode, left: number, top: number): void {
+function drawShadow(context: CanvasRenderingContext2D, { sprite, x, y, ground }: Actor, mode: Mode, scale: number): void {
   const { width, shadow } = SPRITES[sprite];
   // Quanto mais alta a bola, menor a sombra dela.
   const size = sprite === "ball" ? shadow * (1 - Math.min(0.7, Math.max(0, ground - y - 8) / 100)) : shadow;
   if (!size) return;
   context.fillStyle = SHADOWS[mode];
+  const middle = Math.round((x + width / 2) * scale);
+  const top = Math.round((ground - 2) * scale);
   SHADOW_ROWS.forEach((part, row) => {
-    const half = Math.max(1, Math.round((size * part) / 2));
-    context.fillRect(Math.round(left + width / 2) - half, top + ground - y - 2 + row, half * 2, 1);
+    const half = Math.round(Math.max(1, Math.round((size * part) / 2)) * scale);
+    // Cada faixa começa onde a de cima acaba, sem fresta.
+    const from = Math.round(row * scale);
+    context.fillRect(middle - half, top + from, half * 2, Math.round((row + 1) * scale) - from);
   });
 }

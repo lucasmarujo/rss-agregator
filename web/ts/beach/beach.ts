@@ -8,6 +8,8 @@ import { loadSheets, type Mode } from "./sprites.ts";
 import { buildWorld } from "./world.ts";
 
 const FRAME = 1000 / 10;
+/** Os personagens são redesenhados mais vezes que o mar, para andarem sem trancos. */
+const CROWD_FRAME = 1000 / 30;
 /** Coluna da arte em que a areia livre acaba e começa a parte que a espuma molha, em quadradinhos. */
 const SAND_END = 76;
 /** Até que coluna da arte a espuma chega, na altura das abas, quando a onda sobe. A cada duas linhas que a arte sobe, ela chega uma coluna depois. */
@@ -88,12 +90,12 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   let time = STILL_TIME;
   /** O relógio dos personagens anda entre um quadro do mar e outro. */
   let clock = 0;
-  let shown = -1;
+  let crowdDrawn = 0;
   let shifts = "";
   const pointer = { x: -99, y: -99, force: 0 };
   const floor = scene.querySelector<HTMLElement>(".scene-floor");
   const styleNow = (): Style => (root.dataset.style === "jornal" ? "jornal" : "orla");
-  const sizeNow = () => `${scene.clientWidth} ${scene.clientHeight} ${floor?.offsetTop} ${styleNow()} ${Object.values(heroNow())}`;
+  const sizeNow = () => `${scene.clientWidth} ${scene.clientHeight} ${floor?.offsetTop} ${styleNow()} ${devicePixelRatio} ${Object.values(heroNow())}`;
   /** O tamanho do texto da Orla e quanto ele subiu, que o CSS calcula pela altura da janela. */
   function heroNow() {
     const styles = getComputedStyle(scene);
@@ -124,10 +126,11 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
       width: scene.clientWidth, height: free, shore: offsetX * cell, button: layout.fadeTop ? 0 : inside(".lead .button"),
       pixel, rise, indent: 72 * (full - unit),
     };
-    crowd.width = Math.ceil(stage.width / pixel);
-    crowd.height = Math.ceil(height / pixel);
-    crowd.style.width = `${crowd.width * pixel}px`;
-    crowd.style.height = `${crowd.height * pixel}px`;
+    // Um ponto do canvas por ponto da tela: quem anda pode parar entre dois pixels do desenho.
+    crowd.width = Math.ceil(stage.width * devicePixelRatio);
+    crowd.height = Math.ceil(height * devicePixelRatio);
+    crowd.style.width = `${crowd.width / devicePixelRatio}px`;
+    crowd.style.height = `${crowd.height / devicePixelRatio}px`;
     paint();
   }
 
@@ -175,7 +178,10 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     const { cell } = layout;
     const { pixel } = stage;
     const { sandShift, seaShift } = moment();
-    shown = calm.matches ? STILL_FRAME : Math.floor(clock * ACTOR_RATE);
+    const scale = pixel * devicePixelRatio;
+    crowdDrawn = performance.now();
+    crowdContext!.resetTransform();
+    crowdContext!.imageSmoothingEnabled = false;
     crowdContext!.clearRect(0, 0, crowd.width, crowd.height);
     // O tempo dela é o do último quadro do mar, para as duas se mexerem no mesmo instante.
     const ride = rideAt(time, art, layout, stage.height / cell);
@@ -185,9 +191,13 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
       top: layout.fadeTop ? 0 : null,
       bottom: stage.height < scene.clientHeight ? null : Math.floor(stage.height / pixel),
     };
-    drawFading(crowdContext!, edges, Math.round((ride.x * cell) / pixel) - board[0], Math.round(((ride.y + seaShift) * cell) / pixel) - board[1],
-      width, height, (at) => at.drawImage(hermes, surfingSheet(time) * width, 0, width, height, 0, 0, width, height));
-    drawActors(crowdContext!, sheets, actorsAt(cast, stage, shown, Math.round((sandShift * cell) / pixel)), mode, edges);
+    const x = Math.round((ride.x * cell) / pixel) - board[0];
+    const y = Math.round(((ride.y + seaShift) * cell) / pixel) - board[1];
+    crowdContext!.setTransform(scale, 0, 0, scale, Math.round(x * scale) - x * scale, Math.round(y * scale) - y * scale);
+    drawFading(crowdContext!, edges, x, y, width, height, (at) => at.drawImage(hermes, surfingSheet(time) * width, 0, width, height, 0, 0, width, height));
+    crowdContext!.resetTransform();
+    const frame = calm.matches ? STILL_FRAME : clock * ACTOR_RATE;
+    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, Math.round((sandShift * cell) / pixel)), mode, scale);
   }
 
   // O relógio só anda com a praia à vista.
@@ -209,7 +219,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     } else {
       const next = moment();
       if (old || shifts !== `${next.sandShift} ${next.seaShift}`) draw();
-      else if (shown !== Math.floor(clock * ACTOR_RATE)) drawCrowd();
+      else if (now - crowdDrawn >= CROWD_FRAME - 4) drawCrowd();
     }
   };
   const update = () => {
