@@ -1,9 +1,8 @@
-import { ACTOR_RATE, actorsAt, drawActors, type Stage } from "./actors.ts";
+import { ACTOR_RATE, actorsAt, drawActors, stillFrame, type Stage } from "./actors.ts";
 import { loadArt, type Art } from "./art.ts";
 import { castFor, unitFor, type Cast, type Style } from "./cast.ts";
 import { drawFading, type Edges } from "./fade.ts";
 import { HERMES, loadHermes, rideAt, surfingSheet } from "./hermes.ts";
-import { STILL_FRAME } from "./poses.ts";
 import { Sea, type Palette, type Picture } from "./sea.ts";
 import { loadSheets, type Mode } from "./sprites.ts";
 import { buildWorld } from "./world.ts";
@@ -190,8 +189,8 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     crowdContext!.setTransform(scale, 0, 0, scale, Math.round(x * scale) - x * scale, Math.round(y * scale) - y * scale);
     drawFading(crowdContext!, edges, x, y, width, height, (at) => at.drawImage(hermes, surfingSheet(time) * width, 0, width, height, 0, 0, width, height));
     crowdContext!.resetTransform();
-    const frame = calm.matches ? STILL_FRAME : clock * ACTOR_RATE;
-    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, (sandShift * cell) / pixel), mode, scale);
+    const frame = calm.matches ? stillFrame(cast) : clock * ACTOR_RATE;
+    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, (sandShift * cell) / pixel), mode, scale, { top: edges.top, bottom: null });
   }
 
   // O relógio só anda com a praia à vista.

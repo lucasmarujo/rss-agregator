@@ -1,5 +1,5 @@
 import type { ACTS } from "./acts.ts";
-import type { Reader } from "./poses.ts";
+import type { Entrance, Reader } from "./poses.ts";
 
 /** Onde os pés tocam o chão, em pixels do desenho. */
 type Point = readonly [x: number, y: number];
@@ -12,8 +12,8 @@ export interface Cast {
   /** Quantos pixels da tela vale um pixel do desenho. `unit` é o tamanho do texto da cena: 1 numa tela de 1440px. */
   pixel: (unit: number) => number;
   groups: readonly { act: keyof typeof ACTS; at: Point; from: From }[];
-  /** Octo e o caranguejo. Aqui o x é o meio do personagem. */
-  readers: readonly { sprite: Reader; at: Point; from: From }[];
+  /** Octo e o caranguejo: onde param e como entram. Aqui o x é o meio do personagem. */
+  readers: readonly { sprite: Reader; at: Point; from: From; entrance: Entrance }[];
 }
 
 const wide = (size: number) => (unit: number) => size * unit;
@@ -30,8 +30,8 @@ const ORLA_WIDE: Cast = {
     { act: "dots", at: [70, 320], from: "left" },
   ],
   readers: [
-    { sprite: "octo", at: [332, 247], from: "left" },
-    { sprite: "crab", at: [252, 215], from: "shore" },
+    { sprite: "octo", at: [332, 247], from: "left", entrance: { from: 224, walk: 120, late: 0 } },
+    { sprite: "crab", at: [252, 215], from: "shore", entrance: { from: 122, walk: 100, late: 45 } },
   ],
 };
 
@@ -43,8 +43,8 @@ const ORLA_MEDIUM: Cast = {
     { act: "dots", at: [6, 174], from: "left" },
   ],
   readers: [
-    { sprite: "octo", at: [208, 186], from: "shore" },
-    { sprite: "crab", at: [165, 110], from: "shore" },
+    { sprite: "octo", at: [208, 186], from: "shore", entrance: { from: 108, walk: 96, late: 0 } },
+    { sprite: "crab", at: [165, 110], from: "shore", entrance: { from: 111, walk: 72, late: 56 } },
   ],
 };
 
@@ -52,8 +52,8 @@ const ORLA_SMALL: Cast = {
   pixel: () => 1.5,
   groups: [],
   readers: [
-    { sprite: "octo", at: [243, 195], from: "shore" },
-    { sprite: "crab", at: [218, 115], from: "shore" },
+    { sprite: "octo", at: [243, 195], from: "shore", entrance: { from: 183, walk: 96, late: 0 } },
+    { sprite: "crab", at: [218, 115], from: "shore", entrance: { from: 177, walk: 72, late: 56 } },
   ],
 };
 
@@ -66,8 +66,8 @@ const JORNAL_WIDE: Cast = {
     { act: "dots", at: [6, 177], from: "left" },
   ],
   readers: [
-    { sprite: "octo", at: [250, 170], from: "shore" },
-    { sprite: "crab", at: [150, 98], from: "left" },
+    { sprite: "octo", at: [250, 170], from: "shore", entrance: { from: 128, walk: 90, late: 0 } },
+    { sprite: "crab", at: [150, 98], from: "left", entrance: { from: 104, walk: 72, late: 55 } },
   ],
 };
 
@@ -79,8 +79,8 @@ const JORNAL_MEDIUM: Cast = {
     { act: "dots", at: [6, 160], from: "left" },
   ],
   readers: [
-    { sprite: "octo", at: [204, 162], from: "shore" },
-    { sprite: "crab", at: [166, 92], from: "shore" },
+    { sprite: "octo", at: [204, 162], from: "shore", entrance: { from: 118, walk: 88, late: 0 } },
+    { sprite: "crab", at: [166, 92], from: "shore", entrance: { from: 114, walk: 64, late: 62 } },
   ],
 };
 
@@ -88,8 +88,8 @@ const JORNAL_SMALL: Cast = {
   pixel: () => 1.5,
   groups: [],
   readers: [
-    { sprite: "octo", at: [245, 180], from: "shore" },
-    { sprite: "crab", at: [222, 100], from: "shore" },
+    { sprite: "octo", at: [245, 180], from: "shore", entrance: { from: 191, walk: 92, late: 0 } },
+    { sprite: "crab", at: [222, 100], from: "shore", entrance: { from: 186, walk: 66, late: 62 } },
   ],
 };
 
