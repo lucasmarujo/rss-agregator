@@ -5,7 +5,7 @@ import { ACTS, LOOP, WORKS } from "./acts.ts";
 import { actorsAt, type Stage } from "./actors.ts";
 import { castFor, unitFor, type Style } from "./cast.ts";
 import { layoutFor } from "./beach.ts";
-import { roundTrip, walked } from "./route.ts";
+import { onStage, REST, roundTrip, TURN, walked } from "./route.ts";
 import { sheetOf, SPRITES, type SpriteName } from "./sprites.ts";
 
 /** Os tamanhos de cena que o CSS produz: largura, altura, até onde ela aparece e a altura da janela, quando ela é baixa. */
@@ -26,7 +26,7 @@ function stageFor(style: Style, width: number, height: number, floor: number, sc
   // Onde as abas terminam, pelas contas de header.css.
   const menuRight = 72 * full + 567 + 237 * Math.max(0, Math.min(1, (width - 1280) / 320));
   const { cell, offsetX } = layoutFor(width, height, wide ? 72 * full + 530 * t : 0, floor, width > 1100 ? menuRight : 0);
-  return { width, height: floor, shore: offsetX * cell, button: wide ? 72 * full + 139 : 0, pixel: castFor(style, width).pixel(t), rise, indent: 72 * (full - t) };
+  return { width, height: floor, shore: offsetX * cell, pixel: castFor(style, width).pixel(t), rise, indent: 72 * (full - t) };
 }
 
 /** Tamanho de um PNG, lido do cabeçalho dele. */
@@ -53,19 +53,21 @@ test("todo quadro usado existe na folha do personagem", () => {
   }
 });
 
-test("Octo e o caranguejo descem, param e voltam, sempre inteiros e sem salto", () => {
+test("Octo e o caranguejo entram pelo alto, param, viram e saem por onde entraram, sem salto nem passar da borda", () => {
   for (const scene of SCENES) {
     const [style, width] = scene;
     const cast = castFor(style, width);
     const stage = stageFor(...scene);
     for (const sprite of ["octo", "crab"] as const) {
       const at = (frame: number, down = 0) => actorsAt(cast, stage, frame, down).find((actor) => actor.sprite === sprite)!;
-      const trip = roundTrip(cast.walk);
+      const trip = roundTrip(cast);
+      const { late } = cast.routes.find((route) => route.sprite === sprite)!;
+      const time = (frame: number) => at(frame + late);
       const xs = new Set<number>();
       for (let frame = 0; frame < trip; frame += 0.5) {
         const { x, y, ground } = at(frame);
         xs.add(x);
-        assert.ok(y >= 0 && (ground + 2) * stage.pixel <= stage.height, `${scene}: ${sprite} em y ${y}`);
+        assert.ok((ground + 2) * stage.pixel <= stage.height, `${scene}: ${sprite} em y ${y}`);
         assert.ok(x >= 0 && (x + SPRITES[sprite].width) * stage.pixel <= width, `${scene}: ${sprite} em x ${x}`);
         assert.ok((at(frame, 200).ground + 2) * stage.pixel <= stage.height, `${scene}: ${sprite} passa da borda na rolagem`);
         const next = at(frame + 0.5);
@@ -73,6 +75,18 @@ test("Octo e o caranguejo descem, param e voltam, sempre inteiros e sem salto", 
       }
       assert.ok(xs.size > 50);
       assert.deepEqual(at(trip), at(0));
+      // Fora da cena no começo e no fim, mesmo com a página rolada, e a volta passa pelos mesmos pontos da ida.
+      for (const down of [0, 200]) {
+        for (const frame of [0, onStage(cast.walk), trip - 1]) assert.ok(at(frame + late, down).ground < -2, `${scene}: ${sprite} aparece no alto`);
+      }
+      const stop = cast.walk + REST + TURN;
+      for (let frame = 0; frame < cast.walk; frame++) {
+        const [down, up] = [time(cast.walk - frame), time(stop + frame)];
+        assert.ok(Math.hypot(down.x - up.x, down.y - up.y) < 0.001, `${scene}: ${sprite} volta por outro caminho`);
+      }
+      // Desce de frente e sobe de costas.
+      const turned = sprite === "octo" ? 18 : 12;
+      assert.ok(time(cast.walk / 2).sheet < turned && time(stop + 5).sheet >= turned + 3);
     }
   }
 });
@@ -87,18 +101,19 @@ test("Octo e o caranguejo nunca se encostam", () => {
   for (const scene of SCENES) {
     const cast = castFor(scene[0], scene[1]);
     const stage = stageFor(...scene);
-    for (let frame = 0; frame < roundTrip(cast.walk); frame++) {
+    for (let frame = 0; frame < roundTrip(cast); frame++) {
       const actors = actorsAt(cast, stage, frame);
       const octo = actors.find((actor) => actor.sprite === "octo");
       const crab = actors.find((actor) => actor.sprite === "crab");
-      if (!octo || !crab) continue;
+      // Fora da cena, um pode estar no lugar do outro.
+      if (!octo || !crab || octo.ground < -2 || crab.ground < -2) continue;
       const apart = Math.abs(octo.x + 25 - crab.x - 22) > 38 || Math.abs(octo.ground - crab.ground) > 28;
       assert.ok(apart, `${scene}, quadro ${frame}`);
     }
   }
 });
 
-test("quem não anda fica inteiro na cena, longe do botão e acima da folha", () => {
+test("quem não anda fica inteiro na cena, e acima da folha", () => {
   for (const scene of SCENES) {
     const [style, width] = scene;
     const cast = castFor(style, width);
@@ -110,7 +125,6 @@ test("quem não anda fica inteiro na cena, longe do botão e acima da folha", ()
         if (sprite === "octo" || sprite === "crab") continue;
         assert.ok(x >= 0 && (x + SPRITES[sprite].width) * pixel <= width, `${scene}: ${sprite} em x ${x}`);
         assert.ok((ground + 2) * pixel <= stage.height, `${scene}: ${sprite} com o chão em ${ground}`);
-        if (sprite === "dot-cloud") assert.ok(x * pixel >= stage.button, `${scene}: atrás do botão`);
         // No Jornal largo, as abas terminam em 92px.
         if (style === "jornal" && width > 1100) assert.ok(y * pixel >= 92, `${scene}: ${sprite} atrás das abas`);
       }

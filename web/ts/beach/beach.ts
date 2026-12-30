@@ -16,8 +16,8 @@ const SAND_END = 76;
 const MENU_FOAM = 66;
 /** Instante em que a cena começa, e que fica para quem prefere a cena parada: espuma no alto. */
 const STILL_TIME = 8.2;
-/** O quadro dos personagens na cena parada: Octo lendo e ninguém cortado pela borda. */
-const STILL_FRAME = 12;
+/** Quanto depois de Octo chegar embaixo fica a cena parada: ele lendo, e ninguém cortado pela borda. */
+const STILL_AFTER = 12;
 
 const PALETTES: Record<Mode, Palette> = {
   light: { wet: [212, 181, 130], shade: [134, 168, 255], mark: [206, 172, 118], lift: [0, 1, 0] },
@@ -124,8 +124,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     const { unit, rise } = styleNow() === "orla" && !layout.fadeTop ? heroNow() : { unit: full, rise: 0 };
     const pixel = cast.pixel(unit);
     stage = {
-      width: scene.clientWidth, height: free, shore: offsetX * cell, button: layout.fadeTop ? 0 : inside(".lead .button"),
-      pixel, rise, indent: 72 * (full - unit),
+      width: scene.clientWidth, height: free, shore: offsetX * cell, pixel, rise, indent: 72 * (full - unit),
     };
     // Um ponto do canvas por ponto da tela: quem anda pode parar entre dois pixels do desenho.
     crowd.width = Math.ceil(stage.width * devicePixelRatio);
@@ -169,7 +168,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     drawCrowd();
   }
 
-  /** Hermes na água e, na frente dela, quem está na areia. Tudo desce com a rolagem, junto com a camada em que está. */
+  /** Hermes na água e, na frente dela, quem está na areia. Descem um pouco com a rolagem, junto com a camada em que estão, sem passar do fim da cena. */
   function drawCrowd(): void {
     if (!drawings) return;
     const [sheets, hermes] = drawings;
@@ -192,8 +191,8 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     crowdContext!.setTransform(scale, 0, 0, scale, Math.round(x * scale) - x * scale, Math.round(y * scale) - y * scale);
     drawFading(crowdContext!, edges, x, y, width, height, (at) => at.drawImage(hermes, surfingSheet(time) * width, 0, width, height, 0, 0, width, height));
     crowdContext!.resetTransform();
-    const frame = calm.matches ? STILL_FRAME : clock * ACTOR_RATE;
-    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, (sandShift * cell) / pixel), mode, scale);
+    const frame = calm.matches ? cast.walk + STILL_AFTER : clock * ACTOR_RATE;
+    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, (sandShift * cell) / pixel), mode, scale, { top: edges.top, bottom: null });
   }
 
   // O relógio só anda com a praia à vista.

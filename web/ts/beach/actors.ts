@@ -1,5 +1,6 @@
 import { ACTS, LOOP, WORK_SHEETS, workAt, type Step } from "./acts.ts";
 import type { Cast } from "./cast.ts";
+import { keptAt, drawFading, type Edges } from "./fade.ts";
 import { poseOn } from "./route.ts";
 import { sheetOf, SPRITES, type Mode, type Sheets, type SpriteName } from "./sprites.ts";
 
@@ -16,8 +17,6 @@ export interface Stage {
   height: number;
   /** Onde a arte da onda começa. */
   shore: number;
-  /** Onde termina o botão da manchete, ou 0 quando ele fica fora da cena. */
-  button: number;
   /** Quantos pixels da tela vale um pixel do desenho. */
   pixel: number;
   /** Quanto o texto e os personagens subiram para caber numa tela baixa. */
@@ -34,7 +33,7 @@ const stepAt = (steps: readonly Step[], frame: number) => steps.findLast((step) 
 
 /**
  * Quem está em cena num quadro, do fundo para a frente. `down` é quanto a areia já desceu com a rolagem.
- * Todos param antes da borda, para ninguém aparecer cortado.
+ * Todos param antes da borda de baixo. Só Octo e o caranguejo saem da cena, e sempre pelo alto.
  */
 export function actorsAt(cast: Cast, stage: Stage, frame: number, down = 0): Actor[] {
   const { pixel } = stage;
@@ -46,10 +45,8 @@ export function actorsAt(cast: Cast, stage: Stage, frame: number, down = 0): Act
   /** Quanto dá para descer sem passar da borda. */
   const room = (lowest: number) => Math.min(down, Math.max(0, Math.floor(height) - 3 - lowest));
 
-  const beside = cast.groups.filter((group) => group.besideButton).map((group) => group.at[0]);
-  const push = Math.max(0, Math.ceil((stage.button + 12) / pixel) - start.left - Math.min(...beside));
-  for (const { act, at, from, besideButton } of cast.groups) {
-    const x = start[from] + at[0] + (besideButton ? push : 0);
+  for (const { act, at, from } of cast.groups) {
+    const x = start[from] + at[0];
     const lowest = Math.max(...ACTS[act].map(({ ground }) => at[1] + ground));
     const y = at[1] + room(lowest) - rise;
     for (const { sprite, ground, steps } of ACTS[act]) {
@@ -60,8 +57,9 @@ export function actorsAt(cast: Cast, stage: Stage, frame: number, down = 0): Act
   }
 
   for (const route of cast.routes) {
-    const pose = poseOn(route, cast.walk, frame);
-    const ground = pose.y + room(route.to[1]) - rise;
+    const pose = poseOn(route, cast, frame);
+    // A rolagem conta aos poucos, para o alto do caminho ficar sempre fora da cena.
+    const ground = pose.y + room(route.to[1]) * pose.part - rise;
     const { width, height: tall } = SPRITES[route.sprite];
     // Nas telas mais estreitas, a areia encosta na borda.
     const x = Math.max(0, start[route.along] + pose.x - width / 2);
@@ -71,11 +69,21 @@ export function actorsAt(cast: Cast, stage: Stage, frame: number, down = 0): Act
 }
 
 /** Desenha quem está na areia. `scale` é quantos pixels do canvas vale um pixel do desenho. */
-export function drawActors(context: CanvasRenderingContext2D, sheets: Sheets, actors: readonly Actor[], mode: Mode, scale: number): void {
-  for (const actor of actors) drawShadow(context, actor, mode, scale);
+export function drawActors(context: CanvasRenderingContext2D, sheets: Sheets, actors: readonly Actor[], mode: Mode, scale: number, edges: Edges): void {
+  for (const actor of actors) {
+    context.globalAlpha = keptAt(actor.ground, edges);
+    drawShadow(context, actor, mode, scale);
+  }
+  context.globalAlpha = 1;
   for (const { sprite, sheet, x, y } of actors) {
     const { width, height } = SPRITES[sprite];
     const image = sheets.get(sheetOf(sprite, mode))!;
+    if (keptAt(y, edges) < 1) {
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      drawFading(context, edges, x, y, width, height, (at) => at.drawImage(image, sheet * width, 0, width, height, 0, 0, width, height));
+      context.resetTransform();
+      continue;
+    }
     context.drawImage(image, sheet * width, 0, width, height, Math.round(x * scale), Math.round(y * scale), Math.round(width * scale), Math.round(height * scale));
   }
 }
