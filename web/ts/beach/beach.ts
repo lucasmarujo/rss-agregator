@@ -3,13 +3,13 @@ import { loadArt, type Art } from "./art.ts";
 import { castFor, unitFor, type Cast, type Style } from "./cast.ts";
 import { drawFading, type Edges } from "./fade.ts";
 import { HERMES, loadHermes, rideAt, surfingSheet } from "./hermes.ts";
-import { Sea, type Palette } from "./sea.ts";
+import { Sea, type Palette, type Picture } from "./sea.ts";
 import { loadSheets, type Mode } from "./sprites.ts";
 import { buildWorld } from "./world.ts";
 
-const FRAME = 1000 / 10;
-/** Os personagens são redesenhados mais vezes que o mar, para andarem sem trancos. */
-const CROWD_FRAME = 1000 / 30;
+const FRAME = 1000 / 30;
+/** O mar não precisa de mais pontos que isto. Em telas enormes, ele é pintado menor e ampliado. */
+const MOST_POINTS = 2_600_000;
 /** Coluna da arte em que a areia livre acaba e começa a parte que a espuma molha, em quadradinhos. */
 const SAND_END = 76;
 /** Até que coluna da arte a espuma chega, na altura das abas, quando a onda sobe. A cada duas linhas que a arte sobe, ela chega uma coluna depois. */
@@ -20,8 +20,8 @@ const STILL_TIME = 8.2;
 const STILL_FRAME = 12;
 
 const PALETTES: Record<Mode, Palette> = {
-  light: { wet: [212, 181, 130], shade: [134, 168, 255], lift: [0, 1, 0] },
-  dark: { wet: [31, 36, 56], shade: [94, 146, 255], lift: [5, 5, 9] },
+  light: { wet: [212, 181, 130], shade: [134, 168, 255], mark: [206, 172, 118], lift: [0, 1, 0] },
+  dark: { wet: [31, 36, 56], shade: [94, 146, 255], mark: [70, 71, 78], lift: [5, 5, 9] },
 };
 /** Quanto dura a mistura das cores quando o modo muda com a praia à vista. */
 const FADE = 600;
@@ -55,9 +55,9 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   canvas.className = "beach-sea";
   const crowd = document.createElement("canvas");
   crowd.className = "beach-crowd";
-  const context = canvas.getContext("2d");
+  let sea = new Sea(canvas);
   const crowdContext = crowd.getContext("2d");
-  if (!context || !crowdContext) throw new Error("canvas 2d indisponível");
+  if (!crowdContext) throw new Error("canvas 2d indisponível");
 
   const arts = new Map<Mode, Promise<Art>>();
   const artFor = (wanted: Mode) => {
@@ -83,14 +83,14 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   let layout: Layout;
   let cast: Cast;
   let stage: Stage;
-  let sea: Sea | null = null;
+  let picture: Picture | null = null;
   /** O mar com as cores de antes, enquanto as novas entram. */
-  let old: { sea: Sea; start: number } | null = null;
+  let old: { picture: Picture; start: number } | null = null;
+  /** Quantos pontos do canvas do mar vale um pixel da tela. */
+  let sharp = 1;
   let size = "";
   let time = STILL_TIME;
-  /** O relógio dos personagens anda entre um quadro do mar e outro. */
   let clock = 0;
-  let crowdDrawn = 0;
   let shifts = "";
   const pointer = { x: -99, y: -99, force: 0 };
   const floor = scene.querySelector<HTMLElement>(".scene-floor");
@@ -111,12 +111,13 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     // No Jornal, a manchete fica na folha, então não disputa espaço com a cena. As abas ficam sobre a areia nos dois estilos.
     const inside = (selector: string) => (free < height ? 0 : right(selector));
     layout = layoutFor(scene.clientWidth, height, inside(".lead"), free, right(".menu"));
-    const { cell, columns, rows, offsetX } = layout;
-    old = null;
-    canvas.width = columns;
-    canvas.height = rows;
-    canvas.style.width = `${columns * cell}px`;
-    canvas.style.height = `${rows * cell}px`;
+    const { cell, offsetX } = layout;
+    forget();
+    sharp = Math.min(devicePixelRatio, Math.sqrt(MOST_POINTS / (scene.clientWidth * height)));
+    canvas.width = Math.ceil(scene.clientWidth * sharp);
+    canvas.height = Math.ceil(height * sharp);
+    canvas.style.width = `${canvas.width / sharp}px`;
+    canvas.style.height = `${canvas.height / sharp}px`;
     cast = castFor(styleNow(), scene.clientWidth);
     const full = unitFor(scene.clientWidth);
     // Só a Orla larga tem texto dentro da cena.
@@ -134,12 +135,17 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     paint();
   }
 
+  /** Solta as cores de antes. */
+  function forget(): void {
+    if (old) sea.drop(old.picture);
+    old = null;
+  }
+
   function paint(): void {
     const { columns, rows, offsetX, offsetY } = layout;
     const palette = PALETTES[mode];
-    sea = new Sea(buildWorld(art, columns, rows, offsetX, offsetY, palette.lift), palette, columns, rows);
-    // Alguns quadros antes do primeiro, para a areia já começar molhada onde a espuma passou.
-    for (let k = 12; k > 0; k--) sea.draw({ ...moment(), time: time - k * 0.2 });
+    if (picture && picture !== old?.picture) sea.drop(picture);
+    picture = sea.load(buildWorld(art, columns, rows, offsetX, offsetY, palette.lift), palette);
     draw();
   }
 
@@ -147,27 +153,19 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     const scrolled = calm.matches ? 0 : Math.min(Math.max(0, scrollY), scene.offsetHeight);
     return {
       time, pointer, fadeTop: layout.fadeTop,
-      sandShift: Math.round((scrolled * 0.1) / layout.cell),
-      seaShift: Math.round((scrolled * 0.17) / layout.cell),
+      sandShift: (scrolled * 0.1) / layout.cell,
+      seaShift: (scrolled * 0.17) / layout.cell,
       gone: scrolled / scene.offsetHeight,
     };
   }
 
   function draw(): void {
-    if (!sea) return;
+    if (!picture) return;
     const now = moment();
     shifts = `${now.sandShift} ${now.seaShift}`;
-    sea.draw(now);
-    if (old) {
-      const amount = (performance.now() - old.start) / FADE;
-      if (amount < 1) {
-        old.sea.draw(now);
-        sea.mix(old.sea, 1 - amount);
-      } else {
-        old = null;
-      }
-    }
-    context!.putImageData(sea.pixels, 0, 0);
+    const amount = old ? 1 - (performance.now() - old.start) / FADE : 0;
+    if (amount <= 0) forget();
+    sea.draw(now, layout.cell * sharp, picture, old?.picture, amount);
     drawCrowd();
   }
 
@@ -179,11 +177,9 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     const { pixel } = stage;
     const { sandShift, seaShift } = moment();
     const scale = pixel * devicePixelRatio;
-    crowdDrawn = performance.now();
     crowdContext!.resetTransform();
     crowdContext!.imageSmoothingEnabled = false;
     crowdContext!.clearRect(0, 0, crowd.width, crowd.height);
-    // O tempo dela é o do último quadro do mar, para as duas se mexerem no mesmo instante.
     const ride = rideAt(time, art, layout, stage.height / cell);
     const { width, height, board } = HERMES;
     // Só há corte aparente onde a cena acaba no meio da página. No alto da tela e atrás da folha, ela já some sozinha.
@@ -191,13 +187,13 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
       top: layout.fadeTop ? 0 : null,
       bottom: stage.height < scene.clientHeight ? null : Math.floor(stage.height / pixel),
     };
-    const x = Math.round((ride.x * cell) / pixel) - board[0];
-    const y = Math.round(((ride.y + seaShift) * cell) / pixel) - board[1];
+    const x = (ride.x * cell) / pixel - board[0];
+    const y = ((ride.y + seaShift) * cell) / pixel - board[1];
     crowdContext!.setTransform(scale, 0, 0, scale, Math.round(x * scale) - x * scale, Math.round(y * scale) - y * scale);
     drawFading(crowdContext!, edges, x, y, width, height, (at) => at.drawImage(hermes, surfingSheet(time) * width, 0, width, height, 0, 0, width, height));
     crowdContext!.resetTransform();
     const frame = calm.matches ? STILL_FRAME : clock * ACTOR_RATE;
-    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, Math.round((sandShift * cell) / pixel)), mode, scale);
+    drawActors(crowdContext!, sheets, actorsAt(cast, stage, frame, (sandShift * cell) / pixel), mode, scale);
   }
 
   // O relógio só anda com a praia à vista.
@@ -210,16 +206,15 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     const passed = now - before;
     clock += Math.min(now - latest, 250) / 1000;
     latest = now;
-    if (!sea) return;
+    if (!picture) return;
     if (passed >= FRAME - 4) {
       before = now;
       time += Math.min(passed, 250) / 1000;
-      pointer.force *= 0.9;
+      pointer.force *= 0.965;
       draw();
     } else {
       const next = moment();
-      if (old || shifts !== `${next.sandShift} ${next.seaShift}`) draw();
-      else if (now - crowdDrawn >= CROWD_FRAME - 4) drawCrowd();
+      if (shifts !== `${next.sandShift} ${next.seaShift}`) draw();
     }
   };
   const update = () => {
@@ -247,10 +242,14 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
     mode = next;
     art = loaded;
     if (!scene.clientHeight) { size = ""; return; }
-    if (!sea) return;
-    old = scene.dataset.beach === "running" ? { sea, start: performance.now() } : null;
+    if (!picture) return;
+    forget();
+    if (scene.dataset.beach === "running") old = { picture, start: performance.now() };
     paint();
   };
+  // A placa de vídeo pode reiniciar com a página aberta. Aí tudo é entregue a ela de novo.
+  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); picture = old = null; });
+  canvas.addEventListener("webglcontextrestored", () => { sea = new Sea(canvas); size = ""; refresh(); });
   refresh();
   scene.append(canvas, crowd);
   update();
@@ -259,7 +258,7 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   document.addEventListener("visibilitychange", update);
   calm.addEventListener("change", () => { draw(); update(); });
   addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch" || !sea) return;
+    if (event.pointerType === "touch" || !picture) return;
     const box = scene.getBoundingClientRect();
     pointer.x = (event.clientX - box.left) / layout.cell;
     pointer.y = (event.clientY - box.top) / layout.cell;

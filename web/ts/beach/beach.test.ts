@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { ART_HEIGHT, ART_WIDTH, classify, FILM, FOAM, kindOf, SAND, SHADE, WATER } from "./art.ts";
 import { layoutFor } from "./beach.ts";
 import { swash } from "./sea.ts";
-import { place } from "./world.ts";
+import { buildWorld, MARGIN, place, plainSand } from "./world.ts";
 
 test("reconhece areia, espuma, sombra e água nos dois modos", () => {
   assert.equal(kindOf(18, 18, 18), SAND);
@@ -51,4 +51,30 @@ test("sobra areia entre o texto e a onda", () => {
   assert.ok((layoutFor(1440, 810, 0, 810, 757).offsetX + 66) * 6 > 757);
   assert.ok((layoutFor(1440, 512, 0, 372, 757).offsetX + 66 + 7) * 6 > 757);
   assert.ok((layoutFor(320, 320, 300).offsetX + 76) * 4 >= 0);
+});
+
+/** Areia à esquerda, com uma marca escura, espuma no meio e água à direita. */
+function sampleArt() {
+  const color = new Uint8ClampedArray(ART_WIDTH * ART_HEIGHT * 3);
+  for (let i = 0; i < ART_WIDTH * ART_HEIGHT; i++) {
+    const x = i % ART_WIDTH;
+    color.set(x < 100 ? [238, 213, 166] : x < 106 ? [255, 255, 255] : [2, 95, 130], i * 3);
+  }
+  color.set([200, 165, 110], (50 * ART_WIDTH + 40) * 3);
+  return classify(color);
+}
+
+test("a marca sai da cor da areia e fica anotada à parte", () => {
+  const art = sampleArt();
+  const { plain, marked } = plainSand(art);
+  const spot = 50 * ART_WIDTH + 40;
+  assert.equal(marked[spot], 1);
+  assert.equal(marked.reduce((sum, value) => sum + value, 0), 1);
+  assert.equal(art.color[plain[spot] * 3], 238);
+});
+
+test("a cor da água continua por baixo da espuma e da areia", () => {
+  const world = buildWorld(sampleArt(), 192, 108, 0, 0, [0, 0, 0]);
+  for (let i = 0; i < world.width * world.height; i++) assert.equal(world.rgb[i * 3 + 1], 95);
+  assert.ok(Math.abs(world.front[60] - MARGIN - 100) < 2);
 });
