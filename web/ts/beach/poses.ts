@@ -1,45 +1,34 @@
-/** Octo e o caranguejo ficam no lugar e trocam de passatempo. As folhas dos dois têm os mesmos desenhos, na mesma ordem. */
+/** Octo e o caranguejo ficam no lugar, lendo. As folhas dos dois têm os mesmos desenhos, na mesma ordem. */
 type Beat = readonly [frames: number, sheet: number];
 
-const times = (count: number, beats: readonly Beat[]): Beat[] => Array.from({ length: count }, () => beats).flat();
+const BLINK: Beat = [2, 1];
+const TURN_PAGE: readonly Beat[] = [[5, 2], [4, 3], [5, 4]];
+const BLINK_BEHIND: Beat = [2, 9];
 
-/** Parado, com as mãos vazias, antes de cada passatempo. */
-const IDLE: readonly Beat[] = [[18, 0], [2, 1], [10, 0]];
-const TURN_PAGE: readonly Beat[] = [[3, 5], [3, 6], [3, 7]];
-const SHAKE_PAPER: readonly Beat[] = [[4, 12], [4, 11], [4, 12]];
-
-/** Cada passatempo pega o objeto, usa com calma e guarda. Todos duram o mesmo, para os dois nunca fazerem a mesma coisa. */
-export const HOBBIES = {
-  book: [
-    ...IDLE, [4, 2], [4, 3], [36, 4], [2, 8], [28, 4], ...TURN_PAGE, [38, 4], [2, 8], [30, 4], ...TURN_PAGE, [34, 4], [4, 3], [4, 2],
-  ],
-  juice: [
-    ...IDLE, [4, 14], [4, 15], [26, 16], [2, 25], [14, 16], [4, 17], [12, 18], [10, 19], [4, 20], [44, 21],
-    [4, 20], [12, 19], [12, 22], [4, 23], [40, 24], [4, 26], [4, 27],
-  ],
-  news: [
-    ...IDLE, [4, 9], [4, 10], ...times(2, [[36, 11], [2, 13], [20, 11], ...SHAKE_PAPER]), [40, 11], [2, 13], [6, 11], [4, 10], [4, 9],
-  ],
+/** Os dois jeitos de ler, sempre sem pressa. Duram o mesmo, para os dois nunca lerem do mesmo jeito. */
+export const READINGS = {
+  /** O jornal aberto embaixo do rosto, com a página que vira. */
+  open: [[56, 0], BLINK, [44, 0], ...TURN_PAGE, [60, 0], BLINK, [52, 0]],
+  /** O jornal sobe e fica maior, só com os olhos de fora. Desce um pouco uma vez e volta. */
+  behind: [[4, 5], [4, 6], [62, 7], BLINK_BEHIND, [46, 7], [16, 8], [54, 7], BLINK_BEHIND, [32, 7], [4, 6], [4, 5]],
 } satisfies Record<string, readonly Beat[]>;
-export type Hobby = keyof typeof HOBBIES;
+export type Reading = keyof typeof READINGS;
 
-/** Quantos quadros dura cada passatempo, a doze por segundo. */
-export const HOBBY_FRAMES = 234;
-export const ROUND = HOBBY_FRAMES * 3;
+/** Quantos quadros dura cada jeito, a doze por segundo. */
+export const READING_FRAMES = 230;
+export const ROUND = READING_FRAMES * 2;
+/** O quadro da cena parada: Octo com o jornal aberto e o caranguejo atrás do dele. */
+export const STILL_FRAME = 24;
 
-/** Um começa no meio do passatempo do outro, para os dois não trocarem juntos. */
-const TURNS = {
-  octo: { order: ["book", "juice", "news"], ahead: 60 },
-  crab: { order: ["juice", "news", "book"], ahead: 60 + HOBBY_FRAMES / 2 },
-} as const satisfies Record<string, { order: readonly Hobby[]; ahead: number }>;
-export type Reader = keyof typeof TURNS;
+/** Quem começa com o jornal aberto e quem começa atrás dele. */
+const ORDER = { octo: ["open", "behind"], crab: ["behind", "open"] } as const satisfies Record<string, readonly Reading[]>;
+export type Reader = keyof typeof ORDER;
 
-/** O que o personagem faz neste quadro, e qual desenho mostra. */
-export function poseAt(reader: Reader, frame: number): { hobby: Hobby; sheet: number } {
-  const { order, ahead } = TURNS[reader];
-  const time = Math.floor(frame + ahead) % ROUND;
-  const hobby = order[Math.floor(time / HOBBY_FRAMES)];
-  let left = time % HOBBY_FRAMES;
-  const beats: readonly Beat[] = HOBBIES[hobby];
-  return { hobby, sheet: beats.find(([frames]) => (left -= frames) < 0)![1] };
+/** Como o personagem lê neste quadro, e qual desenho mostra. */
+export function poseAt(reader: Reader, frame: number): { reading: Reading; sheet: number } {
+  const time = Math.floor(frame) % ROUND;
+  const reading = ORDER[reader][Math.floor(time / READING_FRAMES)];
+  let left = time % READING_FRAMES;
+  const beats: readonly Beat[] = READINGS[reading];
+  return { reading, sheet: beats.find(([frames]) => (left -= frames) < 0)![1] };
 }

@@ -3,6 +3,7 @@ import { loadArt, type Art } from "./art.ts";
 import { castFor, unitFor, type Cast, type Style } from "./cast.ts";
 import { drawFading, type Edges } from "./fade.ts";
 import { HERMES, loadHermes, rideAt, surfingSheet } from "./hermes.ts";
+import { STILL_FRAME } from "./poses.ts";
 import { Sea, type Palette, type Picture } from "./sea.ts";
 import { loadSheets, type Mode } from "./sprites.ts";
 import { buildWorld } from "./world.ts";
@@ -16,8 +17,6 @@ const SAND_END = 76;
 const MENU_FOAM = 66;
 /** Instante em que a cena começa, e que fica para quem prefere a cena parada: espuma no alto. */
 const STILL_TIME = 8.2;
-/** O quadro dos personagens na cena parada: Octo com o livro aberto e o caranguejo com o suco. */
-const STILL_FRAME = 0;
 
 const PALETTES: Record<Mode, Palette> = {
   light: { wet: [212, 181, 130], shade: [134, 168, 255], mark: [206, 172, 118], lift: [0, 1, 0] },
@@ -203,7 +202,8 @@ export async function startBeach(scene: HTMLElement): Promise<() => void> {
   const step = (now: number) => {
     request = requestAnimationFrame(step);
     const passed = now - before;
-    clock += Math.min(now - latest, 250) / 1000;
+    // A hora do primeiro quadro pode ser um pouco antes da partida: o relógio não anda para trás.
+    clock += Math.max(0, Math.min(now - latest, 250)) / 1000;
     latest = now;
     if (!picture) return;
     if (passed >= FRAME - 4) {

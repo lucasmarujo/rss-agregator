@@ -5,7 +5,7 @@ import { ACTS, LOOP, WORKS } from "./acts.ts";
 import { actorsAt, type Stage } from "./actors.ts";
 import { castFor, unitFor, type Style } from "./cast.ts";
 import { layoutFor } from "./beach.ts";
-import { HOBBIES, HOBBY_FRAMES, poseAt, ROUND } from "./poses.ts";
+import { poseAt, READING_FRAMES, READINGS, ROUND, STILL_FRAME } from "./poses.ts";
 import { sheetOf, SPRITES, type SpriteName } from "./sprites.ts";
 
 /** Os tamanhos de cena que o CSS produz: largura, altura, até onde ela aparece e a altura da janela, quando ela é baixa. */
@@ -78,24 +78,17 @@ test("Octo e o caranguejo ficam no lugar, inteiros e sem se encostar", () => {
   }
 });
 
-test("cada um troca de passatempo, e nunca os dois fazem a mesma coisa", () => {
-  for (const beats of Object.values(HOBBIES)) {
-    assert.equal(beats.reduce((sum, [frames]) => sum + frames, 0), HOBBY_FRAMES);
-    // Pega e guarda o objeto com as mãos vazias, e nenhum desenho pula rápido demais.
-    assert.equal(beats[0][1], 0);
+test("cada um troca o jeito de ler, e nunca os dois leem do mesmo jeito", () => {
+  for (const beats of Object.values(READINGS)) {
+    assert.equal(beats.reduce((sum, [frames]) => sum + frames, 0), READING_FRAMES);
+    // Nenhum desenho pula rápido demais.
     assert.ok(beats.every(([frames]) => frames >= 2));
   }
-  const seen = { octo: new Set<string>(), crab: new Set<string>() };
-  for (let frame = 0; frame < ROUND; frame++) {
-    const [octo, crab] = [poseAt("octo", frame), poseAt("crab", frame)];
-    assert.notEqual(octo.hobby, crab.hobby);
-    seen.octo.add(octo.hobby);
-    seen.crab.add(crab.hobby);
-  }
-  assert.deepEqual([seen.octo.size, seen.crab.size], [3, 3]);
+  for (let frame = 0; frame < ROUND; frame++) assert.notEqual(poseAt("octo", frame).reading, poseAt("crab", frame).reading);
+  assert.notEqual(poseAt("octo", 0).reading, poseAt("octo", READING_FRAMES).reading);
   assert.deepEqual(poseAt("octo", ROUND), poseAt("octo", 0));
-  // A cena parada, para quem prefere sem movimento: livro aberto e suco na mão.
-  assert.deepEqual([poseAt("octo", 0).sheet, poseAt("crab", 0).hobby], [4, "juice"]);
+  // A cena parada, para quem prefere sem movimento: Octo com o jornal aberto e o caranguejo atrás do dele.
+  assert.deepEqual([poseAt("octo", STILL_FRAME).sheet, poseAt("crab", STILL_FRAME).sheet], [0, 7]);
 });
 
 test("os grupos ficam inteiros na cena e acima da folha", () => {
