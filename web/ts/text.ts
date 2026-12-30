@@ -15,3 +15,15 @@ export function splitKeywords(text: string): string[] {
   }
   return [...found.values()];
 }
+
+const PORTUGUESE = new Set("a ao aos as com como da das de do dos e em é foi mais na nas no nos não o os ou para pela pelo por que se sem seu sua são um uma".split(" "));
+const ENGLISH = new Set("a an and are as at by for from has how in into is it its new now of on or that the this to was what why will with you your".split(" "));
+
+/** O idioma de um texto, pelas palavras mais comuns. As fontes escrevem em inglês ou em português. */
+export function languageOf(text: string): "pt" | "en" {
+  let score = (text.match(/[ãõç]|[áéíóúâêô]/gi) ?? []).length;
+  for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
+    score += Number(PORTUGUESE.has(word)) - Number(ENGLISH.has(word));
+  }
+  return score > 0 ? "pt" : "en";
+}

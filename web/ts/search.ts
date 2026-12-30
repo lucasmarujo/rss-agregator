@@ -3,8 +3,9 @@ import { t } from "./lang.ts";
 import { go } from "./navigate.ts";
 import { matches } from "./text.ts";
 
-/** O texto da notícia, sem os botões dela: senão, buscar "salvar" acharia todas. */
-const textOf = (item: HTMLElement) => all(".topic, .kicker, h3, .summary, .meta", item).map((part) => part.textContent).join(" ");
+/** O texto da notícia, traduzido e original, sem os botões dela: senão, buscar "salvar" acharia todas. */
+const textOf = (item: HTMLElement) => all(".topic, .kicker, h3, .summary, .meta", item).map((part) => part.textContent)
+  .concat(all("[data-original]", item).map((part) => part.dataset.original!)).join(" ");
 
 /** O endereço da página de Busca com o que está no formulário, sem o que ficou vazio. */
 function addressOf(form: HTMLFormElement): string {

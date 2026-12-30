@@ -94,6 +94,11 @@ html:not(.js) :is(.source-actions, .story-actions, .topic-actions) button { disp
 @media (max-width: 720px) {
   .source { flex-direction: column; align-items: flex-start; }
 }
+/* O convite para baixar o tradutor do navegador. */
+#translation-offer { position: fixed; z-index: 10; right: 24px; bottom: 24px; display: flex; flex-wrap: wrap; gap: 14px; width: min(420px, 100% - 48px); padding: 20px; border: 2px solid var(--on-sand); background: var(--card); color: var(--text); font-size: 18px; line-height: 1.4; }
+#translation-offer p { flex: 1 0 100%; margin: 0; }
+/* O que diz a nota da notícia depende de ela ter sido traduzida. */
+.story:not(.translated) .translated-note, .translated .untranslated { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .mark { transition: transform 200ms ease-out; }
 }

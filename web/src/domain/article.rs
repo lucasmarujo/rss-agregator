@@ -3,6 +3,9 @@ use super::{Source, SourceKind, Topic};
 /// Parte do resumo mostrado na página da notícia. Nunca é o texto completo da matéria.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Block {
+    /// Subtítulo do site, que já vem no idioma da página.
+    Label(String),
+    /// Subtítulo da própria notícia.
     Heading(String),
     Paragraph(String),
     Quote(String),

@@ -11,6 +11,7 @@ import { setUpEditSource, setUpNewSource, setUpSourceList } from "./sources.ts";
 import { setUpStories } from "./stories.ts";
 import { longDate } from "./today.ts";
 import { setUpEditTopic, setUpTopic, setUpTopicList } from "./topics.ts";
+import { setUpTranslation, translatePage } from "./translate.ts";
 
 const refreshScenery = setUpScenery();
 const refreshSearch = setUpSearch();
@@ -31,10 +32,12 @@ function setUpPage(): void {
   if ($("#edit-topic")) setUpEditTopic();
   if ($("#settings")) setUpSettings();
   if ($("#install")) setUpInstall();
+  void translatePage();
 }
 
 setUpPhotos();
 setUpLanguage();
+setUpTranslation();
 setUpPage();
 setUpNavigation(() => {
   setUpPage();
