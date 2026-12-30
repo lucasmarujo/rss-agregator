@@ -95,11 +95,17 @@ async fn search_results_have_the_story_actions() {
 }
 
 #[tokio::test]
-async fn header_uses_the_hat_icon() {
+async fn header_icons_exist() {
     let response = get("/").await;
-    for icon in ["/static/img/hat-16.png", "/static/img/hat-32.png"] {
-        assert!(response.contains(icon), "faltou {icon} em {response}");
-        assert!(get(icon).await.contains("content-type: image/png"));
+    let icons: Vec<&str> = response
+        .split("<link rel=\"icon\" href=\"")
+        .skip(1)
+        .filter_map(|link| link.split('"').next())
+        .collect();
+    assert!(icons.len() >= 2, "{response}");
+    for icon in icons {
+        let file = get(icon.to_owned().leak()).await;
+        assert!(file.contains("content-type: image/png"), "{icon}");
     }
 }
 
@@ -316,11 +322,12 @@ async fn article_shows_the_summary_and_the_source() {
 }
 
 #[tokio::test]
-async fn article_without_blocks_repeats_the_summary() {
+async fn article_shows_the_summary_only_once() {
     let response = get("/articles/7").await;
     assert!(!response.contains("Em números"), "{response}");
-    let summary = "<p class=\"long\">Panos Panay fala";
-    assert!(response.contains(summary), "{response}");
+    let summary = "<p class=\"summary\">Panos Panay fala";
+    assert_eq!(response.matches(summary).count(), 1, "{response}");
+    assert!(!response.contains("class=\"long\""), "{response}");
 }
 
 #[tokio::test]

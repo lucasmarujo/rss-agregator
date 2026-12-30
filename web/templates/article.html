@@ -2,16 +2,19 @@
 {% block title %}{{ article.title }}{% endblock %}
 {% block page_class %}reading{% endblock %}
 {% block content %}
+<p class="folio"><a class="back" href="/"><span class="only-orla">Voltar para hoje</span><span class="only-jornal">Voltar para a primeira página</span></a><span class="only-jornal">Página 2</span></p>
+<div class="story">
 <header class="article-head">
-  <p class="folio"><a class="back" href="/"><span class="only-orla">Voltar para hoje</span><span class="only-jornal">Voltar para a primeira página</span></a><span class="only-jornal">Página 2</span></p>
   {% if let Some(topic) = article.topic %}
   <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
   {% endif %}
   <h1 tabindex="-1">{{ article.title }}</h1>
+  {% if !article.summary.is_empty() %}
   <p class="summary">{{ article.summary }}</p>
+  {% endif %}
   <p class="meta">{{ article.byline() }}<span class="only-jornal">, </span><span class="date">{{ article.date() }}</span></p>
   <div class="actions story-actions" data-id="{{ article.id }}"{% if saved %} data-saved{% endif %}>
-    <a class="button on-water" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}Assistir no YouTube{% else %}Ler em {{ article.source.name }}{% endif %}</a>
+    <a class="button" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{% if article.is_video() %}Assistir no YouTube{% else %}Ler em {{ article.source.name }}{% endif %}</a>
     <button class="button soft save-story" type="button">{% if saved %}Tirar dos salvos{% else %}Salvar{% endif %}</button>
     {% if let Some(topic) = article.topic %}
     <button class="button soft less-topic" type="button" data-topic="{{ topic.id }}" data-name="{{ topic.name }}" aria-label="Menos disso: diminuir o peso de {{ topic.name }}">Menos disso</button>
@@ -35,10 +38,8 @@
     {% endif %}
   </div>
   {% endif %}
+  {% if !article.blocks.is_empty() %}
   <div class="article-text">
-  {% if article.blocks.is_empty() %}
-  <p class="long">{{ article.summary }}</p>
-  {% endif %}
   {% for block in article.blocks %}
   {% match block %}
   {% when Block::Heading with (text) %}<h2>{{ text }}</h2>
@@ -47,7 +48,8 @@
   {% endmatch %}
   {% endfor %}
   </div>
-  <p class="note">Resumo enviado por {{ article.source.name }}. O texto completo está na fonte.</p>
+  {% endif %}
+  <p class="note">{% if article.summary.is_empty() %}Esta notícia veio sem resumo.{% else %}Resumo enviado por {{ article.source.name }}.{% endif %} O texto completo está na fonte.</p>
   {% if !next.is_empty() %}
   <section class="after">
     <h2><span class="only-orla">Leia depois</span><span class="only-jornal">Na próxima página</span></h2>
@@ -67,5 +69,6 @@
     </div>
   </section>
   {% endif %}
+</div>
 </div>
 {% endblock %}

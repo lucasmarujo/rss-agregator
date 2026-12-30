@@ -11,8 +11,8 @@
 .menu a:nth-child(5) .label { view-transition-name: tab-5; }
 .menu a:nth-child(6) .label { view-transition-name: tab-6; }
 .sheet { view-transition-name: sheet; }
-[data-style="orla"] .article-body { view-transition-name: sheet; }
-[data-style="orla"] .article-head { view-transition-name: head; }
+[data-style="orla"] .story { view-transition-name: sheet; }
+[data-style="orla"] .folio { view-transition-name: back; }
 [data-style="orla"] .lead { view-transition-name: lead; }
 [data-style="orla"] .feed { view-transition-name: feed; }
 [data-style="jornal"] .bar { view-transition-name: menu; }
@@ -25,7 +25,7 @@
 ::view-transition-group(shore) { z-index: 1; }
 ::view-transition-group(menu) { z-index: 2; }
 ::view-transition-group(mark) { z-index: 3; }
-::view-transition-group(head), ::view-transition-group(logo), ::view-transition-group(search), ::view-transition-group(tab-1), ::view-transition-group(tab-2), ::view-transition-group(tab-3), ::view-transition-group(tab-4), ::view-transition-group(tab-5), ::view-transition-group(tab-6) { z-index: 4; }
+::view-transition-group(back), ::view-transition-group(logo), ::view-transition-group(search), ::view-transition-group(tab-1), ::view-transition-group(tab-2), ::view-transition-group(tab-3), ::view-transition-group(tab-4), ::view-transition-group(tab-5), ::view-transition-group(tab-6) { z-index: 4; }
 ::view-transition-old(mark), ::view-transition-new(mark) { height: 100%; }
 
 /* O mar segue andando: mostra o de agora, não a foto do de antes. */
