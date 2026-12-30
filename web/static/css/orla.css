@@ -20,7 +20,7 @@
   .lead-text { display: contents; }
   .lead .topic { order: -1; font-size: max(16px, 17 * var(--t)); line-height: 1.25; }
   .lead h1 { max-width: calc(480 * var(--t)); margin: calc(6 * var(--t)) 0 0; font-size: calc(54 * var(--t)); line-height: .94; }
-  .lead .summary { max-width: calc(440 * var(--t)); margin-top: calc(14 * var(--t)); font-size: max(16px, 18 * var(--t)); line-height: 1.45; color: var(--text-long); }
+  .lead .summary { max-width: calc(440 * var(--t)); margin-top: calc(14 * var(--t)); font-size: max(16px, 18 * var(--t)); line-height: 1.45; color: var(--text-long); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
   .lead .meta { margin-top: calc(14 * var(--t)); font-size: max(16px, 16 * var(--t)); line-height: 1.25; color: var(--text); }
   .lead .button { margin-top: calc(19.5 * var(--t)); }
   .feed { position: relative; z-index: 1; grid-area: 3 / 1; width: min(1296px, 100% - 2 * max(24px, 72 * var(--wide-t))); margin: 0 auto; padding: 44px 0 96px; }
