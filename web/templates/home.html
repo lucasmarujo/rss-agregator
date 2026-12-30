@@ -10,7 +10,7 @@
   {% include "components/photo.html" %}
   <div class="lead-text">
     {% if let Some(topic) = lead.topic %}
-    <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.name }}</a></p>
+    <p class="topic"><a href="/topics/{{ topic.id }}">{{ topic.shown_name() }}</a></p>
     {% endif %}
     <p class="summary">{{ lead.summary }}</p>
     {% if let Some(detail) = lead.detail %}

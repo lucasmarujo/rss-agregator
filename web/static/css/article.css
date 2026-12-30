@@ -19,8 +19,13 @@
   .article-head .date::before { content: ", "; }
   .article-head .button { padding: 13px 18px; font-size: 18px; }
 
-  .article-body { margin-top: 36px; }
-  .article-photo { height: 364px; margin-bottom: 38px; }
+  /* A foto abre a página, acima do tema e do título. */
+  .story { display: flex; flex-direction: column; }
+  .article-body { display: contents; }
+  .article-top { order: -1; }
+  .article-photo { height: 364px; margin-bottom: 28px; }
+  .article-text { margin-top: 36px; }
+  .article-text > :first-child { margin-top: 0; }
   .article-body h2 { margin-top: 41px; font-size: 48px; }
   .long { margin-top: 12px; font-size: 22px; line-height: 1.6; color: var(--text-long); }
   /* Os subtítulos vêm da fonte e podem ser compridos. */

@@ -5,7 +5,7 @@
   <legend>{{ crate::t("Temas", "Topics") }}</legend>
   <div class="options">
     {% for topic in topics %}
-    <label class="option{% if loop.index > 3 %} other{% endif %}"><input type="checkbox" name="topic" value="{{ topic.id }}"{% if let Some(source) = source %}{% if source.topic_ids.contains(topic.id) %} checked{% endif %}{% endif %}><span>{{ topic.name }}</span></label>
+    <label class="option{% if loop.index > 3 %} other{% endif %}"><input type="checkbox" name="topic" value="{{ topic.id }}"{% if let Some(source) = source %}{% if source.topic_ids.contains(topic.id) %} checked{% endif %}{% endif %}><span>{{ topic.shown_name() }}</span></label>
     {% endfor %}
     <button class="button soft small" id="other-topics" type="button">{{ crate::t("Outro tema", "Other topic") }}</button>
   </div>

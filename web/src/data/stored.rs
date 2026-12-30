@@ -301,13 +301,13 @@ fn blocks(digest: Digest) -> Vec<Block> {
                 blocks.extend(points.into_iter().map(Block::Paragraph));
                 continue;
             }
-            Section::Titled(title) => title,
-            Section::Main => t("Pontos principais", "Key points").into(),
-            Section::Numbers => t("Em números", "By the numbers").into(),
-            Section::Quotes => t("O que foi dito", "What was said").into(),
-            Section::More => t("Mais detalhes", "More details").into(),
+            Section::Titled(title) => Block::Heading(title),
+            Section::Main => Block::Label(t("Pontos principais", "Key points").into()),
+            Section::Numbers => Block::Label(t("Em números", "By the numbers").into()),
+            Section::Quotes => Block::Label(t("O que foi dito", "What was said").into()),
+            Section::More => Block::Label(t("Mais detalhes", "More details").into()),
         };
-        blocks.push(Block::Heading(heading));
+        blocks.push(heading);
         blocks.push(if points.len() == 1 {
             Block::Paragraph(points.remove(0))
         } else {
@@ -402,7 +402,7 @@ mod tests {
                 Block::Paragraph("B".into()),
                 Block::Heading("Preço".into()),
                 Block::Paragraph("C".into()),
-                Block::Heading(main.into()),
+                Block::Label(main.into()),
                 Block::List(vec!["D".into(), "E".into()]),
             ]
         };

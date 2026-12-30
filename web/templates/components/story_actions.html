@@ -6,7 +6,7 @@
   {% endif %}
   <button class="save-story" type="button" aria-describedby="title-{{ item.id }}">{% if saved.contains(&item.id) %}{{ crate::t("Tirar dos salvos", "Remove from saved") }}{% else %}{{ crate::t("Salvar", "Save") }}{% endif %}</button>
   {% if let Some(topic) = item.topic %}
-  <button class="less-topic" type="button" data-topic="{{ topic.id }}" data-name="{{ topic.name }}" aria-label="{{ crate::t("Menos disso: diminuir o peso de", "Less of this: lower the weight of") }} {{ topic.name }}">{{ crate::t("Menos disso", "Less of this") }}</button>
+  <button class="less-topic" type="button" data-topic="{{ topic.id }}" data-name="{{ topic.shown_name() }}" aria-label="{{ crate::t("Menos disso: diminuir o peso de", "Less of this: lower the weight of") }} {{ topic.shown_name() }}">{{ crate::t("Menos disso", "Less of this") }}</button>
   {% endif %}
 </div>
 <p class="notice" role="status" hidden></p>
