@@ -55,7 +55,7 @@ Nem tudo entra na primeira versão (seção 12). O que fica decidido desde já �
 - Aplicativo de celular nativo (a PWA e os bots cobrem o celular).
 - Leitor de artigo completo dentro do programa.
 - Resumo feito por IA dentro do produto (quem resume é o assistente conectado via MCP, se o usuário quiser).
-- Tradução das notícias.
+- Tradução das notícias no desktop. No site, quem traduz é o navegador da pessoa.
 - Mac e Linux no desktop.
 
 ### Metas de leveza
@@ -834,7 +834,7 @@ Fechadas em 22/12/2026. As decisões abaixo valem para o produto inteiro; o que 
 | Conta | Só para web, bots e sincronização | Desktop local completo sem conta, para sempre |
 | Infraestrutura | No máximo um contêiner Docker em VPS ou Railway já existentes | Projeto pessoal a dois: cloud e Kubernetes são overengineering aqui |
 | Mensagens | Telegram primeiro, WhatsApp por último | Telegram tem bot oficial gratuito; WhatsApp oficial exige número comercial e pode custar |
-| Idioma | Notícias no idioma original | Traduzir exige um serviço extra |
+| Idioma | Site em português ou inglês, com as notícias traduzidas pelo tradutor do próprio navegador. Onde ele não existe, e no desktop, a notícia fica no idioma original | É de graça, não pede conta nem chave, e nenhum texto sai do aparelho |
 | Tecnologia | Rust com Slint | Executável nativo, sem navegador embutido |
 | Plano B | Tauri | Entra só pelo critério da etapa 1 (seção 12) |
 | Rattle | Fora do projeto | Só roda em Linux e não é indicado para produção |
