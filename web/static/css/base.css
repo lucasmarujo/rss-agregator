@@ -27,7 +27,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 .top, .sheet { max-width: 1296px; margin: 0 auto; padding: 32px 24px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; }
-.logo { display: inline-flex; align-items: center; gap: 13px; font: 400 53px/1 var(--font-title); white-space: nowrap; }
+.logo { display: inline-flex; align-items: center; gap: 13px; font: 800 53px/1 var(--font-brand); white-space: nowrap; }
 .logo-mark { width: 48px; height: 48px; background: var(--logo-image) center / contain no-repeat; image-rendering: pixelated; }
 .menu { display: flex; flex-wrap: wrap; gap: 14px 36px; }
 .menu a { position: relative; font: 600 19px/24px var(--font-body); }

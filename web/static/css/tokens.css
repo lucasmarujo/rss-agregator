@@ -3,6 +3,7 @@
 @font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 400; src: url("/static/fonts/AtkinsonHyperlegibleNext-Regular.woff2") format("woff2"); font-display: swap; size-adjust: 97%; }
 @font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 500; src: url("/static/fonts/AtkinsonHyperlegibleNext-Medium.woff2") format("woff2"); font-display: swap; size-adjust: 97%; }
 @font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 600; src: url("/static/fonts/AtkinsonHyperlegibleNext-SemiBold.woff2") format("woff2"); font-display: swap; size-adjust: 97%; }
+@font-face { font-family: "Barlow"; font-weight: 800; src: url("/static/fonts/Barlow-ExtraBold.woff2") format("woff2"); font-display: swap; size-adjust: 82%; }
 
 :root {
   color-scheme: light dark;
@@ -36,6 +37,8 @@
   /* O chapéu na onda: o mesmo nos dois estilos e nos dois modos. */
   --logo-image: url("/static/img/hat-32.png");
   --font-title: "Jersey 25", monospace;
+  /* Só o nome do site. */
+  --font-brand: "Barlow", system-ui, sans-serif;
   --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
 }
 /* Sem JavaScript não há data-mode, e vale o modo do computador. */
